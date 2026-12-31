@@ -143,7 +143,7 @@ function normalizeListStatus(status) {
   return status;
 }
 
-function sourceList(database, project,accountId=null) {
+function sourceList(database, project,accountId,permissions) {
   require('./certificate-accounts.cjs').checked(database,project.id,accountId);
   const certificates = database.all(`
     SELECT id,project_id,series_key,revises_id,reserved_number,official_number,legacy_number,revision,work_to,snapshot_json
@@ -162,7 +162,7 @@ function sourceList(database, project,accountId=null) {
   const documents = database.all(`SELECT id,operation_no,project,title,entry_date,document_type FROM documents
     WHERE party_id=? AND deleted_at IS NULL AND document_type IN ('price_offer','invoice') AND status='approved' ORDER BY id DESC`,
   [project.customer_id]).filter((document) => projectKeys.has(lookup(document.project)));
-  const sourceDocuments = (type) => documents.filter((record) => record.document_type === type).slice(0,25).map((quote) => ({
+  const sourceDocuments = (type) => !permissions[require('./document-permissions.cjs').commercial[type]]?.view ? [] : documents.filter((record) => record.document_type === type).slice(0,25).map((quote) => ({
     id:quote.id, label:quote.title || quote.operation_no, reference:quote.operation_no, date:quote.entry_date,
     lines:database.all(`SELECT id,work_type,description,statement_text,unit,unit_code,rate,building_unit,floor_apartment
       FROM work_items WHERE document_id=? AND deleted_at IS NULL AND COALESCE(collection_amount,0)=0 ORDER BY id LIMIT 2500`,
@@ -260,7 +260,7 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
   router.use(require("./document-edit-window.cjs").sessionPolicy(database));
   const checked = (req, capability, projectId = null) => authorize(database,req,capability,projectId);
   const revision = (req, capability) => {
-    checked(req,capability);
+    if(!checked(req,capability).document_permissions['progress-certificates'].view)fail(403,"Certificate viewing permission required");
     const row = getRevision(database,req.params.id);
     return {row,access:checked(req,capability,row.project_id)};
   };
@@ -493,8 +493,8 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
     }));
   });
   router.get("/projects/:projectId/entry-suggestions",(req,res) => {
-    const {project:row} = project(req,"view");
-    res.json(projectEntrySuggestions(database,row));
+    const {project:row,access} = project(req,"view");
+    res.json(projectEntrySuggestions(database,row,access.document_permissions));
   });
   router.get("/projects/:projectId/operational-quantities",(req,res)=>{
     const {project:row,access}=project(req,"view");
@@ -525,8 +525,8 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
     res.json(carryForwardLines(database,row,req.query));
   });
   router.get("/projects/:projectId/sources",(req,res) => {
-    const {project:row} = project(req,"create");
-    res.json(sourceList(database,row,idOf(req.query.account_id)));
+    const {project:row,access} = project(req,"create");
+    res.json(sourceList(database,row,idOf(req.query.account_id),access.document_permissions));
   });
   router.get("/projects/:projectId/collections",(req,res) => {
     const {project:row} = project(req,"view_collections");
@@ -537,18 +537,20 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
   router.post("/projects/:projectId/collections",(req,res) => {
     const {project:row,access} = project(req,"manage_collections");
     checked(req,"view_collections",row.id);
+    if (!access.can_create_payments) fail(403,"Payment creation permission required");
     res.status(201).json(database.transaction(() => addReceipt(database,row,req.body,access.user)));
   });
   router.post("/projects/:projectId/collections/:receiptId/action",(req,res) => {
     const {project:row,access} = project(req,"manage_collections");
     checked(req,"view_collections",row.id);
+    if (!access.can_edit_payments) fail(403,"Payment edit permission required");
     res.json(database.transaction(() => updateReceipt(database,row,idOf(req.params.receiptId),req.body,access.user)));
   });
   function saveReceiptChange(req,res) {
     const {project:row,access} = project(req,"manage_collections");
     checked(req,"view_collections",row.id);
     const remove = req.method === "DELETE";
-    if (remove && !access.can_delete_documents) fail(403,"Only managers may delete project payments");
+    if (remove ? !access.can_delete_payments : !access.can_edit_payments) fail(403,"Payment permission required");
     res.json(database.transaction(() => changeReceipt(database,row,req.params.receiptId,remove ? null : req.body ?? {},access.user)));
   }
   router.route("/projects/:projectId/collections/:receiptId").patch(saveReceiptChange).delete(saveReceiptChange);
@@ -605,7 +607,7 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
   for (const [path,remove] of [[ "/:id",deleteCertificate ],[ "/:id/documents",deleteArchivedFiles ]]) {
     router.delete(path,(req,res) => {
       const {row,access} = revision(req,"view");
-      if (!access.can_delete_documents) fail(403,"Only managers may permanently delete certificates or their archived documents");
+      if (!access.can_delete_documents) fail(403,"Certificate deletion permission required");
       res.json(database.transaction(() => remove(database,row,access.user,req.body?.version)));
     });
   }

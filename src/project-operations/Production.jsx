@@ -29,6 +29,7 @@ const checkLabels={measurements:["المقاسات","Measurement conformity"],pr
 const checkResults={compliant:["مطابق","Compliant"],noncompliant:["غير مطابق","Non-compliant"],na:["غير منطبق","Not applicable"],
   uninspected:["لم يفحص","Not inspected"]};
 
+import {useDocumentAccess} from '../employee-permissions.jsx'
 import {useCardView} from '../card-view.jsx'
 export default function Production(props) {
   const {request,path,t,can,revision}=props;
@@ -41,7 +42,8 @@ export default function Production(props) {
   const view=useCardView(props.workspaceScope?.key==='installation'?'installation':'work',t,['newest','oldest','reference','due'])
   const orders=usePaged(request,listing?path+"/orders":null,view.params,revision);
   const output=useOrderOutput(props,props.workspaceScope?.key==='installation'?'installation':'manufacturing',orders.data?.items,view.params,orders.pending)
-  const loading=useResource(request,listing?path+"/loading":null,revision);
+  const allowed=useDocumentAccess();
+  const loading=useResource(request,listing&&allowed('loading')?path+"/loading":null,revision);
   const active=useResource(request,props.visible!==false&&orderId?path+"/orders/"+orderId:null,revision);
   const [cachedOrder,setCachedOrder]=useState(null);
   useEffect(()=>{if (active.data) setCachedOrder(active.data);},[active.data]);
@@ -201,6 +203,8 @@ function MaintenanceDetails({order,path,request,t,can,reload,...props}) {
 }
 
 function OrderDetails({workspaceScope,openHD,api,order,path,t,request,can,reload,revision,uiLanguage,apiBase,session,saveNativeReport,shareNativeReport,ctx,onDeleted,onOpenOrder}) {
+  const allowed=useDocumentAccess();
+  const dispatch=allowed("loading")&&allowed("delivery");
   const [dialog,setDialog]=useState(null);
   const [copyApprovals,setCopyApprovals]=useState(false);
   const [reason,setReason]=useState("");
@@ -212,17 +216,17 @@ function OrderDetails({workspaceScope,openHD,api,order,path,t,request,can,reload
   return <section className="ops-section pc-stack">
     <div className="pc-toolbar"><DeleteWithinWindow {...{request,t,can,onDeleted}} endpoint={endpoint} version={order.version} editable={order.edit_window?.editable!==false}/><h3>{order.reference}</h3><span className="pc-chip">{display(states,order.status,t)}</span>
       {order.source&&<bdi>{(order.source.document_type==='invoice'?t('فاتورة','Invoice'):t('عرض سعر','Quotation'))+' '+order.source.operation_no+(order.source.title?' · '+order.source.title:'')}</bdi>}
-      {can("edit")&&["draft","released"].includes(order.status)&&!order.loads.length&&<button type="button" disabled={action.busy}
+      {can("edit")&&["draft","released"].includes(order.status)&&!order.has_loads&&!order.loads.length&&<button type="button" disabled={action.busy}
         onClick={()=>action.run(endpoint+"/refresh","POST",{})}>{t("تحديث المواصفات","Refresh draft specifications")}</button>}
       {can("release")&&order.status==="draft"&&<button type="button" className="primary" disabled={action.busy}
         onClick={()=>decide("released")}>{order.accessories_only?t('إفراج للتوريد والتركيب','Release for supply and installation'):t("إفراج للتصنيع","Release for manufacturing")}</button>}
-      {can("release")&&can('load')&&order.status==="released"&&<button type="button" disabled={action.busy} onClick={()=>setDialog('shipment')}>
+      {can("release")&&dispatch&&can('load')&&order.status==="released"&&<button type="button" disabled={action.busy} onClick={()=>setDialog('shipment')}>
         {t("تأكيد الشحن","Confirm shipment")}</button>}
       {can("release")&&!["closed","shipped"].includes(order.status)&&<button type="button" onClick={()=>setDialog("close")}>{t("إغلاق الأمر","Close order")}</button>}
-      {can("qc")&&order.status!=="closed"&&<button type="button" onClick={()=>setDialog("qc")}>{t("تسجيل فحص","Record inspection")}</button>}
-      {can("load")&&order.status==="released"&&<button type="button" onClick={()=>setDialog("load")}>{t("تسجيل التحميل","Record loading")}</button>}
+      {allowed("inspections")&&can("qc")&&order.status!=="closed"&&<button type="button" onClick={()=>setDialog("qc")}>{t("تسجيل فحص","Record inspection")}</button>}
+      {dispatch&&can("load")&&order.status==="released"&&<button type="button" onClick={()=>setDialog("load")}>{t("تسجيل التحميل","Record loading")}</button>}
       {can("export")&&<><button type="button" onClick={()=>setDialog("manufacturing")}>{factoryMaintenance(order)?t("أمر صيانة بالمصنع / طلب خامات","Factory maintenance order / materials"):t("أمر تصنيع / طلب خامات","Manufacturing order / materials")}</button>
-        <button type="button" onClick={()=>setDialog("loadingReport")}>{t("أمر تحميل","Loading order")}</button>
+        {allowed("loading")&&<button type="button" onClick={()=>setDialog("loadingReport")}>{t("أمر تحميل","Loading order")}</button>}
         <button type="button" onClick={()=>setDialog("approvalReport")}>{t("تقرير الاعتمادات","Approval status report")}</button></>}
     </div>
     {['closed','shipped'].includes(order.status)&&can('release')&&<div className="pc-toolbar"><span>{order.edit_window?.time_exempt?t('التعديل متاح للمدير دون مهلة','No time limit for managers'):order.edit_window?.editable?t('التعديل متاح حتى ','Editable until ')+order.edit_window.editable_until:t('انتهت مهلة التعديل؛ يلزم مستند تصحيح','Editing window expired; a correction document is required')}</span><ReopenOrder {...{order,endpoint,request,t,reload}}/></div>}
@@ -273,11 +277,11 @@ function OrderDetails({workspaceScope,openHD,api,order,path,t,request,can,reload
           {[row.record.defects,row.record.corrective_action,row.record.correction_owner,row.record.closed_on,row.record.delivery_ref].filter(Boolean).join(" · ")}
         </details>,display(states,row.record.release,t)]])}/>
     {order.document_history?.length>0&&<details><summary>{t('إصدارات أمر التشغيل','Work order versions')}</summary>{order.document_history.map(row=><button type="button" key={row.id} onClick={()=>setDialog({historyReport:row.id,reference:row.reference})}>{row.reference} · {row.created_at}</button>)}</details>}
-    <h3>{t("دفعات التحميل","Loading history")}</h3>
+    {allowed("delivery")&&<><h3>{t("دفعات التحميل","Loading history")}</h3>
     <Table headers={[t("المرجع","Reference"),t("التاريخ","Date"),t("المسؤول","Responsible"),t("الكميات","Quantities"),t("الملاحظات","Notes")]}
       empty={t("لا يوجد تحميل مؤكد.","No confirmed loading.")}
       rows={order.loads.map((batch)=>[batch.id,[<button type="button" className="pc-name" disabled={!can('export')} onClick={()=>setDialog({shipmentReport:batch.id,reference:batch.reference})}>{batch.reference}</button>,<bdi>{batch.loading_date}</bdi>,batch.responsible.loading?.name,
-        <bdi>{batch.lines.map((row)=>[openingDescription(order.items.find(item=>item.id===row.order_item_id)?.specification),row.label||display(panelNames,row.kind,t),row.quantity].join(" · ")).join(", ")}</bdi>,batch.notes]])}/>
+        <bdi>{batch.lines.map((row)=>[openingDescription(order.items.find(item=>item.id===row.order_item_id)?.specification),row.label||display(panelNames,row.kind,t),row.quantity].join(" · ")).join(", ")}</bdi>,batch.notes]])}/></>}
     {dialog==="qc"&&<Inspection {...{order,endpoint,request,can,t,reload}} close={()=>setDialog(null)}/>}
     {['load','shipment'].includes(dialog)&&<ShipmentEntry {...{api,order,endpoint,request,t,reload,can,uiLanguage,apiBase,session,saveNativeReport,shareNativeReport}} confirm={dialog==='shipment'} people={people.data||[]} close={()=>setDialog(null)}/>}
     {dialog?.historyReport&&<Dialog t={t} title={dialog.reference} onClose={()=>setDialog(null)}><PdfOutput {...{t,can,uiLanguage,apiBase,session,saveNativeReport,shareNativeReport}} kind="manufacturing" filters={{}} endpoint={'/api/project-operations'+endpoint+'/history/'+dialog.historyReport+'/pdf'}/></Dialog>}

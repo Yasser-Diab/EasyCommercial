@@ -26,6 +26,7 @@ function reconcile(db,access,order){
  const remaining=production.loadingParts(db,order).some(p=>p.remaining>0);db.run('UPDATE ops_orders SET status=? WHERE id=?',[remaining?'released':'shipped',order.id]);
 }
 function removeLoad(db,access,id,body={},internal=false){
+ if(access.document_permissions?.delivery?.delete===false)fail(403,'Delivery note deletion permission required');
  const managed=db.get('SELECT id FROM ops_manual_shipments WHERE linked_load_id=?',[id]);if(managed&&!internal)return removeManualShipment(db,access,managed.id,body);
  const note=require('./delivery-notes.cjs').get(db,access,id);guard(access,note.project_id,note,body);allowed(db,'delivery',id,note.edit_window.first_locked_at);
  const before={...require('./shipment-report.cjs').shipmentData(db,note.order,id),history:windows.history(db,'delivery',id)};
@@ -42,6 +43,7 @@ function removeLoad(db,access,id,body={},internal=false){
  reconcile(db,access,note.order);archive(db,access,'delivery',id,note.project_id,note.reference,before);return {deleted:true,id,reference:note.reference};
 }
 function removeManualShipment(db,access,id,body={}){
+ if(access.document_permissions?.delivery?.delete===false)fail(403,'Delivery note deletion permission required');
  const shipments=require('./manual-shipments.cjs'),note=shipments.get(db,access,'manual-'+id);guard(access,note.project_id,note,body);allowed(db,'manual_delivery',id,note.recorded_at);
  if(note.linked_load_id)removeLoad(db,access,note.linked_load_id,{},true);
  db.run('DELETE FROM ops_manual_shipments WHERE id=?',[id]);db.run('DELETE FROM company_transport_usage WHERE source_key=?',['manual:'+id]);archive(db,access,'manual_delivery',id,note.project_id,note.reference,note);return {deleted:true,id:'manual-'+id,reference:note.reference};
@@ -64,6 +66,7 @@ function loading(db,access,id,body={}){
 }
 function order(db,access,current,body={}){
  const production=require('./production.cjs'),before=production.orderDetails(db,current);guard(access,current.project_id,current,body);allowed(db,'order',current.id,before.edit_window.first_locked_at);
+ if(access.document_permissions?.loading?.delete===false && db.get('SELECT 1 FROM ops_loading_orders WHERE order_id=?',[current.id]))fail(403,'Loading order deletion permission required');
  if(db.get('SELECT 1 FROM ops_orders WHERE parent_order_id=?',[current.id]))fail(409,'Delete the linked addition and appendix batches within their allowance before deleting the main work order.');
  if(db.get('SELECT 1 FROM ops_manual_shipments m JOIN ops_loads l ON l.id=m.linked_load_id WHERE l.order_id=?',[current.id]))fail(409,'Delete the linked manual Delivery Notes within their allowance before deleting this work order');
  for(const load of db.all('SELECT id FROM ops_loads WHERE order_id=?',[current.id]))removeLoad(db,access,load.id,{},true);

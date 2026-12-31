@@ -30,7 +30,7 @@ export function documentRef(doc){
   return doc.operation_no || String(doc.document_no||doc.id).padStart(6,'0')
 }
 
-export default function DocumentCards({api,kind,workflow,language,customer,project,view,setView,refreshKey,canDelete,canCreate,onNew,onTools,onOpen,onEdit,onCopy,onDelete,saveStudioFile}){
+export default function DocumentCards({api,kind,workflow,language,customer,project,view,setView,refreshKey,canDelete,canEdit,canCreate,onNew,onTools,onOpen,onEdit,onCopy,onDelete,saveStudioFile}){
   const t=(ar,en)=>language==='ar'?ar:en
   const [result,setResult]=useState(null),[error,setError]=useState(''),[pending,setPending]=useState(false)
   const [studio,setStudio]=useState(null)
@@ -109,7 +109,7 @@ export default function DocumentCards({api,kind,workflow,language,customer,proje
               {output.actions(doc)}
             </div>
             <CardAction primary label={t('فتح','Open')} icon={ArrowUpRight} onClick={open}/>
-            <CardAction label={t('تعديل','Edit')} icon={Pencil} onClick={()=>onEdit(doc,party)}/>
+            {canEdit&&<CardAction label={t('تعديل','Edit')} icon={Pencil} onClick={()=>onEdit(doc,party)}/>}
             {canCreate&&<CardAction label={t('نسخ إلى مستند جديد','Copy to new entry')} icon={Copy} onClick={()=>onCopy(doc,party)}/>}
             {canDelete&&<CardAction label={t('حذف المستند','Delete document')} icon={Trash2} danger onClick={()=>onDelete(doc)}/>}
           </>}>

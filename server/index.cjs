@@ -1835,6 +1835,7 @@ function getDocumentByIdentity(database, value) {
 const resolvedStudioId = Symbol('report studio document');
 function whereFromQuery(query, options = {}) {
   const clauses = ["wi.deleted_at IS NULL"];
+  if (query[reportUser]) clauses.push(documentsPolicy.lines(query[reportUser]));
   const params = [];
   const hasDocumentIdentity =
     normalizeText(query.document_id) ||
@@ -4602,7 +4603,9 @@ function durationLabel(seconds) {
   return hours ? `${hours}h ${minutes}m` : `${minutes}m`;
 }
 
-function publicUser(row) {
+const documentsPolicy = require('./document-permissions.cjs');
+function publicUser(row, db) {
+  if (db) documentsPolicy.attach(db,row);
   if (!row) return null;
   const onlineSeconds = Math.max(
     0,
@@ -4610,6 +4613,8 @@ function publicUser(row) {
   );
   return {
     id: row.id,
+    document_permissions: row.document_permissions,
+    document_permissions_configured: row.document_permissions_configured,
     username: row.username,
     display_name: row.display_name,
     role: row.role,
@@ -4673,7 +4678,7 @@ function currentPublicUser(database, id) {
     `,
     [id],
   );
-  return publicUser(row);
+  return publicUser(row,database);
 }
 
 function statementParts(row) {
@@ -4911,6 +4916,9 @@ function getReportRows(database, query, type) {
   const document = query[resolvedStudioId]
     ? database.get("SELECT * FROM documents WHERE id=? AND deleted_at IS NULL",[query[resolvedStudioId]])
     : query.document_id ? getDocumentByIdentity(database, query.document_id) : null;
+  const actor=query[reportUser];
+  if (actor && document && !documentsPolicy.privileged(actor) && !documentsPolicy.can(actor,documentsPolicy.commercial[document.document_type]))
+    return {rows:[],document:null,isLatestCertificate:false};
   return { rows, document, isLatestCertificate };
 }
 
@@ -7413,6 +7421,7 @@ async function writeCleanXlsx(data, outputPath) {
   await workbook.xlsx.writeFile(outputPath);
 }
 
+const reportUser = Symbol('authorized user');
 function buildReportData(database, query, type, certificateAccess) {
   if (["statement", "taxStatement", "nonTaxStatement"].includes(type))
     return accountStatementData(database, query, type, certificateAccess);
@@ -7455,7 +7464,7 @@ function buildReportData(database, query, type, certificateAccess) {
       ? { ...query, payment_until_date: rowDates[rowDates.length - 1] }
       : query;
   const paymentRows =
-    type === "contractor"
+    type === "contractor" && (!query[reportUser] || documentsPolicy.can(query[reportUser],'payments'))
       ? getReportPaymentRows(database, paymentQuery, type, {document, rows})
       : [];
   const dimensionUnit = ["m","mm"].includes(query.dimension_unit) ? query.dimension_unit : "cm";
@@ -8627,6 +8636,9 @@ async function createServer(options = {}) {
   });
 
   app.get("/api/bootstrap", (req, res) => {
+    const actor=certificateSessionUser(database,req);
+    if(actor && (!documentsPolicy.allCommercial(actor)||!documentsPolicy.can(actor,'analytics')))
+      return res.json({summary:{},docs:[],byStatus:[],company:readJsonSetting(database,"company_profile",{}),dataDir:"",dbPath:"",lanIps:[],port:null});
     const summary = database.get(
       `
       SELECT COUNT(*) AS rows, COUNT(DISTINCT document_id) AS documents, COUNT(DISTINCT party_id) AS customers,
@@ -8657,13 +8669,14 @@ async function createServer(options = {}) {
     });
   });
 
-  app.get('/api/entry-suggestions',(req,res)=>{const field=String(req.query.field||'');if(!['project','description','glass_spec','profile_spec','color','building_unit','floor_apartment','work_type'].includes(field))return res.status(400).json({error:'Unknown suggestion field'});const q='%'+normalizeText(req.query.q)+'%',party=numberOrNull(req.query.party_id);let values=database.all(`SELECT ${field} value,MAX(id) last_id FROM active_work_items WHERE ${field} IS NOT NULL AND ${field}<>'' AND ${field} LIKE ? AND (? IS NULL OR party_id=?) GROUP BY ${field} ORDER BY last_id DESC LIMIT 100`,[q,party,party]);if(!values.length&&party)values=database.all(`SELECT ${field} value,MAX(id) last_id FROM active_work_items WHERE ${field} IS NOT NULL AND ${field}<>'' AND ${field} LIKE ? GROUP BY ${field} ORDER BY last_id DESC LIMIT 100`,[q]);if(field==='glass_spec'){const products=database.all("SELECT CASE WHEN ?='ar' THEN COALESCE(json_extract(data,'$.label_ar'),label) ELSE label END value FROM company_library_items WHERE category_id='glass' AND archived=0 AND (label LIKE ? OR data LIKE ?) ORDER BY label LIMIT 100",[req.query.locale==='ar'?'ar':'en',q,q]);values=[...values,...products];}res.json({values:[...new Set(values.map(row=>row.value))].slice(0,100)});});
+  app.get('/api/entry-suggestions',(req,res)=>{const policy=documentsPolicy.lines(certificateSessionUser(database,req));const field=String(req.query.field||'');if(!['project','description','glass_spec','profile_spec','color','building_unit','floor_apartment','work_type'].includes(field))return res.status(400).json({error:'Unknown suggestion field'});const q='%'+normalizeText(req.query.q)+'%',party=numberOrNull(req.query.party_id);let values=database.all(`SELECT ${field} value,MAX(id) last_id FROM active_work_items wi WHERE ${policy} AND ${field} IS NOT NULL AND ${field}<>'' AND ${field} LIKE ? AND (? IS NULL OR party_id=?) GROUP BY ${field} ORDER BY last_id DESC LIMIT 100`,[q,party,party]);if(!values.length&&party)values=database.all(`SELECT ${field} value,MAX(id) last_id FROM active_work_items wi WHERE ${policy} AND ${field} IS NOT NULL AND ${field}<>'' AND ${field} LIKE ? GROUP BY ${field} ORDER BY last_id DESC LIMIT 100`,[q]);if(field==='glass_spec'){const products=database.all("SELECT CASE WHEN ?='ar' THEN COALESCE(json_extract(data,'$.label_ar'),label) ELSE label END value FROM company_library_items WHERE category_id='glass' AND archived=0 AND (label LIKE ? OR data LIKE ?) ORDER BY label LIMIT 100",[req.query.locale==='ar'?'ar':'en',q,q]);values=[...values,...products];}res.json({values:[...new Set(values.map(row=>row.value))].slice(0,100)});});
   require("./desktop-search.cjs").register(app,database);
   app.get("/api/lookups", (req, res) => {
-    const lookup = cloud ? database.lookups() : (column, limit = 300) =>
+    const actor=certificateSessionUser(database,req);
+    const lookup = cloud ? database.lookups(documentsPolicy.lines(actor)) : (column, limit = 300) =>
       database.all(
-        `SELECT ${column} AS value, COUNT(*) AS count FROM active_work_items
-       WHERE ${column} IS NOT NULL AND ${column} <> ''
+        `SELECT ${column} AS value, COUNT(*) AS count FROM active_work_items wi
+       WHERE ${documentsPolicy.lines(actor)} AND ${column} IS NOT NULL AND ${column} <> ''
        GROUP BY ${column} ORDER BY count DESC, value ASC LIMIT ?`,
         [limit],
       );
@@ -8888,7 +8901,7 @@ async function createServer(options = {}) {
     trackClientDevice(database, req, fresh);
     refreshManagerSubscriptionCache({ force: true, background: true });
     res.json({
-      user: { ...publicUser(fresh), certificate_session: issueCertificateSession(database, fresh) },
+      user: { ...publicUser(fresh,database), certificate_session: issueCertificateSession(database, fresh) },
       company: companyProfile || {},
       subscription: subscriptionStatus(database),
     });
@@ -8947,6 +8960,7 @@ async function createServer(options = {}) {
   });
 
   app.get("/api/users", (req, res) => {
+    const viewer=cloud&&certificateSessionUser(database,req);
     res.json(
       database
         .all(
@@ -8971,7 +8985,11 @@ async function createServer(options = {}) {
       ORDER BY is_online DESC, role = 'admin' DESC, display_name COLLATE NOCASE
     `,
         )
-        .map(publicUser),
+        .map(row=>{
+          if(!cloud||documentsPolicy.privileged(viewer)||row.id===viewer?.id)return publicUser(row,database);
+          const {id,username,display_name,role,is_active,is_online,last_seen_at}=row;
+          return {id,username,display_name,role,is_active,is_online,last_seen_at};
+        }),
     );
   });
 
@@ -9012,7 +9030,11 @@ async function createServer(options = {}) {
         .status(400)
         .json({ error: "User name, display name and password are required" });
     try {
-      const result = database.run(
+      if(cloud && role==='user' && !Object.hasOwn(req.body,'document_permissions') &&
+         !normalizeBool(req.body.can_create_invoices) && !normalizeBool(req.body.can_create_payments))req.body.document_permissions={};
+      const policy = documentsPolicy.prepare(req.body);
+      const result = database.transaction(() => {
+        const inserted = database.run(
         `INSERT INTO users
           (username, display_name, role, pin_hash,
            can_create_invoices, can_create_payments, can_change_status,
@@ -9032,13 +9054,16 @@ async function createServer(options = {}) {
           role === "admin" || role === "manager" ? 1 : normalizeBool(req.body.can_edit_table_styles),
         ],
       );
+        documentsPolicy.save(database,inserted.lastInsertRowid,policy);
+        return inserted;
+      });
       res
         .status(201)
         .json(
           publicUser(
             database.get("SELECT * FROM users WHERE id = ?", [
               result.lastInsertRowid,
-            ]),
+            ]),database,
           ),
         );
       scheduleManagerSync("user created");
@@ -9063,8 +9088,11 @@ async function createServer(options = {}) {
     const id = Number(req.params.id);
     const existing = database.get("SELECT * FROM users WHERE id = ?", [id]);
     if (!existing) return res.status(404).json({ error: "User not found" });
-    if (!changesCertificateGrant && !canChangeUsers(database, req, { target: existing, role: req.body.role }))
+    if (!canChangeUsers(database, req, { target: existing, role: req.body.role }))
       return res.status(403).json({ error: "Sign in as a manager to modify privileged users" });
+    let policy;
+    try { policy = documentsPolicy.prepare(req.body); }
+    catch (e) { return res.status(400).json({error:e.message}); }
     const allowed = [
       "username",
       "display_name",
@@ -9110,6 +9138,7 @@ async function createServer(options = {}) {
     try {
       saved = database.transaction(() => {
         if (sets.length) database.run(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`, [...params, id]);
+        documentsPolicy.save(database,id,policy);
         const user = database.get("SELECT * FROM users WHERE id = ?", [id]);
         if (changesCertificateGrant && !hasManagerRole(user)) {
           setCertificateGrant(database, signedActor, id, req.body.certificate_grant);
@@ -9128,7 +9157,7 @@ async function createServer(options = {}) {
       return res.status(error.status).json({ error: error.message });
     }
     scheduleManagerSync("user updated");
-    res.json(changesCertificateGrant ? {...publicUser(saved), certificate_grant: getUserGrant(database, saved)} : publicUser(saved));
+    res.json(changesCertificateGrant ? {...publicUser(saved,database), certificate_grant: getUserGrant(database, saved)} : publicUser(saved,database));
   });
 
   app.put("/api/users/:id/password", (req, res) => {
@@ -9210,6 +9239,8 @@ async function createServer(options = {}) {
       (rawQ && req.query.direct!=="1" && /^\d+/.test(rawQ))
     ) {
       const docClauses = [];
+      const actor=certificateSessionUser(database,req);
+      if(actor&&!documentsPolicy.allCommercial(actor))docClauses.push('d.document_type IN ('+documentsPolicy.allowedTypes(actor)+')');
       if (req.query.document_type) {
         docClauses.push("d.document_type = ?");
         joinedParams.push(req.query.document_type);
@@ -9363,7 +9394,7 @@ async function createServer(options = {}) {
     const role = req.query.role || "customer";
     const name = normalizeText(req.query.name);
     if (!name) return res.json({ projects: [], buildings: [], rows: [] });
-    const clauses = ["wi.party_role = ?"];
+    const clauses = ["wi.party_role = ?",documentsPolicy.lines(certificateSessionUser(database,req))];
     const params = [role];
     const searchName = normalizeArabic(name);
     clauses.push(
@@ -9555,6 +9586,8 @@ async function createServer(options = {}) {
 
   app.get("/api/documents", (req, res) => {
     const clauses = ["d.deleted_at IS NULL"];
+    const actor=certificateSessionUser(database,req);
+    if(actor && !documentsPolicy.allCommercial(actor)) clauses.push("d.document_type IN ("+documentsPolicy.allowedTypes(actor)+")");
     const params = [];
     const requestedType = normalizeText(req.query.type);
     if (requestedType) {
@@ -9888,9 +9921,10 @@ async function createServer(options = {}) {
       [documentId],
     );
     if (!current) return res.status(404).json({ error: "Document not found" });
-    if (!userPermissionAuthorized(database, req.body, "can_change_status")) {
+    const actor=certificateSessionUser(database,req);
+    if (actor ? !documentsPolicy.mayDelete(database,actor,current) : cloud || !companyAdminAuthorized(database,req.body)) {
       return res.status(403).json({
-        error: "Document status permission is required to delete a document",
+        error: "Delete permission is required for this document",
       });
     }
     try {
@@ -9980,7 +10014,7 @@ async function createServer(options = {}) {
     }
     const rows = database.all(
       `SELECT wi.*, ${paymentAmountExpr} AS payment_amount,
-              d.operation_no AS document_operation_no,
+              d.document_type AS current_document_type, d.operation_no AS document_operation_no,
               p.display_name AS party_display_name,
               p.base_name AS base_party_name
        FROM work_items wi
@@ -10098,7 +10132,8 @@ async function createServer(options = {}) {
   app.get("/api/entries", (req, res) => {
     const limit = Math.min(Number(req.query.limit || 100), 500);
     const offset = Math.max(Number(req.query.offset || 0), 0);
-    const { where, params } = whereFromQuery(req.query);
+    const { where: conditions, params } = whereFromQuery(req.query);
+    const where = conditions+" AND "+documentsPolicy.lines(certificateSessionUser(database,req));
     const rows = database.all(
       `SELECT wi.* FROM work_items wi WHERE ${where} ORDER BY wi.serial DESC, wi.id LIMIT ? OFFSET ?`,
       [...params, limit, offset],
@@ -11247,7 +11282,7 @@ async function createServer(options = {}) {
     const type = req.params.type.replace(/-([a-z])/g, (_, letter) =>
       letter.toUpperCase(),
     );
-    res.json(buildReportData(database, req.query, type, commercialAccess(database, req)));
+    res.json(buildReportData(database, {...req.query,[reportUser]:certificateSessionUser(database,req)}, type, commercialAccess(database, req)));
   });
 
   app.get("/api/documents/:type/html", (req, res) => {
@@ -11255,7 +11290,7 @@ async function createServer(options = {}) {
       const type = req.params.type.replace(/-([a-z])/g, (_, letter) =>
         letter.toUpperCase(),
       );
-      const data = buildReportData(database, req.query, type, commercialAccess(database, req));
+      const data = buildReportData(database, {...req.query,[reportUser]:certificateSessionUser(database,req)}, type, commercialAccess(database, req));
       res.set("Content-Type", "text/html; charset=utf-8").send(renderReportHtmlV2(data));
     } catch (error) {
       res.status(500).json({ error: error.message });
@@ -11267,7 +11302,7 @@ async function createServer(options = {}) {
       const type = req.params.type.replace(/-([a-z])/g, (_, letter) =>
         letter.toUpperCase(),
       );
-      const data = buildReportData(database, req.query, type, commercialAccess(database, req));
+      const data = buildReportData(database, {...req.query,[reportUser]:certificateSessionUser(database,req)}, type, commercialAccess(database, req));
       const fileName = reportFileName(data, "xlsx");
       if (cloud) return res.attachment(fileName).type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").send(await writeCleanXlsx(data,null));
       const outputPath = tempReportPath(dataDir, data, "xlsx");
@@ -11282,7 +11317,7 @@ async function createServer(options = {}) {
     const type = req.params.type.replace(/-([a-z])/g, (_, letter) =>
       letter.toUpperCase(),
     );
-    const data = buildReportData(database, req.query, type, commercialAccess(database, req));
+    const data = buildReportData(database, {...req.query,[reportUser]:certificateSessionUser(database,req)}, type, commercialAccess(database, req));
     const fileName = reportFileName(data, "xml");
     res.setHeader("Content-Type", "application/vnd.ms-excel; charset=utf-8");
     res.setHeader(
@@ -11301,7 +11336,7 @@ async function createServer(options = {}) {
       const type = req.params.type.replace(/-([a-z])/g, (_, letter) =>
         letter.toUpperCase(),
       );
-      const data = buildReportData(database, req.query, type, commercialAccess(database, req));
+      const data = buildReportData(database, {...req.query,[reportUser]:certificateSessionUser(database,req)}, type, commercialAccess(database, req));
       const fileName = reportFileName(data, "pdf");
       if (cloud) return res.attachment(fileName).type("application/pdf").send(await writePdf(renderReportHtmlV2(data),null,{...data,cloudPrint:database.cloudPrint}));
       const outputPath = tempReportPath(dataDir, data, "pdf");

@@ -57,6 +57,7 @@ function projectChoices(db,access,query) {
     }
   }
   for (const source of sourceProjects(db,null,customer)) {
+    if(access.document_permissions?.[source.document_type==='price_offer'?'offer':'invoice']?.view===false)continue;
     const mapKey=source.customer_id+":"+lookup(source.name);
     let matches=matchesByName.get(mapKey);
     if (!matches && access.all_projects && access.capabilities.includes("ops_edit")) {
@@ -69,7 +70,7 @@ function projectChoices(db,access,query) {
       if (!result.sources.some(({id})=>id===source.id)) result.sources.push(source);
     }
   }
-  const orders=require("../desktop-search.cjs").orderMatches(db,access,typed,customer);
+  const orders=access.document_permissions?.work?.view===false?new Map():require("../desktop-search.cjs").orderMatches(db,access,typed,customer);
   const found=choices.flatMap((choice)=>{
     const {sources,...entry}=choice;
     const documentMatch=numberSearch? sources.find((doc)=>[doc.operation_no,doc.document_no]
@@ -91,7 +92,8 @@ function projectChoices(db,access,query) {
 function resolveProject(db,access,body) {
   if (!access.all_projects) fail(403,"Company-wide project permission is required");
   const source=sourceProjects(db,idOf(body.document_id)||-1).find((row)=>lookup(row.name)===lookup(body.project));
-  if (!source) fail(404,"The invoice or quotation project could not be found");
+  if (!source || access.document_permissions?.[source.document_type==='price_offer'?'offer':'invoice']?.view===false)
+    fail(404,"The invoice or quotation project could not be found");
   const existing=db.all(`SELECT id,name,alternate_name,code,json_extract(raw_json,'$.name_history') AS name_history
     FROM cert_projects WHERE customer_id=?`,[source.customer_id]).filter((project)=>projectLookupKeys(project).has(lookup(source.name)));
   if (existing.length>1) fail(409,"More than one project uses this name. Search by its project code.");
@@ -175,6 +177,11 @@ function rememberSpecification(db,customerId,item) {
 }
 
 function setup(db,project,boqId,user,reviewDate) {
+  if(user.document_permissions){
+    const doc=db.get("SELECT document_type FROM documents WHERE id=? AND deleted_at IS NULL",[boqId]);
+    if(!doc||!user.document_permissions[doc.document_type==='price_offer'?'offer':'invoice']?.view)
+      fail(403,"Source document permission required");
+  }
   if (db.get("SELECT 1 FROM ops_project_boqs WHERE project_id=? AND document_id=?",[project.id,boqId]))
     return operation(db,project.id);
   const boq=eligibleBoqs(db,project).find(({id})=>id===boqId);
@@ -611,17 +618,19 @@ function dashboard(db,projectId,modes={}) {
   return {rows,total,...approvals};
 }
 
-function projectContext(db,id) {
+function projectContext(db,id,access) {
+  const visible=source=>access?.document_permissions?.[source?.document_type==='price_offer'?'offer':'invoice']?.view!==false;
   const project=getProject(db,id);
   const customer=getCustomer(db,project.customer_id);
   const publicCustomer={id:customer.id,name:customer.display_name,code:customer.code};
   const state=db.get("SELECT 1 FROM ops_projects WHERE project_id=?",[id]) ? operation(db,id) : null;
   const linked=db.all(`SELECT b.document_id,b.snapshot,d.operation_no,d.document_no,d.document_type,d.title,d.status
     FROM ops_project_boqs b JOIN documents d ON d.id=b.document_id WHERE b.project_id=? ORDER BY d.id DESC`,[id]);
-  return {project,customer:publicCustomer,operations:state,boqs:eligibleBoqs(db,project),
+  if(state&&!visible(state.boq_snapshot)){state.boq_snapshot=null;state.boq_id=null}
+  return {project,customer:publicCustomer,operations:state,boqs:eligibleBoqs(db,project).filter(visible),
     specification_defaults:db.all('SELECT description,category,system,technical FROM ops_project_specs WHERE project_id=? ORDER BY save_sequence DESC,updated_at DESC,rowid DESC',[id])
       .map(row=>({...row,technical:parse(row.technical,{})})),
-    linked_boqs:linked.map(({document_id,snapshot,...source})=>({...parse(snapshot),...source,id:document_id})),dashboard:state?dashboard(db,id,state.details.invoice_modes):null};
+    linked_boqs:linked.filter(visible).map(({document_id,snapshot,...source})=>({...parse(snapshot),...source,id:document_id})),dashboard:state?dashboard(db,id,state.details.invoice_modes):null};
 }
 
 module.exports = {authorizeOperations,record,pageOptions,projectChoices,projectContext,operation,setup,changeProjectDetails,getItem,

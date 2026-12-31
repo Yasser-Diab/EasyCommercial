@@ -102,6 +102,8 @@ module.exports=async(mf,head,base,ownerChallenge)=>{
     assert.equal(roster.active,1);
     const employee=roster.users[0].id;
     const staffMail=crypto.randomUUID()+'@example.invalid',staffPass=crypto.randomUUID();
+    if(process.argv.includes('--ui'))
+      await request('api/users/'+employee,200,child,{document_permissions:{payments:{view:true}}},{},'PUT');
     const invite={action:'invite',employee,email:staffMail};
     await request('api/cloud/invitations',409,child,{...invite,employee:11});
     const issued=await request('api/cloud/invitations',200,child,invite);
@@ -116,6 +118,7 @@ module.exports=async(mf,head,base,ownerChallenge)=>{
     const open=await request('platform/open',200,staff.token,{id});
     assert.equal(open.user.id,employee);
     assert.equal(open.user.role,'user');
+    if(process.argv.includes('--ui'))await require('./test-cloud-desktop.cjs')(mf,staffMail,staffPass,true);
     await request('api/cloud/invitations',403,open.user.certificate_session);
     await request('api/cloud/invitations',200,child,{action:'revoke',employee});
     await request('api/bootstrap',401,open.user.certificate_session);

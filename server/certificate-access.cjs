@@ -1,3 +1,4 @@
+const rights=require('./document-permissions.cjs');
 const crypto = require("node:crypto");
 const {normalizeArabic} = require("./domain.cjs");
 
@@ -101,7 +102,7 @@ function certificateSessionUser(database, req) {
     const expected = hmac(database, user, encoded);
     if (sig.length !== expected.length || !crypto.timingSafeEqual(sig, expected)) return null;
     if (database.get("SELECT 1 FROM cert_revoked_sessions WHERE nonce = ?", [claims.nonce])) return null;
-    return {...user, certificateClaims: claims};
+    return {...rights.attach(database,user), certificateClaims: claims};
   } catch {
     return null;
   }
@@ -197,7 +198,15 @@ function accessFor(database, req) {
   if (!user) fail(401, "Sign in again to access certificates");
   const enabled = featureEnabled(database);
   const grant = effectiveGrant(user, hasManagerRole(user) ? null : getGrant(database, user.id));
-  return {...grant, user, enabled, can_admin: isAdmin(user), can_delete_documents:hasManagerRole(user)};
+  rights.attach(database,user);
+  const payments=rights.can(user,'payments');
+  const capabilities=grant.capabilities.filter(k=>payments || !['view_collections','manage_collections'].includes(k));
+  return {...grant,capabilities,user,enabled,can_admin:isAdmin(user),
+    can_delete_documents:rights.can(user,'progress-certificates','delete'),
+    can_delete_payments:rights.can(user,'payments','delete'),
+    can_create_payments:rights.can(user,'payments','create'),
+    can_edit_payments:rights.can(user,'payments','edit'),
+    document_permissions:user.document_permissions};
 }
 
 function authorize(database, req, capability, projectId = null) {

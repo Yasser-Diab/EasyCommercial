@@ -153,6 +153,27 @@ function registerOperations(app,db,{branding,allocateDocument,renderPdf}) {
       const access=core.authorizeOperations(db,req,capability,projectId);
       const run=()=>handler(req,access,projectId,res);
       const result=await (write?db.transaction(run):run());
+      // Order detail is also returned by several mutations. Keep the same
+      // visibility rules on refresh as on the initial order request.
+      if (result?.loads && Array.isArray(result.items) && access.user?.document_permissions) {
+        const rights=require('../document-permissions.cjs');
+        const view=k=>rights.can(access.user,k);
+        if(!view('loading')){
+          result.loading_settings={enabled:false,rows:[]};
+          result.loading_reference=null;
+          result.loading_transport=null;
+          result.balances=[];
+          result.parts=[];
+        }
+        if(!view('delivery')){
+          result.has_loads=!!result.loads.length;
+          result.loads=[];
+        }
+        if(!view('inspections'))result.inspections=[];
+        if(result.source&&!view(rights.commercial[result.source.document_type])){
+          result.source=result.source_document_id=null;
+        }
+      }
       if (!res.headersSent) res.json(result);
     });
   }
@@ -243,10 +264,10 @@ function registerOperations(app,db,{branding,allocateDocument,renderPdf}) {
     if (!access.all_projects) fail(403,"Company-wide permission is required to configure the catalogue");
     return saveSystem(db,req.body,access.user);
   });
-  get(base,(_,__,id)=>core.projectContext(db,id));
+  get(base,(_,access,id)=>core.projectContext(db,id,access));
   post(base,"ops_edit",(req,access,id)=>core.setup(db,getProject(db,id),idOf(req.body.boq_id),access.user,req.body.approval_date));
   post(base+"/boqs","ops_edit",(req,access,id)=>core.setup(db,getProject(db,id),idOf(req.body.boq_id),access.user,req.body.approval_date));
-  get(base+"/source-refresh",(req,_,id)=>sourceRefresh.previewSource(db,id,req.query),'ops_edit');
+  get(base+"/source-refresh",(req,access,id)=>sourceRefresh.previewSource(db,id,req.query,access.user),'ops_edit');
   post(base+"/source-refresh",'ops_edit',(req,access,id)=>sourceRefresh.refreshSource(db,id,req.body,access.user));
   patch(base,"ops_edit",(req,access,id)=>core.changeProjectDetails(db,core.operation(db,id),req.body,access.user));
   patch(base+"/signatures","ops_edit",(req,access,id)=>core.saveReportSignatures(db,core.operation(db,id),req.body,access.user));

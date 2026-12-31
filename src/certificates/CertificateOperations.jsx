@@ -236,7 +236,7 @@ function SettingsForm({ project, request, canManage, t, onSaved }) {
 
 const kinds = { receipt: ["تحصيل عادي", "Ordinary receipt"], advance: ["دفعة مقدمة", "Advance receipt"], reversal: ["عكس تحصيل", "Reversal"] };
 
-export function Collections({ request, canEdit, canDelete, locale, t, onAccessChanged }) {
+export function Collections({ request, canCreate, canEdit, canDelete, locale, t, onAccessChanged }) {
   const [project, setProject] = useState(null);
   const [account,setAccount]=useState('');
   const [cutoff, setCutoff] = useState(localDate);
@@ -264,7 +264,7 @@ export function Collections({ request, canEdit, canDelete, locale, t, onAccessCh
   }
   return <section className="pc-panel pc-stack">
     <div className="pc-toolbar"><h2>{t("التحصيلات", "Collections")}</h2>
-      {canEdit && <button type="button" className="primary" disabled={!project} onClick={() => setEditor({ kind: "receipt" })}><Plus size={16} />{t("تسجيل تحصيل", "Record receipt")}</button>}</div>
+      {canCreate && <button type="button" className="primary" disabled={!project} onClick={() => setEditor({ kind: "receipt" })}><Plus size={16} />{t("تسجيل تحصيل", "Record receipt")}</button>}</div>
     <div className="pc-form">
       <ProjectPicker value={project} onSelect={value=>{setProject(value);setAccount('');}} request={request} t={t} />
       {context.data?.accounts?.length>1&&<Field label={t('حساب المشروع','Project account')}><select value={account} onChange={event=>setAccount(event.target.value)}><option value="all">{t('جميع الحسابات','All accounts')}</option>{context.data.accounts.map(item=><option key={item.id||'base'} value={item.id||''}>{item.name}</option>)}</select></Field>}

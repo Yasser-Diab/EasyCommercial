@@ -5,11 +5,13 @@ const {getProject,projectLookupKeys}=require('../certificate-projects.cjs');
 const {operation,itemValues,getItem,record}=require('./core.cjs');
 const {configuration,loadingQuantities,openingDefaults}=require('./specifications.cjs');
 
-function sourcePlan(db,projectId,documentId){
+function sourcePlan(db,projectId,documentId,user){
   const state=operation(db,projectId),project=getProject(db,projectId),id=idOf(documentId)||state.boq_id;
   if(!db.get('SELECT 1 FROM ops_project_boqs WHERE project_id=? AND document_id=?',[projectId,id]))fail(404,'The source is not linked to this project');
   const source=db.get("SELECT * FROM documents WHERE id=? AND deleted_at IS NULL AND status='approved'",[id]);
   if(!source)fail(409,'Approve the updated invoice or quotation before importing it again');
+  if(user?.document_permissions?.[source.document_type==='price_offer'?'offer':'invoice']?.view===false)
+    fail(403,"Source document permission required");
   const names=projectLookupKeys(project);
   const rows=db.all(`SELECT w.*,COALESCE(NULLIF(w.project,''),d.project) AS effective_project FROM work_items w JOIN documents d ON d.id=w.document_id
     WHERE w.document_id=? AND w.deleted_at IS NULL AND COALESCE(w.collection_amount,0)=0 AND COALESCE(d.party_id,w.party_id)=? ORDER BY w.id`,[id,project.customer_id])
@@ -38,11 +40,11 @@ function sourcePlan(db,projectId,documentId){
     refreshable_orders:refreshable.length,historical_orders:orders.length-refreshable.length};
   return {state,project,source,rows,old,matches,removed:old.filter(item=>available.has(item.id)),orders,refreshable,summary};
 }
-function previewSource(db,projectId,input){return sourcePlan(db,projectId,input.document_id).summary;}
+function previewSource(db,projectId,input,user){return sourcePlan(db,projectId,input.document_id,user).summary;}
 
 function refreshSource(db,projectId,body,user){
   if(body.confirm!==true)fail(400,'Confirm replacement of the imported source data');
-  const plan=sourcePlan(db,projectId,body.document_id),{state,project,source,old,matches,removed,refreshable}=plan;
+  const plan=sourcePlan(db,projectId,body.document_id,user),{state,project,source,old,matches,removed,refreshable}=plan;
   if(Number(body.version)!==state.version||body.fingerprint!==plan.summary.fingerprint)fail(409,'The source or project changed. Review the import again');
   const savedFor=require('./customer-defaults.cjs').sourceDefaults(db,project.customer_id);
   const beforeOrders=(body.additions_only?[]:refreshable).map(order=>({...order,items:db.all('SELECT * FROM ops_order_items WHERE order_id=?',[order.id])}));
@@ -110,7 +112,7 @@ function syncSourceProjectMetadata(db,before,after,user){
     record(db,user||{id:null,username:'Document editor'},project_id,'project_source_metadata_updated',after.id,{before:project,after:updated});
   }
 }
-function syncApprovedAdditions(db,projectId,user){for(const link of db.all("SELECT b.document_id FROM ops_project_boqs b JOIN documents d ON d.id=b.document_id WHERE b.project_id=? AND d.status='approved' AND d.deleted_at IS NULL",[projectId])){let plan;try{plan=sourcePlan(db,projectId,link.document_id);}catch{continue;}if(!plan.matches.some(({row,item})=>!item||Number(row.item_count||0)>Number(parse(item.technical,{}).quantity)))continue;db.transaction(()=>{
+function syncApprovedAdditions(db,projectId,user){for(const link of db.all("SELECT b.document_id FROM ops_project_boqs b JOIN documents d ON d.id=b.document_id WHERE b.project_id=? AND d.status='approved' AND d.deleted_at IS NULL",[projectId])){let plan;try{plan=sourcePlan(db,projectId,link.document_id,user);}catch{continue;}if(!plan.matches.some(({row,item})=>!item||Number(row.item_count||0)>Number(parse(item.technical,{}).quantity)))continue;db.transaction(()=>{
  // Older full-invoice orders used 'selected'. Recognise complete coverage before
  // refreshing quantities; deliberately split or partial orders retain their scope.
  const roots=db.all("SELECT id,source_scope FROM ops_orders WHERE project_id=? AND source_document_id=? AND parent_order_id IS NULL AND kind='manufacturing'",[projectId,link.document_id]),old=plan.matches.map(m=>m.item).filter(Boolean);

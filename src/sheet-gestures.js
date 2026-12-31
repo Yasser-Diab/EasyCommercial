@@ -47,12 +47,25 @@ export function gridView(host,chain){
   }
   return {left,top,right,bottom};
 }
-function speed(coord,min,max){
-  const zone=Math.min(36,(max-min)/4);
-  const edge=coord-min<zone?coord-min:max-coord;
-  if(edge>=zone)return 0;
-  const step=clamp(2+(zone-edge)*.43,2,23);
-  return coord-min<zone?-step:step;
+// Distances are CSS pixels and rates are pixels per second. Integrate elapsed
+// time so high refresh screens and delayed frames cannot accelerate a drag.
+const HOLD_MS=2000, MENU_MS=3000;
+function edgeDelta(d,axis,coord,min,max,dt){
+  const touch=d.kind==='range'||d.touch;
+  const zone=Math.min(touch?26:36,(max-min)/4);
+  const edge=Math.min(coord-min,max-coord);
+  const rest=axis+'Rest';
+  if(edge>=zone||zone<=0||(touch&&Math.abs(coord-d[axis+'0'])<10)){
+    d[rest]=0;
+    return 0;
+  }
+  const sign=coord-min<zone?-1:1;
+  const ratio=clamp(1-edge/zone,0,1);
+  const rate=touch?18+208*ratio*ratio:80+650*ratio;
+  const total=sign*dt*rate/1000+(d[rest]||0);
+  const step=Math.trunc(total);
+  d[rest]=total-step;
+  return step;
 }
 function scrollEdge(chain,axis,amount){
   if(!amount)return false;
@@ -100,6 +113,7 @@ export function bindGestures(host,opts,ghost,fill,openFallback,closeFallback){
     clearTimeout(arm);clearTimeout(menuTimer);
     cancelAnimationFrame(frame);frame=0;
     const d=drag;
+    d?.cell?.removeAttribute('data-range-hold');
     if(d?.touchTarget){
       d.touchTarget.removeEventListener('touchmove',touchmove,true);
       d.touchTarget.removeEventListener('touchend',touchend,true);
@@ -125,9 +139,11 @@ export function bindGestures(host,opts,ghost,fill,openFallback,closeFallback){
     const {x,y}=d,{left,right,top,bottom}=view;
     if(right<=left||bottom<=top)return;
     if(scrolling){
-      const dx=scrollEdge(d.chain,'x',speed(x,left,right));
-      const dy=scrollEdge(d.chain,'y',speed(y,top,bottom));
-      if(dx||dy)frame=requestAnimationFrame(()=>track());
+      const now=performance.now(),dt=clamp(now-(d.lastTrack??(now-16)),0,32);
+      d.lastTrack=now;
+      const dx=edgeDelta(d,'x',x,left,right,dt),dy=edgeDelta(d,'y',y,top,bottom,dt);
+      const movedX=scrollEdge(d.chain,'x',dx),movedY=scrollEdge(d.chain,'y',dy);
+      if(movedX||movedY||(!dx&&d.xRest)||(!dy&&d.yRest))frame=requestAnimationFrame(()=>track());
     }
     const cell=locate(host,x,y,view);
     if(!cell)return;
@@ -155,8 +171,9 @@ export function bindGestures(host,opts,ghost,fill,openFallback,closeFallback){
     const d=drag;if(!d)return;
     d.x=x;d.y=y;
     const distance=Math.hypot(x-d.x0,y-d.y0);
-    if(!d.started){if(distance>9)finish(true);return;}
-    if(!d.moved&&distance<4)return;
+    if(!d.started){if(distance>13)finish(true);return;}
+    if(!d.moved&&distance<(d.kind==='range'?7:4))return;
+    d.cell?.removeAttribute('data-range-hold');
     d.moved=true;clearTimeout(menuTimer);closeMenu();
     if(!frame)frame=requestAnimationFrame(()=>track());
   }
@@ -174,7 +191,7 @@ export function bindGestures(host,opts,ghost,fill,openFallback,closeFallback){
     const source=s&&anchor.r>=s.r0&&anchor.r<=s.r1&&anchor.c>=s.c0&&anchor.c<=s.c1?s:box(anchor);
     const {clientX:x,clientY:y}=e;
     host.setPointerCapture(e.pointerId);
-    drag={kind:'fill',anchor,pointer:e.pointerId,started:true,x,y,x0:x,y0:y,source,chain:scrollChain(host)};
+    drag={kind:'fill',touch:e.pointerType==='touch',anchor,pointer:e.pointerId,started:true,x,y,x0:x,y0:y,source,chain:scrollChain(host)};
     document.documentElement.classList.add('ec-sheet-drag');
     if(source!==s)o.select(anchor,anchor);
   }
@@ -185,7 +202,9 @@ export function bindGestures(host,opts,ghost,fill,openFallback,closeFallback){
     if(!cell||e.target.closest('.ec-sheet-grip,button,a,[data-cell-editor],input[type=checkbox]')||opts.current.editing)return;
     finish(true);
     const anchor=point(cell),{clientX:x,clientY:y,identifier}=e.touches[0];
-    const d=drag={kind:'range',anchor,last:anchor,x,y,x0:x,y0:y,identifier};
+    const start=performance.now(),delay=clamp(start-e.timeStamp,0,Math.min(HOLD_MS,start));
+    const d=drag={kind:'range',anchor,last:anchor,x,y,x0:x,y0:y,identifier,cell,down:start-delay};
+    cell.dataset.rangeHold='pending';
     // Touch events stay targeted at the original element, even after its row
     // leaves the virtual window. Keep listeners only for the lifetime of this touch.
     d.touchTarget=e.target;
@@ -193,13 +212,17 @@ export function bindGestures(host,opts,ghost,fill,openFallback,closeFallback){
     d.touchTarget.addEventListener('touchend',touchend,true);
     d.touchTarget.addEventListener('touchcancel',touchend,true);
     const valid=()=>drag===d&&cell.isConnected&&same(point(cell),anchor)&&!opts.current.editing;
-    arm=setTimeout(()=>{
+    d.arm=()=>{
+      if(d.started||drag!==d)return;
       if(!valid())return finish(true);
+      clearTimeout(arm);
+      cell.dataset.rangeHold='armed';
       d.started=true;d.chain=scrollChain(host);
       document.documentElement.classList.add('ec-sheet-drag');
       window.getSelection()?.removeAllRanges();
       opts.current.select(anchor,anchor);
-    },2000);
+    };
+    arm=setTimeout(d.arm,Math.max(0,HOLD_MS-delay));
     menuTimer=setTimeout(()=>{
       if(!valid()||!d.started||d.moved)return;
       d.menu=true;
@@ -208,17 +231,28 @@ export function bindGestures(host,opts,ghost,fill,openFallback,closeFallback){
       synthetic=new MouseEvent('contextmenu',{bubbles:true,cancelable:true,view:window,button:2,clientX:d.x,clientY:d.y});
       if(cell.dispatchEvent(synthetic))openFallback(d.x,d.y);
       synthetic=null;
-    },3000);
+    },Math.max(0,MENU_MS-delay));
   }
   function touchmove(e){
     const d=drag;if(d?.kind!=='range')return;
     if(e.touches.length!==1)return finish(true);
     const p=e.touches[0];if(d.identifier!==p.identifier)return;
-    if(d.started)stop(e);
-    move(p.clientX,p.clientY);
+    // WebView may dispatch a move before a delayed timeout, especially when
+    // rendering the initial selection on a large grid.
+    if(!d.started&&performance.now()-d.down>=HOLD_MS)d.arm();
+    if(drag!==d)return;
+    if(d.started){
+      stop(e);
+      move(p.clientX,p.clientY);
+    }else if(Math.hypot(p.clientX-d.x0,p.clientY-d.y0)>13){
+      finish(true); // ordinary swipe, hand it to the native scroller
+    }else if(e.cancelable)e.preventDefault();
+    // The host and the detached target share this listener.
+    if(drag===d)e.stopPropagation();
   }
   function touchend(e){
     const d=drag;if(d?.kind!=='range')return;
+    if(e.type!=='touchcancel'&&!d.started&&performance.now()-d.down>=HOLD_MS)d.arm();
     if(!d.started||e.type==='touchcancel')return finish(true);
     stop(e);
     const p=Array.from(e.changedTouches).find(t=>t.identifier===d.identifier);
@@ -235,7 +269,10 @@ export function bindGestures(host,opts,ghost,fill,openFallback,closeFallback){
   const lost=e=>{if(drag?.pointer===e.pointerId)abort()};
   const keydown=e=>{if(drag&&e.key==='Escape'){stop(e);abort()}};
   const events=[
-    [host,'pointerdown',startFill],[host,'touchstart',hold,{passive:true,capture:true}],
+    [host,'pointerdown',startFill],[host,'touchstart',hold,{passive:false,capture:true}],
+    // Registered before touchstart so Android knows this region can cancel
+    // native panning. The target listener survives virtual row recycling.
+    [host,'touchmove',touchmove,{passive:false,capture:true}],
 
     [window,'contextmenu',context],[window,'click',click],[window,'keydown',keydown],[window,'blur',abort,false],
     [window,'pointermove',pointermove],[window,'pointerup',pointerup],[window,'pointercancel',lost],[host,'lostpointercapture',lost]

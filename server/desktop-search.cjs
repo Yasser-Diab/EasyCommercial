@@ -77,6 +77,8 @@ function search(db,access,q,offset=0){
  const canOps=access.capabilities.includes('ops_view'),canCert=access.enabled&&access.capabilities.includes('view');
  const found=[];
  for(const {entry:r,x} of store.rows){
+   const kind=r.kind==='claim'?'contractor':r.kind;
+   if(access.document_permissions?.[kind]?.view===false)continue;
    if(r.projectId&&!canSee(r.projectId))continue;
    if(['work','projects','loading','delivery'].includes(r.kind)&&!canOps)continue;
    if(['customers','progress-certificates'].includes(r.kind)&&!canCert)continue;

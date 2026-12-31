@@ -151,3 +151,89 @@ nav.ec-ops-tools button[aria-pressed=true],nav.ec-ops-tools button:hover{border-
 }
 
 details.ec-ops-tools summary{cursor:pointer;padding:10px 6px;color:var(--muted)}
+
+/* One flexible scrollport between the header and taskbar on both platforms. */
+@media screen{
+ .shell.ec-shell.ec-desktop{width:100%;min-width:0;overflow:hidden}
+ .shell.ec-shell.ec-desktop>.workspace{
+   flex:1 1 0%;min-block-size:0;min-inline-size:0;max-inline-size:100%;overflow:auto;
+   padding-block-end:calc(32px + env(safe-area-inset-bottom));scroll-padding-block:14px 44px;
+   overscroll-behavior:contain;scrollbar-gutter:stable;scroll-behavior:auto
+ }
+ .ec-shell.ec-desktop .workspace :is(.ec-session,.page-stack,.panel,.pc-stack,.ec-party-head,.ec-register,.analytics-summary-strip,.analytics-comparison-card,.analytics-comparison-bars,.dashboard-bars,.dashboard-chart-grid,.dashboard-chart-card,.analytics-comparison-row,.dashboard-bar-row,.dashboard-custom-range,.form-grid,.action-row,.pc-panel,.settings-category-content){
+   min-inline-size:0;max-inline-size:100%;box-sizing:border-box
+ }
+ .ec-shell.ec-desktop .workspace :is(.page-stack,.dashboard-analytics-panel,.analytics-comparison-card,.analytics-comparison-bars,.dashboard-bars){
+   grid-template-columns:minmax(0,1fr)
+ }
+ .ec-shell .loading-overlay{transition:opacity 100ms linear;backdrop-filter:none;-webkit-backdrop-filter:none}
+ .ec-shell .ec-session[hidden],.ec-shell .payments-panel[hidden]{display:none!important}
+ .ec-shell .ec-dock nav{overscroll-behavior-inline:contain;scrollbar-width:none}
+ .ec-dock nav::-webkit-scrollbar{display:none}
+ .ec-shell .ec-dock:not([hidden]){padding-right:56px;padding-bottom:calc(7px + env(safe-area-inset-bottom))}
+ .ec-shell.ec-desktop:not(.ec-wide)>.chat-widget{right:9px;bottom:calc(8px + env(safe-area-inset-bottom));left:auto}
+ .ec-shell.ec-desktop:not(.ec-wide)>.chat-widget>.chat-toggle{width:38px;height:38px;min-width:38px;min-height:38px;padding:0;border-radius:11px;box-shadow:none}
+ .ec-shell.ec-wide .workspace{padding-block-end:calc(74px + env(safe-area-inset-bottom))}
+ .ec-desktop .chat-panel{max-height:calc(var(--ec-screen-height,100dvh) - 88px - env(safe-area-inset-bottom))}
+ .ec-shell .analytics-summary-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:10px;padding:12px}
+ .ec-shell .analytics-summary-strip h3{grid-column:1/-1;font-size:1rem;margin:0}
+ .ec-shell .analytics-summary-strip>span{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;align-content:space-between;font-size:.875rem}
+ .ec-shell .analytics-summary-strip strong{white-space:normal;direction:inherit;line-height:1.6;overflow-wrap:anywhere}
+ .ec-shell :is(.analytics-comparison-row,.dashboard-bar-row) strong{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;text-align:end}
+ .ec-shell .analytics-comparison-row i{max-width:100%}
+ .ec-shell .dashboard-analytics-panel :is(.panel-head,.dashboard-range-filters,.analytics-comparison-head,.analytics-operational-facts){flex-wrap:wrap;min-width:0;gap:10px}
+ .ec-shell .dashboard-analytics-panel .dashboard-financial-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+ .ec-shell .dashboard-analytics-panel .metric{height:auto;max-height:none;grid-template-columns:minmax(0,1fr)}
+ .ec-shell .dashboard-analytics-panel .metric strong{font-size:clamp(1rem,1.3vw,1.3rem);line-height:1.4}
+ .ec-shell .dashboard-analytics-panel :is(h2,h3,span,label){overflow-wrap:anywhere;min-inline-size:0;white-space:normal}
+ .ec-shell .dashboard-bar-row{grid-template-columns:minmax(0,1.5fr) minmax(40px,2fr) auto}
+ .ec-shell .dashboard-analytics-panel .dashboard-bar-row>span{overflow:visible}
+ .ec-shell .dashboard-analytics-panel .dashboard-range-filters{display:flex}
+ .ec-shell .ec-frame .topbar::after{animation:none}
+}
+@media screen and (max-width:920px){
+ .ec-shell .dashboard-analytics-panel .dashboard-chart-grid{grid-template-columns:minmax(0,1fr)}
+ .ec-shell .dashboard-analytics-panel :is(.dashboard-bar-row,.analytics-comparison-row){
+   grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center
+ }
+ .ec-shell :is(.analytics-comparison-row>i,.dashboard-bar-row>div){grid-column:1/-1;grid-row:2;min-height:9px}
+ .ec-shell :is(.analytics-comparison-row,.dashboard-bar-row)>strong{grid-row:1;grid-column:2}
+ .ec-shell .dashboard-analytics-panel .analytics-comparison-bars,.ec-shell .dashboard-bars{gap:18px}
+ .ec-shell .dashboard-analytics-toggle{width:100%;min-width:0;white-space:normal;text-align:start}
+ .ec-shell .dashboard-analytics-panel .dashboard-custom-range .field{flex:1 1 148px;min-width:0}
+ .ec-shell .dashboard-custom-range input{min-width:0;max-width:100%}
+ .ec-shell .workspace :is(.ec-record,.ec-party-head,.panel-head,.action-row,.pc-toolbar,.ec-ops-tools,.ec-shortcuts){flex-wrap:wrap;min-width:0;max-width:100%}
+ .ec-shell .workspace :is(.ec-party-head,.panel-head,.action-row,.ec-shortcuts,.pc-toolbar) > :is(h2,h3,div,button,label){min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;white-space:normal}
+ .ec-shell .workspace .form-grid:not(.smart-fixed-grid){grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+ .ec-shell .workspace .form-grid>.field{min-inline-size:0}
+ .ec-shell .workspace .form-grid :is(input,select,textarea){max-inline-size:100%;min-inline-size:0}
+ .ec-shell .workspace .settings-category-content .user-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+ .ec-shell.ec-desktop>.workspace{scrollbar-gutter:auto}
+}
+@media screen and (max-width:520px){
+ .ec-shell .ec-dock .ec-finder{width:clamp(86px,27vw,144px);padding-inline:6px;gap:3px}
+ .ec-shell .ec-dock time{max-width:59px;overflow-wrap:anywhere}
+ .ec-shell .ec-window.ec-start{grid-template-columns:minmax(0,1fr) auto auto}
+ .ec-shell .ec-wordmark{min-width:0;flex-wrap:nowrap;font-size:clamp(12px,3.65vw,16px);gap:5px}
+ .ec-shell .ec-wordmark img{max-width:26px;height:auto}
+ .ec-shell .ec-window.ec-start h1{font-size:14px}
+ .ec-shell .workspace .dashboard-analytics-panel{padding:12px}
+ .ec-shell .workspace .analytics-comparison-card{padding:12px}
+}
+@media screen and (max-height:460px){
+ .ec-shell .ec-utilities{max-height:22dvh}
+ .ec-shell .ec-frame .ec-window{min-height:0;padding-block:4px}
+ .ec-shell .ec-dock{padding-block-start:4px}
+}
+
+@media screen {
+ .ec-shell.ec-desktop .workspace .notice-center{
+   top:calc(76px + env(safe-area-inset-top));
+   max-height:calc(var(--ec-screen-height,100dvh) - 150px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+   overflow-y:auto;
+   pointer-events:auto;
+   filter:none;
+ }
+ .ec-shell .notice-center .app-notice{overflow-wrap:anywhere;min-width:0;grid-template-columns:minmax(0,1fr) 34px}
+ .ec-shell .notice-center .app-notice.success{animation:none}
+}

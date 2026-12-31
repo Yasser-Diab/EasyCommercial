@@ -1,3 +1,5 @@
+import policy from '../server/document-permissions.cjs';
+import {permittedDocument} from './document-access.mjs';
 import {connect,exchangeOnce} from './hd.mjs';
 import {render} from './render.mjs';
 import {attachment,cleanup} from './chat.mjs';
@@ -42,8 +44,8 @@ function permitted(path,method,user,companyAdmin){
   if(['certificates','project-operations','report-studio','report-signers','report-logos'].includes(group))return true;
   if(method==='GET')return ['desktop','dashboard','lookups','bootstrap','entry-suggestions','events','next-document-no','next-certificate-no','health','commercial-projects','parties','party-related','customer-overview','documents','payment-customers','productive-quantities','entries'].includes(group);
   if(group==='parties')return admin||user.can_edit_company_settings;
-  if(group==='documents')return admin||method==='PUT'&&/^\/api\/documents\/\d+$/.test(path);
-  if(group==='entries')return admin||method==='POST'&&path==='/api/entries/batch';
+  if(group==='documents')return admin||['PUT','DELETE'].includes(method)&&/^\/api\/documents\/\d+$/.test(path);
+  if(group==='entries')return admin||method==='POST'&&path==='/api/entries/batch'||['PUT','DELETE'].includes(method)&&/^\/api\/entries\/\d+$/.test(path);
   return false;
 }
 export class Company extends Importer {
@@ -114,6 +116,7 @@ export class Company extends Importer {
     const db=this.db;
     const user=db.get('SELECT * FROM users WHERE id=? AND is_active=1',[actor]);
     if(!user)return response({error:'Membership inactive'},403);
+    policy.attach(db,user);
     user.certificateClaims={uid:user.id,account,nonce};
     if(db.hd&&this.env.EC_LIVE==='yes'&&this.env.HD_SYNC==='yes'&&!await this.ctx.storage.getAlarm())
       await this.ctx.storage.setAlarm(Date.now()+5000);
@@ -128,6 +131,7 @@ export class Company extends Importer {
       if(!body||typeof body!=='object')return response({error:'Expected object'},400);
     }
     const query=Object.fromEntries(url.searchParams);
+    if(!permittedDocument(db,path,method,user,body,query))return response({error:'Document access denied'},403);
     if(path.startsWith('/api/users')&&method!=='GET'){
       if(body.password)return response({error:'Change passwords from the account page'},400);
       if(method==='PUT'){
@@ -161,7 +165,7 @@ export class Company extends Importer {
     if(method!=='GET'&&/^\/api\/(documents|entries)(\/|$)/.test(path)&&!allowChange(db,path,method,user,body))return response({error:'Access denied'},403);
     const req={body,query,path,method,url:path+url.search,originalUrl:path+url.search,headers:Object.fromEntries(request.headers),socket:{},get:k=>request.headers.get(k)};
     db.bindPrincipal(req,user);
-    const cached=method==='GET'&&cacheable.has(path)&&!url.search;
+    const cached=method==='GET'&&cacheable.has(path)&&!url.search&&policy.allCommercial(user)&&policy.can(user,'analytics');
     const prior=cached&&db.projection(path);
     if(prior)return new Response(prior,{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store'}});
     const revision=db.searchRevision;

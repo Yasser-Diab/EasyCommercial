@@ -241,14 +241,14 @@ function projectLocations(database, projectId) {
     .sort((a,b) => a.label.localeCompare(b.label, "ar", {numeric:true}));
 }
 
-function projectEntrySuggestions(database, project) {
+function projectEntrySuggestions(database, project, permissions) {
   const names = projectLookupKeys(project);
   const rows = database.all(`SELECT DISTINCT COALESCE(NULLIF(wi.project,''),d.project) AS project,
     wi.building_unit,wi.floor_apartment,wi.work_type,wi.description,wi.unit
     FROM documents d JOIN work_items wi ON wi.document_id=d.id
     WHERE d.party_id=? AND d.deleted_at IS NULL AND wi.deleted_at IS NULL
-      AND d.document_type IN ('price_offer','invoice')
-    ORDER BY wi.id DESC`,[project.customer_id]);
+      AND ((d.document_type='price_offer' AND ?=1) OR (d.document_type='invoice' AND ?=1))
+    ORDER BY wi.id DESC`,[project.customer_id,Number(permissions.offer.view),Number(permissions.invoice.view)]);
   return rows.filter((row) => names.has(lookup(row.project))).slice(0,500).map((row) => ({
     ...certificateLocationFields(row), work_type:row.work_type, description:row.description, unit:row.unit,
   }));

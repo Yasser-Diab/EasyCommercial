@@ -80,3 +80,9 @@
 }
 .hd-grid [data-sr][aria-selected=true] :is(input,select){color:var(--text)!important}
 :root .ec-sheet-strip button:focus-visible,:root .ec-sheet-menu button:focus-visible{outline:1px solid var(--sheet-accent);outline-offset:-1px}
+
+/* Only the touched cell paints during a hold. Grid editors retain native selection. */
+[data-sr][data-sc][data-range-hold] { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none }
+[data-range-hold=pending] { animation:ec-arm-range 2s linear forwards }
+@keyframes ec-arm-range { from,55%{outline:1px solid transparent;outline-offset:-2px} to{outline:2px solid var(--sheet-accent);outline-offset:-2px} }
+[data-range-hold=armed] { outline:3px solid var(--sheet-accent)!important; outline-offset:-3px }

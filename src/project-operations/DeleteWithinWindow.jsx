@@ -1,7 +1,11 @@
+import {useDocumentAccess} from '../employee-permissions.jsx'
 import {Trash2} from 'lucide-react'
 import {useState} from 'react';
 export default function DeleteWithinWindow({request,endpoint,version,kind,shipments,editable=true,can,t,onDeleted,children,confirmMessage}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ const allowed=useDocumentAccess();
+ const type=endpoint.includes('fabrication')?'fabrication':endpoint.includes('requests/')?'inspections':endpoint.includes('loading-orders/')?'loading':endpoint.includes('delivery-notes/')?'delivery':'work';
+ if(!allowed(type,'delete')||(shipments?.length&&!allowed('delivery','delete')))return null;
  if(!can('edit')||!can('release'))return null;
  const related=shipments?.map(({id,version})=>({id,version}));
  const warning=related?.length?t(

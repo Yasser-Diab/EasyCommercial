@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 module.exports=async mf=>{
   async function call(path,status=200,uid=11,body,method=body?'POST':'GET'){
-    const r=await mf.dispatchFetch('http://localhost/api/'+path,{method,headers:{'x-test-user':String(uid),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    const r=await mf.dispatchFetch('http://localhost/api/'+path,{method,headers:{'x-test-user':String(uid),'x-test-company-admin':uid===11&&path.startsWith('users/')?'yes':'no','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
     console.log(path,r.status);
     if(r.status!==status){console.error((await r.text()).slice(0,650));throw Error('Unexpected status '+r.status+' for '+path);}
     if(r.headers.get('Content-Type')==='application/pdf')return Buffer.from(await r.arrayBuffer());
@@ -176,8 +176,24 @@ module.exports=async mf=>{
   const denyInvoice=(await call('users')).find(u=>u.role==='user'&&u.is_active&&!u.can_create_invoices);
   const employee=denyInvoice||staff;
   const staffRows=rows.map(r=>({...r,data:{...r.data,created_by:'Fake',updated_by:'Fake'}}));
+  const grant=(policy,status=200)=>call('users/'+employee.id,status,11,{document_permissions:policy},'PUT');
+  const view={view:true},fullRights={...view,create:true,edit:true,delete:true};
+  if(denyInvoice)await call('entries/batch',403,employee.id,{rows:staffRows});
+  await grant({payments:{view:true,delete:"false"}},400);
+  await grant({offer:{...fullRights,delete:false},payments:view});
+  await call('users/'+employee.id,403,employee.id,{document_permissions:{payments:fullRights}},'PUT');
+  await call('documents/'+batch.document_id,403,employee.id,{document_type:'invoice'},'DELETE');
+  await call('documents?type=invoice',403,employee.id);
+  await call('documents/invoice/pdf?document_id='+batch.document_id,403,employee.id);
+  await call('dashboard/analytics',403,employee.id);
+  assert((await call('documents',200,employee.id)).every(x=>['price_offer','payment'].includes(x.document_type)));
+  await call('lookups',200,employee.id);
   const mine=await call('entries/batch',200,employee.id,{rows:staffRows});
   assert.equal(mine.rows[0].created_by,employee.display_name||employee.username);
+  assert(!(await call('users',200,employee.id)).find(row=>row.id===11).document_permissions);
+  await call('documents/'+mine.document_id,403,employee.id,{status:' approved '},'PUT');
+  await call('entries/batch',403,employee.id,{rows:[],document_id:mine.document_id,delete_ids:mine.rows.map(row=>row.id)});
+  await call('project-operations/projects/1/orders/1/report',403,employee.id,{kind:'loading'});
   assert.equal(mine.rows[0].updated_by,employee.display_name||employee.username);
   const edit={document_type:'price_offer',project:'QA',status:'draft'};
   await call('documents/'+mine.document_id,200,employee.id,edit,'PUT');
@@ -190,6 +206,38 @@ module.exports=async mf=>{
     await call('entries/batch',403,employee.id,{rows:[{data:{...rows[0].data,document_type:'invoice',document_status:'approved'}}]});
     await call('documents/'+mine.document_id,403,employee.id,{...edit,status:'approved'},'PUT');
   }
+  const payment=await call('payments',201,11,{amount:100,customer_name:'QA Trial',base_party_name:'QA Trial',project:'QA'});
+  const paymentPath='entries/'+payment.id;
+  await call(paymentPath,403,employee.id,{collection_amount:20},'PUT');
+  await call(paymentPath,403,employee.id,{},'DELETE');
+  await grant({payments:{...view,edit:true}});
+  await call('payments',403,employee.id,{amount:50});
+  await call(paymentPath,403,employee.id,{document_id:mine.document_id,collection_amount:50},'PUT');
+  const edited=await call(paymentPath,200,employee.id,{collection_amount:55},'PUT');
+  assert.equal(edited.collection_amount,55);
+  await call(paymentPath,403,employee.id,{},'DELETE');
+  await grant({payments:{...view,delete:true}});
+  await call('entries/'+batch.rows[0].id,403,employee.id,{document_type:'payment'},'DELETE');
+  await call(paymentPath,200,employee.id,{},'DELETE');
+  await grant({offer:{...view,delete:true}});
+  await call('payments',403,employee.id);
+  await call('documents/'+batch.document_id,200,employee.id,{},'DELETE');
+  const projectId=issued.project_id||projects[0].id;
+  const sourcePath='certificates/projects/'+projectId+'/';
+  await call('users/'+employee.id,200,11,{
+    document_permissions:{'progress-certificates':view},
+    certificate_grant:{capabilities:['view','create'],project_ids:[projectId],all_projects:false}
+  },'PUT');
+  const visibleSources=await call(sourcePath+'sources',200,employee.id);
+  assert.deepEqual(visibleSources.quotations,[]);
+  assert.deepEqual(visibleSources.invoices,[]);
+  assert.deepEqual(await call(sourcePath+'entry-suggestions',200,employee.id),[]);
+  await grant({});
+  await call(sourcePath+'sources',403,employee.id);
+  await call('documents?type=price_offer',403,employee.id);
+  assert.equal((await call('documents',200,employee.id)).length,0);
+  assert.equal((await call('entries',200,employee.id)).total,0);
+  assert.equal((await call('cloud/session',200,employee.id)).user.document_permissions.offer.view,false);
   console.log('Staff document controls passed');
   const before=await call('bootstrap');
   await call('entries/batch',400,11,{rows:[rows[0],{data:{}}]});

@@ -31,5 +31,6 @@ export default {async fetch(req,env){
   }
   if(!new URL(req.url).pathname.startsWith('/api/'))return importer.fetch(req,env);
   const stub=env.COMPANIES.get(env.COMPANIES.idFromName('initial:HGAD:'+env.SNAPSHOT_SHA));
-  return stub.business(req,Number(req.headers.get('x-test-user')),env.EXPECTED);
+  const actor=Number(req.headers.get('x-test-user'));
+  return stub.business(req,actor,env.EXPECTED,null,null,actor===11&&req.headers.get('x-test-company-admin')==='yes');
 }};

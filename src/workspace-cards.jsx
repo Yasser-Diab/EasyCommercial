@@ -50,7 +50,7 @@ export function WorkspaceCards({prefsKey,canOpenTab,api,session,uiLanguage,scope
  const [notice,explain]=useState('')
  const {order=[],pinned=[],hidden=[]}=prefs
  const keys=Array.from(new Set([...order,...modules.map(m=>m[0])]))
- const locked=key=>!canOpenTab(operationViews[key]?'project-operations':key)
+ const locked=key=>!canOpenTab(key)
  const allowed=modules.filter(([key])=>directory?
     !['customers','entry','contractor','analytics','settings','quantities','retentions','progress','takeoff'].includes(key):
     !['entry','customer-data'].includes(key)&&(editing||!hidden.includes(key)))

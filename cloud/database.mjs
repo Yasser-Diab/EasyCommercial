@@ -59,10 +59,10 @@ export class CompanyDatabase {
     if(data.byteLength<2000000)this.#query('INSERT OR REPLACE INTO ec_projection(path,body) VALUES(?,?)',[path,data]);
   }
   // Collect all nine suggestion lists in one scan, keeping only unique values.
-  lookups(){
+  lookups(visible="1"){
     const fields=['project','work_type','building_unit','floor_apartment','description','glass_spec','profile_spec','color','rate'];
     const maps=Object.fromEntries(fields.map(key=>[key,new Map()]));
-    const rows=this.storage.sql.exec('SELECT '+fields.join(',')+' FROM active_work_items');
+    const rows=this.storage.sql.exec('SELECT '+fields.join(',')+' FROM active_work_items wi WHERE '+visible);
     for(const row of rows){
       for(const key of fields){
         const value=row[key];

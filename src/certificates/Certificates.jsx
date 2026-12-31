@@ -122,7 +122,7 @@ export default function ProgressCertificates({ destination,active=true,api, apiB
         }}
         onBackToSearch={editor.id ? closeEditor : undefined} />}
     </div>}
-    {tab === "collections" && can("view_collections") && <Collections request={request} canEdit={can("manage_collections")} canDelete={access.can_delete_documents} locale={uiLanguage} t={t} onAccessChanged={onAccessChanged} />}
+    {tab === "collections" && can("view_collections") && <Collections request={request} canCreate={can("manage_collections")&&access.can_create_payments} canEdit={can("manage_collections")&&access.can_edit_payments} canDelete={can("manage_collections")&&access.can_delete_payments} locale={uiLanguage} t={t} onAccessChanged={onAccessChanged} />}
     {tab === "reports" && <Reports request={request} t={t} locale={uiLanguage} onOpen={(project) => { setListProject(project); setTab("open"); }} />}
     {tab === "settings" && <ProjectSettings request={request} canManage={can("manage_settings")} t={t} />}
   </div>;

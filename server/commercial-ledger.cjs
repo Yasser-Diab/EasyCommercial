@@ -97,8 +97,8 @@ function projectPaymentRows(database, access, filters) {
     const {active, imported} = customerReceipts(database, project);
     const canEdit = access.capabilities.includes("manage_collections");
     return [...active, ...imported].map((row) => ({...receiptPaymentRow(project,row),
-      can_edit_receipt:canEdit && row.kind !== "reversal",
-      can_delete_receipt:canEdit && access.can_delete_documents,
+      can_edit_receipt:canEdit && access.can_edit_payments && row.kind !== "reversal",
+      can_delete_receipt:canEdit && access.can_delete_payments,
       ...(canEdit ? {receipt:{...row,amount:row.amount_minor / 100}} : {})}));
   });
 }

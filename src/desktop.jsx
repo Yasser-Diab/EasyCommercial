@@ -27,7 +27,7 @@ export function useDesktop(userKey,route,canOpen){
  const [wide,focus]=useState(false),[menu,toggle]=useState(false)
  const id=routeId(route)
  const restored=key&&state.key===key
- const tasks=restored?state.tasks.filter(x=>canOpen(x.tab)):[]
+ const tasks=restored?state.tasks.filter(x=>canOpen(x.tab)&&(!x.destination?.key||canOpen(x.destination.key))):[]
  useEffect(()=>{
    const tasks=key?readLocal(key,[]):[]
    change({key,tasks:Array.isArray(tasks)?tasks.filter(task=>task?.tab&&task.tab!=='dashboard'):[]})
@@ -54,7 +54,7 @@ export function DesktopHeader({desk,en,home,brand,bar,enter,minimize,close,child
    <div className={'ec-window '+(home?'ec-start':'')}>
     {home?<><b className="ec-wordmark">{brand}<bdi>Easy<span>Commercial</span></bdi></b><h1>{t('سطح المكتب','Desktop')}</h1></>:<><button title={t('سطح المكتب','Desktop')} onClick={minimize}><Home size={18}/></button>{bar}</>}
     <div className="ec-window-actions">
-    {home&&<button className="primary" onClick={enter}><Plus size={18}/>{t('ادخال جديد','New Entry')}</button>}
+    {home&&enter&&<button className="primary" onClick={enter}><Plus size={18}/>{t('ادخال جديد','New Entry')}</button>}
     <button aria-expanded={desk.menu} title={t('الحساب والاتصال','Account and connection')} onClick={()=>desk.toggle(!desk.menu)}><Settings2 size={18}/></button>
     {!home&&<><button title={t('تصغير','Minimize')} onClick={minimize}><Minus size={16}/></button>
     <button title={desk.wide?t('استعادة','Restore'):t('ملء الشاشة','Full screen')} onClick={()=>desk.focus(!desk.wide)}><Size size={16}/></button>

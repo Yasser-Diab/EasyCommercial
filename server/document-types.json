@@ -1,0 +1,15 @@
+[
+  ["offer","عروض الأسعار","Price offers","commercial"],
+  ["invoice","الفواتير","Invoices","commercial"],
+  ["payments","الدفعات والتحصيلات","Payments and receipts","commercial"],
+  ["contractor","مستخلصات المقاولين","Contractor claims","commercial"],
+  ["progress-certificates","مستخلصات العملاء","Payment certificates","project"],
+  ["work","أوامر التشغيل","Work orders","project"],
+  ["loading","أوامر التحميل","Loading orders","project"],
+  ["delivery","أذون التسليم","Delivery notes","project"],
+  ["fabrication","القص والتصنيع","Fabrication","project"],
+  ["inspections","الفحص والاستلام","Inspections","project"],
+  ["statement","كشف الحساب","Account statements","report"],
+  ["quantities","الكميات المنتجة","Produced quantities","report"],
+  ["analytics","تقارير الأداء","Performance reports","report"]
+]

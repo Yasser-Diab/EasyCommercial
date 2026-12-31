@@ -1,6 +1,6 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const path=require('node:path'),assert=require('node:assert/strict');
-module.exports=async(mf,email,password)=>{
+module.exports=async(mf,email,password,staff=false)=>{
  const app=await chromium.launch({headless:true});
  const origin='http://localhost:9087';
  try{
@@ -35,6 +35,16 @@ module.exports=async(mf,email,password)=>{
      await page.locator('.terms-gate,.ec-wordmark').first().waitFor();
      if(await page.locator('.terms-gate').isVisible()){await page.locator('.terms-gate input').check();await page.locator('.terms-gate button').click()}
      await page.locator('.ec-wordmark').waitFor();
+     if(staff){
+       await page.setViewportSize({width:360,height:720});
+       assert.equal(await page.locator('.ec-tile[data-nav-id=invoice],.ec-window .primary').count(),0);
+       await page.locator('.ec-tile[data-nav-id=payments]').click();
+       await page.waitForSelector('.ec-records > *');
+       assert.equal(await page.locator('.ec-records button.icon-button,.payments-panel:visible').count(),0);
+       assert.deepEqual(errors,[]);
+       console.log('Read-only payments and blocked invoice navigation passed',lang);
+       continue;
+     }
      await page.locator('.ec-tile[data-nav-id=settings]').click();
      await page.locator('[data-settings-category=connection] summary').click();
      assert.equal(await page.locator('.server-settings-panel').count(),0);
@@ -45,6 +55,62 @@ module.exports=async(mf,email,password)=>{
      await page.waitForTimeout(400);
      assert(calls.has('/api/bootstrap')&&calls.has('/api/lookups'));
      assert(!Array.from(calls).some(p=>/^\/api\/(manager|admin)/.test(p)));
+     await page.locator('[data-settings-category=employee-permissions] summary').first().click();
+     const staffList=page.locator('.ec-staff-row');
+     await staffList.first().waitFor();
+     await staffList.filter({hasText:lang==='ar'?'موظف':'Employee'}).locator('button:enabled').first().click();
+     const permissions=page.locator('.ec-employee-editor');
+     await permissions.waitFor();
+     const toggles=permissions.locator('[data-policy=payments] input');
+     await toggles.first().check();
+     await toggles.last().check();
+     await toggles.first().uncheck();
+     assert(await toggles.last().isDisabled()&&!(await toggles.last().isChecked()));
+     await page.setViewportSize({width:360,height:720});
+     const overflow=()=>page.locator('.workspace').first().evaluate(w=>({extra:w.scrollWidth-w.clientWidth,height:w.clientHeight,
+       over:[...w.querySelectorAll('*')].filter(n=>{const b=n.getBoundingClientRect();return b.width>0&&(b.left< -2||b.right>innerWidth+2)&&!n.closest('.table-scroll,.ec-sheet-strip')}).map(n=>n.tagName+'.'+n.className).slice(0,6)}));
+     const info=await overflow();
+     console.log('Mobile settings geometry',lang,JSON.stringify(info));
+     assert.deepEqual(info.over,[]);
+     const saved=page.waitForResponse(r=>r.url().includes('/api/users/')&&r.request().method()==='PUT');
+     await permissions.locator('button.primary').first().click();
+     const updated=await saved;
+     assert.equal(updated.status(),200);
+     const account=await updated.json();
+     assert.equal(account.document_permissions.payments.view,false);
+     assert.equal(account.document_permissions.payments.delete,false);
+     await permissions.waitFor({state:'detached'});
+     const id=account.id;
+     await staffList.filter({hasText:'#'+id}).locator('button:enabled').first().click();
+     assert.equal(await toggles.first().isChecked(),false);
+     await permissions.locator('button[type=button]').first().click();
+     page.once('dialog',d=>d.accept());
+     await page.locator('[data-nav-id=dashboard]:visible').first().click();
+     await page.locator('.ec-wordmark').waitFor();
+     await page.evaluate(()=>{document.documentElement.dataset.theme='gold'});
+     await page.locator('.ec-tile[data-nav-id=analytics]').click();
+     await page.locator('.analytics-comparison-card').waitFor();
+     for(const [width,height] of [[320,620],[390,780],[1024,650],[1440,920]]){
+       await page.setViewportSize({width,height});
+       await page.waitForTimeout(170);
+       const report=await page.evaluate(()=>{
+         const w=document.querySelector('.workspace'),dock=document.querySelector('.ec-dock').getBoundingClientRect(),panel=w.querySelector('.dashboard-analytics-panel');
+         const outside=[panel,...panel.querySelectorAll('strong,.metric,.dashboard-bar-row,span')].filter(el=>{const rect=el.getBoundingClientRect();return rect.width&&(rect.left< -1||rect.right>innerWidth+1||el.scrollWidth>el.clientWidth+2)}).map(el=>el.tagName+'.'+el.className).slice(0,5);
+         w.scrollTop=w.scrollHeight;
+         const remainder=w.getBoundingClientRect().bottom-dock.top;
+         return {outside,remainder,bottom:Math.round(w.scrollHeight-w.scrollTop-w.clientHeight),dock:Math.round(dock.bottom-innerHeight)}
+       });
+       console.log('Viewport',width,lang,JSON.stringify(report),JSON.stringify(await overflow()));
+       if(process.env.AM_TEST_TEMP&&width===390){
+         await page.locator('.analytics-summary-strip').evaluate(n=>n.scrollIntoView({block:'start'}));
+         await page.screenshot({path:path.join(process.env.AM_TEST_TEMP,'report-'+lang+'.png')});
+       }
+       assert.deepEqual(report.outside,[]);
+       assert(report.bottom<=1&&report.remainder<=1&&report.dock<=1);
+     }
+     await page.locator('[data-nav-id=dashboard]:visible').first().click();
+     await page.locator('.ec-wordmark').waitFor();
+     await page.locator('.ec-tile[data-nav-id=settings]').click();
      if(lang==='ar'){
        // A fast replacement key must land on the clicked cell even before the next frame.
        await page.locator('[data-nav-id=dashboard]:visible').first().click();

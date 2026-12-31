@@ -2,6 +2,19 @@
 
 EasyCommercial runs on Windows and Android. The production clients use the Cloudflare company service. Local fixtures are intended for development and testing.
 
+## Employee access
+
+Open **Settings → Users and permissions** (**الإعدادات ← المستخدمون والصلاحيات**) as a company administrator. Find the employee by name or ID, choose **Edit**, then **Save access** when done.
+
+- Configure viewing, creation, editing and deletion separately for offers, invoices, contractor claims and payments. Clearing **View** clears that row’s other actions. **Block all** and **View only** set the document permissions. Review project assignments and administrative settings separately.
+- Existing employees without commercial grants keep read-only commercial access until you save their permissions. Existing creation rights continue to apply until configured. An explicitly blocked account stays blocked. Assign access to new employees before they start work.
+- **Delete** covers records in the employee’s permitted scope regardless of author. A linked payment requires separate payment deletion rights. Project assignments, workflow permissions, locks and linked-document safeguards still apply. Financial reports also require permission to their source records.
+- The company service checks the saved policy on each request. The application refreshes permissions on focus. The user can return to the desktop and reopen a screen after an access change.
+
+On Android, hold a cell for two seconds, then drag to select. Move close to an edge to scroll slowly, moving farther to increase speed. Hold still for three seconds to open cell actions. Dragging dismisses the menu and continues selection.
+
+Run `node scripts/test-document-permissions.cjs` to check employee defaults, project restrictions and linked payments in memory. The local company runtime and desktop tests also exercise saving permissions and access from an active session.
+
 ## Delivery notes and projects
 
 - **Save all** saves individual documents for the selected customer or project, including matching results on later pages. Search, date, status and type filters apply wherever available.

@@ -1,3 +1,4 @@
+import { Employees, PermissionMatrix, DocumentAccess, canDocument, mayOpen, useDocumentAccess } from './employee-permissions.jsx';
 import SheetStrip, {fillCorner} from './sheet-strip.jsx';
 import {useUpdates,UpdateCenter,UpdateNotice} from './update-center.jsx';
 import {RecoveryScope,useRecovery} from './workspace-recovery.js'
@@ -1985,9 +1986,9 @@ function noticeTypeFor(message) {
 function NoticeItem({ notice, onClose }) {
   useEffect(() => {
     if (notice.sticky) return undefined;
-    const timer = window.setTimeout(() => onClose(notice.id), 60_000);
+    const timer = window.setTimeout(() => onClose(notice.id), notice.type === "success" ? 4000 : 60_000);
     return () => window.clearTimeout(timer);
-  }, [notice.id, notice.sticky, onClose]);
+  }, [notice.id, notice.sticky, notice.type, onClose]);
   return (
     <div className={`app-notice ${notice.type}`} role={notice.type === "error" ? "alert" : "status"} dir="auto">
       <span>{notice.text}</span>
@@ -2667,7 +2668,8 @@ function App({workspace,onCloudLogout,onCompanies}) {
       access = { error: error.status || "unavailable" };
     }
     if (!signal?.aborted && request === certificateAccessRequest.current) {
-      setCertificateAccessResult(previous=>access.error && (access.error==="unavailable"||Number(access.error)>=500) &&
+      setCertificateAccessResult(previous=>previous?.api===api && previous?.userId===certificateUserId &&
+        JSON.stringify(previous.access)===JSON.stringify(access)?previous:access.error && (access.error==="unavailable"||Number(access.error)>=500) &&
         previous?.api===api && previous?.userId===certificateUserId && previous.access?.capabilities ?
         previous : { api, userId: certificateUserId, access });
     }
@@ -3014,8 +3016,10 @@ function App({workspace,onCloudLogout,onCompanies}) {
         },
       };
     };
+    let lastPing=0
     const ping = () => {
-      if(cloudOrigin&&document.hidden)return;
+      if(cloudOrigin&&(document.hidden||Date.now()-lastPing<5000))return;
+      lastPing=Date.now()
       api.request(`/api/users/${currentUser.id}/presence`, {
         method: "POST",
         body: JSON.stringify(
@@ -3037,6 +3041,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
     };
     ping();
     const timer = window.setInterval(ping, cloudOrigin ? 120000 : 45 * 1000);
+    if(cloudOrigin){window.addEventListener('focus',ping);document.addEventListener('visibilitychange',ping)}
     const markOffline = () => {
       if(cloudOrigin)return;
       api.request("/api/auth/logout", {
@@ -3052,6 +3057,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
     window.addEventListener("beforeunload", markOffline);
     return () => {
       window.clearInterval(timer);
+      window.removeEventListener('focus',ping);document.removeEventListener('visibilitychange',ping)
       window.removeEventListener("pagehide", markOffline);
       window.removeEventListener("beforeunload", markOffline);
       markOffline();
@@ -3272,9 +3278,20 @@ function App({workspace,onCloudLogout,onCompanies}) {
 
   const [pendingCardDelete,setPendingCardDelete]=useState(null)
   const route={tab:activeTab,scope,destination,paymentFocus,report:destination?.detail||activeTab==='statement'||activeTab==='contractor'?reportContexts[activeTab]:null}
-  const canOpenTab=tab=>(!APP_VARIANT.allowedTabs||APP_VARIANT.allowedTabs.includes(tab))&&
+  const canOpenTab=tab=>mayOpen(currentUser,tab)&&(!APP_VARIANT.allowedTabs||APP_VARIANT.allowedTabs.includes(operationViews[tab]?'project-operations':tab))&&
+    (!operationViews[tab]||!!canViewOperations)&&
     (tab==='project-operations'?!!canViewOperations:['customers','customer-data','progress-certificates'].includes(tab)?!!canViewCertificates:tab==='retentions'?!!canViewRetentions:true)
   const desk=useDesktop(currentUser?.id?apiBase+'/'+(cloudOrigin?workspace.company+'/':'')+currentUser.id:null,route,canOpenTab)
+  const newWorkflow=['offer','invoice','contractor'].find(kind=>canDocument(currentUser,kind,'create'))
+  const accessKey=JSON.stringify(currentUser?.document_permissions)
+  useEffect(()=>{
+    if(!currentUser||!accessKey)return
+    const routeKey=activeTab==='project-operations'?destination?.key:activeTab
+    if(!mayOpen(currentUser,routeKey)||(activeTab==='entry'&&!canDocument(currentUser,entryForm.document_type,entryForm.document_id?'edit':'create'))||
+      (activeTab==='contractor'&&destination?.panel==='payments'&&!canDocument(currentUser,'payments'))){
+      setActiveTab('dashboard');setDestination(null);setPendingCardDelete(null)
+    }
+  },[accessKey,activeTab,destination?.key,destination?.panel,entryForm.document_type,entryForm.document_id])
   const draftKey=desk.key&&desk.key+':entry'
   const [draftOwner,setDraftOwner]=useState(null)
   const [resetId,resetEntry]=useState(0)
@@ -3292,7 +3309,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
   useEffect(()=>{if(draftOwner===draftKey&&draftKey&&!entryDirty)saveLocal(draftKey,null)},[draftOwner,draftKey,entryDirty])
   function restoreTask(target){
     if(subscriptionState?.can_use_app===false&&target.tab!=="settings")return requestTabChange(target.tab)
-    if(!canOpenTab(target.tab))return openWorkspace('dashboard')
+    if(!canOpenTab(target.tab)||!mayOpen(currentUser,target.destination?.key))return openWorkspace('dashboard')
     if(target.report)setReportContexts(all=>({...all,[target.tab]:target.report}))
     showTab(target.tab);setScope(target.scope||null);setDestination(target.destination||null)
     setPaymentFocus(target.paymentFocus||null)
@@ -3318,12 +3335,13 @@ function App({workspace,onCloudLogout,onCompanies}) {
     else trail.forget(item=>routeId(item)===id)
   }
   function openOps(target){
-    if(!canViewOperations)return
+    if(!canViewOperations||!canOpenTab(target.key))return
     trail.push()
     setDestination({...target,tab:'project-operations',view:operationViews[target.key]||'projects'})
     showTab('project-operations')
   }
   function openContractor(panel,customer,doc){
+    if(!canOpenTab('contractor')||(panel==='payments'&&!canOpenTab('payments')))return
     trail.push()
     const caption=(customer?.display_name||'')+' · '+(panel==='claims'?(enUI?'Claims':'المستخلصات'):(enUI?'Payments':'الدفعات'))
     setDestination({tab:'contractor',key:'contractor',panel,customer,caption:customer?caption:caption.slice(3),docId:doc?.id,detail:!!doc,number:doc&&documentRef(doc)})
@@ -3374,7 +3392,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
   async function deleteCard(yes){
     const doc=pendingCardDelete
     setPendingCardDelete(null)
-    if(!yes||!doc)return
+    if(!yes||!doc||!canDocument(currentUser,doc.document_type,"delete"))return
     setBusy(true)
     try{
       await removeCommercialDocument(api,currentUser,doc.id)
@@ -3382,6 +3400,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
     finally{setBusy(false)}
   }
   function openWorkspace(key, origin=null, resume=false) {
+    if(!canOpenTab(key))return
     if(subscriptionState?.can_use_app===false&&key!=='settings')return requestTabChange(key)
     if(APP_VARIANT.allowedTabs&&!APP_VARIANT.allowedTabs.includes(operationViews[key]?'project-operations':key))return
     if(key==='dashboard')trail.reset()
@@ -3405,6 +3424,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
     showTab(tab)
   }
   function requestTabChange(nextTab) {
+    if(!canOpenTab(nextTab))return
     if (subscriptionState?.can_use_app === false && nextTab !== "settings") {
       setSubscriptionModalVisible(true);
       setActiveTab("settings");
@@ -3503,7 +3523,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
     setMessage(
       `Preview opened for ${doc.operation_no || doc.document_no || doc.id}.`,
     );
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector(".ec-shell>.workspace")?.scrollTo({top:0,behavior:"instant"});
   }
 
   async function refreshContextReport(context = editorContext) {
@@ -3538,6 +3558,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
   }
 
   async function openCustomerDocument(doc, party) {
+    if(!canDocument(currentUser,doc?.document_type,"edit"))return
     if (!doc?.id) return;
     if (
       entryDirty &&
@@ -3677,7 +3698,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
         setMessage(
           `تم فتح ${documentTypeLabel(doc.document_type)} ${doc.operation_no || doc.document_no || ""} للتعديل.`,
         );
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        document.querySelector(".ec-shell>.workspace")?.scrollTo({top:0,behavior:"instant"});
       } catch (error) {
         setMessage(`تعذر فتح المستند للتعديل: ${error.message}`);
       } finally {
@@ -3780,6 +3801,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
   }
 
   async function copyDocumentAsNew(doc, party, loadedReport = null) {
+    if(!canDocument(currentUser,doc?.document_type,"create"))return
     if (!doc?.id) return;
     if (
       entryDirty &&
@@ -3855,7 +3877,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
       setEntryDirty(true);
       setActiveTab("entry");
       setMessage("تم نسخ البنود إلى مستند جديد مستقل. راجع البيانات ثم احفظه للحصول على ID جديد.");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      document.querySelector(".ec-shell>.workspace")?.scrollTo({top:0,behavior:"instant"});
     } catch (error) {
       setMessage(`تعذر نسخ المستند: ${error.message}`);
     } finally {
@@ -3921,7 +3943,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
         });
         switchToTab("analytics");
         setMessage(`Opened customer @${customer.display_name || mention}.`);
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        document.querySelector(".ec-shell>.workspace")?.scrollTo({top:0,behavior:"instant"});
         return;
       }
       const contractor = contractors?.[0];
@@ -3939,7 +3961,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
         setMessage(
           `Opened contractor @${contractor.display_name || mention}.`,
         );
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        document.querySelector(".ec-shell>.workspace")?.scrollTo({top:0,behavior:"instant"});
         return;
       }
       const person = (users || []).find((user) => {
@@ -4026,7 +4048,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
         number:documentRef(documentObject),panel:workflowId==='contractor'?'claims':undefined})
       showTab(workflowId)
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector(".ec-shell>.workspace")?.scrollTo({top:0,behavior:"instant"});
   }
 
   useEffect(() => {
@@ -4165,10 +4187,11 @@ function App({workspace,onCloudLogout,onCompanies}) {
         ? "contractor"
         : "entry",
     );
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector(".ec-shell>.workspace")?.scrollTo({top:0,behavior:"instant"});
   }
 
   function newRowFromContext(workflow, party, document) {
+    if(!canDocument(currentUser,document?.document_type||workflow.documentType,document?.id?"edit":"create"))return
     if(subscriptionState?.can_use_app===false)return requestTabChange("entry")
     if (entryDirty) {
       const ok = window.confirm(
@@ -4374,11 +4397,12 @@ function App({workspace,onCloudLogout,onCompanies}) {
   return (
     <>
       {showSplash && <SplashScreen />}
+      <DocumentAccess.Provider value={currentUser}>
       <CardServices.Provider value={{apiBase,desktopKey:desk.key,session:certificateSession,defaultReportLanguage,
         saveNative:window.Capacitor?.isNativePlatform?.()?saveNativeReport:null,share:shareNativeReport}}>
       <main className={'shell ec-shell ec-desktop'+(desk.wide?' ec-wide':'')} dir={uiDir}>
         <DesktopHeader desk={desk} en={enUI} home={activeTab==='dashboard'} brand={<img src={companyHeaderLogo} alt=""/>}
-           bar={trail.bar} enter={()=>newRowFromContext(WORKFLOWS.offer,null,{report_language:defaultReportLanguage})} minimize={minimizeTask} close={closeTask}>
+           bar={trail.bar} enter={newWorkflow?()=>newRowFromContext(WORKFLOWS[newWorkflow],null,{report_language:defaultReportLanguage}):null} minimize={minimizeTask} close={closeTask}>
           <header className="topbar">
             <button type="button" className="ec-home" data-nav-id="dashboard" onClick={()=>openWorkspace("dashboard")}><HomeIcon size={19}/>{uiLanguage==="ar"?"الرئيسية":"Home"}</button>
             <div className="title-stack">
@@ -4526,7 +4550,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
             />
           )}
 
-          {canViewCertificates&&<DesktopSessions key={desk.key+'cert'} desk={desk} route={route} tab="progress-certificates">{(dest,active)=>(
+          {canViewCertificates&&canDocument(currentUser,"progress-certificates")&&<DesktopSessions key={desk.key+'cert'} desk={desk} route={route} tab="progress-certificates">{(dest,active)=>(
               <Suspense fallback={<LoadingOverlay />}>
                 <WorkspaceSection value={active?trail.register:null}><ProgressCertificates destination={dest} active={active}
                   key={certificateSession}
@@ -4593,7 +4617,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
             shareNativeReport={fileSharingAvailable()?shareNativeReport:undefined}/></Suspense>}
           {['customer-data','retentions'].includes(activeTab)&&!(activeTab==='customer-data'?canViewCertificates:canViewRetentions)&&<div className="notice">
             {uiLanguage==='ar'?'يلزم إذن عرض هذا القسم.':'Viewing permission is required.'}</div>}
-          {activeTab === "analytics" && (
+          {activeTab === "analytics" && canViewCertificates && canDocument(currentUser,"progress-certificates") && (
             <section className="panel certificate-entry" data-localized>
               <div className="certificate-entry-copy">
                 <h2><FileCheck size={20} aria-hidden="true" />{uiText("المستخلصات والتحصيلات", uiLanguage)}</h2>
@@ -4630,8 +4654,8 @@ function App({workspace,onCloudLogout,onCompanies}) {
           {listing && <DocumentCards key={activeTab} kind={activeTab} api={api} workflow={WORKFLOWS[activeTab]}
             language={uiLanguage} customer={destination?.customer} project={destination?.project}
             view={destination?.listView} setView={listView=>setDestination(old=>({...old,listView}))}
-            refreshKey={refreshKey} canDelete={canUser(currentUser,'can_change_status')}
-            canCreate={activeTab!=='invoice'||canUser(currentUser,'can_create_invoices')}
+            refreshKey={refreshKey} canDelete={canDocument(currentUser,activeTab,'delete')}
+            canEdit={canDocument(currentUser,activeTab,'edit')} canCreate={canDocument(currentUser,activeTab,'create')}
             onNew={()=>newRowFromContext(WORKFLOWS[activeTab],destination?.customer,{project:destination?.project?.name||'',report_language:defaultReportLanguage})}
             onOpen={openReportTools} onTools={()=>openReportTools()} onEdit={openCustomerDocument} onCopy={copyDocumentAsNew}
             onDelete={setPendingCardDelete} saveStudioFile={(response,extension,share)=>saveStudioReport(response,extension,share,activeTab,apiBase,(ar,en)=>uiLanguage==="ar"?ar:en)}/>}
@@ -4714,8 +4738,8 @@ function App({workspace,onCloudLogout,onCompanies}) {
           {activeTab==="contractor"&&<div className="page-stack ec-contractor" key={desk.id}>
             {!destination?.panel?<ContractorsView {...{api,currentUser,setMessage,refreshKey,uiLanguage}} open={openContractor} create={party=>newRowFromContext(WORKFLOWS.contractor,party,null)}/>:
              <div className="ec-party-head" data-localized><div><small>{enUI?'Contractor':'المقاول'} {destination.customer?.id}</small><h2>{destination.customer?.display_name}</h2></div>
-               <button className="primary" onClick={()=>newRowFromContext(WORKFLOWS.contractor,destination.customer,null)}><Plus size={16}/>{enUI?'New claim':'مستخلص جديد'}</button>
-               <button onClick={()=>openContractor(destination.panel==='claims'?'payments':'claims',destination.customer)}>{destination.panel==='claims'?(enUI?'Payments':'الدفعات'):(enUI?'Claims':'المستخلصات')}</button>
+               {canDocument(currentUser,'contractor','create')&&<button className="primary" onClick={()=>newRowFromContext(WORKFLOWS.contractor,destination.customer,null)}><Plus size={16}/>{enUI?'New claim':'مستخلص جديد'}</button>}
+               {canDocument(currentUser,'payments')&&<button onClick={()=>openContractor(destination.panel==='claims'?'payments':'claims',destination.customer)}>{destination.panel==='claims'?(enUI?'Payments':'الدفعات'):(enUI?'Claims':'المستخلصات')}</button>}
              </div>}
             {destination?.panel==='claims'&&!destination?.docId&&destination.customer?<ContractorClaims api={api} party={destination.customer} en={enUI} open={doc=>openContractor('claims',destination.customer,doc)} edit={openCustomerDocument} copy={copyDocumentAsNew} refreshKey={refreshKey}/>:destination?.panel==='claims'&&<ReportWorkspace
                 workflowId="contractor"
@@ -4770,7 +4794,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
               uiLanguage={uiLanguage}
             />
           )}
-          {(activeTab==="entry"||visitedEntry||editorContext)&&draftOwner===draftKey&&(
+          {(activeTab==="entry"||visitedEntry||editorContext)&&draftOwner===draftKey&&canDocument(currentUser,entryForm.document_type,entryForm.document_id?'edit':'create')&&(
           <div className={'entry-state-host'+(editorContext?.workflowId==='contractor'?' ec-claim-editor':'')} key={draftKey+':'+resetId+':'+(editorContext?.workflowId||'')} hidden={activeTab !== "entry"}>
            <EntryRecovery.Provider value={{key:draftKey,dirty:entryDirty}}>
             <EntryEditor
@@ -4878,6 +4902,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
         />
       </main>
       </CardServices.Provider>
+      </DocumentAccess.Provider>
     </>
   );
 }
@@ -5014,6 +5039,10 @@ function SplashScreen() {
 }
 
 function LoadingOverlay({ compact = false }) {
+  // Keep the interaction shield immediate. Avoid flashing a full-page splash
+  // for every cached request or fast transition between two sections.
+  const [visible,show]=useState(false)
+  useEffect(()=>{const id=setTimeout(()=>show(true),180);return()=>clearTimeout(id)},[])
   return (
     <div
       className={
@@ -5021,6 +5050,7 @@ function LoadingOverlay({ compact = false }) {
       }
       dir="ltr"
       aria-label="Loading"
+      style={{opacity:visible?1:0}}
     >
       {compact ? (
         <AppBrandMark small />
@@ -6310,13 +6340,13 @@ function DashboardAnalytics({ data, range, setRange, from, setFrom, to, setTo, u
         </div>
       )}
       <div className="analytics-summary-strip">
-        <span>{t("ملخص الفترة", "Range summary")}</span>
-        <strong>{t("الدخل", "Income")}: {money(totals.paid)}</strong>
-        <strong>{t("غير المدفوع", "Unpaid")}: {money(totals.unpaid)}</strong>
-        <strong>{t("المطلوب سداده - الفواتير المعتمدة", "Must be paid - approved invoices")}: {money(totals.invoiced)}</strong>
-        <strong>
-          {t("ملخص الكميات", "Quantity summary")}: {operationalQuantityText || "-"}
-        </strong>
+        <h3>{t("ملخص الفترة", "Range summary")}</h3>
+        {[[t("الدخل","Income"),money(totals.paid)],
+          [t("غير المدفوع","Unpaid"),money(totals.unpaid)],
+          [t("المطلوب سداده - الفواتير المعتمدة","Approved invoices due"),money(totals.invoiced)],
+          [t("ملخص الكميات","Quantity summary"),operationalQuantityText||"—"]].map(([label,value])=>(
+          <span key={label}><span>{label}</span><strong><bdi>{value}</bdi></strong></span>
+        ))}
       </div>
       <div className="analytics-comparison-card">
         <div className="analytics-comparison-head">
@@ -6328,7 +6358,7 @@ function DashboardAnalytics({ data, range, setRange, from, setFrom, to, setTo, u
         <div className="analytics-comparison-bars">
           <div className="analytics-comparison-row paid">
             <span>{t("المدفوع من العملاء", "Paid by customers")}</span>
-            <i style={{ width: `${Math.max(2, paidRatio)}%` }} />
+            <i style={{ width: `${Math.min(100,Math.max(2, paidRatio))}%` }} />
             <strong>{money(totals.paid)}</strong>
           </div>
           <div className="analytics-comparison-row due">
@@ -6800,6 +6830,7 @@ function CustomerExplorer({ api, setMessage, onOpenDocument, focus }) {
 }
 
 function ContractorClaims({api,party,en,open,edit,copy,refreshKey}){
+  const allowed=useDocumentAccess()
   const [result,setResult]=useState(null),[term,search]=useState('')
   const t=(a,b)=>en?b:a
   useEffect(()=>{
@@ -6821,7 +6852,7 @@ function ContractorClaims({api,party,en,open,edit,copy,refreshKey}){
     <div className="ec-directory" data-layout={cards.layout}>{items?.map(d=><article key={d.id}>
       <button className="ec-identity" onClick={()=>open(d)}><strong><bdi>{documentRef(d)}</bdi> · {d.project}</strong>
         <small>{[d.building_unit,d.work_type,d.document_date||d.date,d.status==='approved'?t('معتمد','Approved'):t('مسودة','Draft')].filter(Boolean).join(' · ')}</small></button>
-      <div className="ec-shortcuts"><button onClick={()=>open(d)}>{t('عرض وإخراج','View & export')}</button><button onClick={()=>edit(d,party)}>{t('تعديل','Edit')}</button><button onClick={()=>copy(d,party)}>{t('نسخ','Copy')}</button></div>
+      <div className="ec-shortcuts"><button onClick={()=>open(d)}>{t('عرض وإخراج','View & export')}</button>{allowed('contractor','edit')&&<button onClick={()=>edit(d,party)}>{t('تعديل','Edit')}</button>}{allowed('contractor','create')&&<button onClick={()=>copy(d,party)}>{t('نسخ','Copy')}</button>}</div>
     </article>)}</div>
   </section>
 }
@@ -6954,7 +6985,7 @@ function ContractorsView({ api, currentUser, setMessage, refreshKey, uiLanguage 
         </div>
         {canManage&&<button className="primary" onClick={()=>setForm(true)}><Plus size={17}/>{t('إضافة مقاول','Add contractor')}</button>}
         <button onClick={()=>open('claims',null)}>{t('كل المستخلصات','All claims')}</button>
-        <button onClick={()=>open('payments',null)}>{t('كل الدفعات','All payments')}</button>
+        {canDocument(currentUser,'payments')&&<button onClick={()=>open('payments',null)}>{t('كل الدفعات','All payments')}</button>}
       </div>}
       {canManage&&form&&(
         <form className="form-grid contractor-entry-form" onSubmit={save} onChange={()=>mark(true)}>
@@ -7009,8 +7040,8 @@ function ContractorsView({ api, currentUser, setMessage, refreshKey, uiLanguage 
           </button>
           <div className="ec-shortcuts">
             <button onClick={()=>open('claims',row)}>{t('المستخلصات','Claims')}</button>
-            <button onClick={()=>open('payments',row)}>{t('الدفعات','Payments')}</button>
-            <button title={t('مستخلص جديد','New claim')} onClick={()=>create(row)}><Plus size={16}/></button>
+            {canDocument(currentUser,'payments')&&<button onClick={()=>open('payments',row)}>{t('الدفعات','Payments')}</button>}
+            {canDocument(currentUser,'contractor','create')&&<button title={t('مستخلص جديد','New claim')} onClick={()=>create(row)}><Plus size={16}/></button>}
             {canManage&&<>
               <button title={t('بيانات المقاول','Contractor details')} onClick={()=>{setEditingId(row.id);setDraft({...empty,...row});setForm(true);document.querySelector('.ec-shell>.workspace')?.scrollTo(0,0)}}><Pencil size={15}/></button>
               <button title={t('حذف','Delete')} className="danger" onClick={()=>setPendingDelete(row)}><Trash2 size={15}/></button>
@@ -7736,7 +7767,7 @@ function ReportWorkspace({
   }
 
   async function saveDocument() {
-    if (!selectedDocument) return;
+    if (!selectedDocument||!canDocument(currentUser,selectedDocument.document_type,'edit')) return;
     if (
       String(documentDraft.status || "") !==
         String(selectedDocument.status || "") &&
@@ -7779,7 +7810,7 @@ function ReportWorkspace({
   }
 
   async function deleteSelectedDocument(document = selectedDocument) {
-    if (!document?.id) return;
+    if (!document?.id||!canDocument(currentUser,document.document_type,'delete')) return;
     setBusy(true);
     try {
       const deletion=await removeCommercialDocument(api,currentUser,document.id);
@@ -8249,7 +8280,7 @@ function ReportWorkspace({
           )}
           {currentWorkflow !== "statement" && (
             <>
-              <button
+              {canDocument(currentUser,currentWorkflow,'create')&&<button
                 title={t("نسخ المستند المحدد إلى ID جديد دون تغيير الأصل", "Copy the selected document to a new ID without changing the original")}
                 onClick={() =>
                   onCopyDocument?.(selectedDocument, selectedParty, reportData)
@@ -8257,8 +8288,8 @@ function ReportWorkspace({
                 disabled={!selectedDocument || !onCopyDocument}
               >
                 <Copy size={18} /> {t("نسخ إلى مستند جديد", "Copy to New Document")}
-              </button>
-              <button
+              </button>}
+              {canDocument(currentUser,currentWorkflow,'edit')&&<button
                 title={t("تعديل المستند المحدد في صفحة الإدخال الذكية", "Edit the selected document in smart entry")}
                 onClick={() => {
                   if (!selectedDocument) return;
@@ -8289,19 +8320,19 @@ function ReportWorkspace({
                 disabled={!selectedDocument}
               >
                 <Pencil size={18} /> {t("تعديل", "Edit")}
-              </button>
-              <button
+              </button>}
+              {canDocument(currentUser,currentWorkflow,'delete')&&<button
                 type="button"
                 className="danger"
                 title={t("حذف المستند المحدد نهائياً", "Permanently delete the selected document")}
                 onClick={() => setPendingDocumentDelete(selectedDocument)}
                 disabled={
                   !selectedDocument ||
-                  !canUser(currentUser, "can_change_status")
+                  !canDocument(currentUser,currentWorkflow,'delete')
                 }
               >
                 <Trash2 size={18} /> {t("حذف المستند", "Delete Document")}
-              </button>
+              </button>}
             </>
           )}
           <button
@@ -8348,7 +8379,7 @@ function ReportWorkspace({
         </div>
       </div>
 
-      {selectedDocument && currentWorkflow !== "statement" && (
+      {selectedDocument && currentWorkflow !== "statement" && canDocument(currentUser,currentWorkflow,'edit') && (
         <div className="document-strip">
           <Field label={t("الحالة", "Status")}>
             <select
@@ -9025,7 +9056,13 @@ function PaymentsView({
     }));
   }
 
+  function canEditPayment(row) {
+    return canDocument(currentUser,'payments','edit') && (row.source==='certificate_receipt'
+      ? row.can_edit_receipt
+      : ['admin','manager'].includes(currentUser.role) || row.current_document_type==='payment')
+  }
   function editPayment(row) {
+    if(!canEditPayment(row))return
     if(paymentDirty&&!confirmDiscard())return;markPayment(false);recovery.clear()
     if (row.source === "certificate_receipt") {
       setEditingReceipt(row);
@@ -9057,10 +9094,11 @@ function PaymentsView({
       ),
       note: row.collection_note || row.notes || "",
     });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector(".ec-shell>.workspace")?.scrollTo({top:0,behavior:"instant"});
   }
 
   async function deletePayment(row) {
+    if(!canDocument(currentUser,'payments','delete')||(row.source==='certificate_receipt'&&!row.can_delete_receipt))return
     if (busy || !window.confirm(t("هل تريد حذف هذه الدفعة؟", "Delete this payment?"))) return;
     setBusy(true);
     try {
@@ -9080,7 +9118,7 @@ function PaymentsView({
 
   async function savePayment(event) {
     event.preventDefault();
-    if (!canUser(currentUser, "can_create_payments")) {
+    if (!canDocument(currentUser,'payments',editingPayment?'edit':'create')) {
       setMessage("هذا المستخدم غير مسموح له بتسجيل الدفعات.");
       return;
     }
@@ -9179,8 +9217,8 @@ function PaymentsView({
 
   return (
     <div className="page-stack">
-      {!editingPayment&&<div><button type="button" onClick={()=>setAddingPayment(!addingPayment)}><Plus size={16}/>{addingPayment?t('طي النموذج','Collapse form'):t('دفعة جديدة','New payment')}</button></div>}
-      <form onChange={()=>markPayment(true)} hidden={!addingPayment&&!editingPayment} className="panel payments-panel" onSubmit={savePayment}>
+      {canDocument(currentUser,'payments','create')&&!editingPayment&&<div><button type="button" onClick={()=>setAddingPayment(!addingPayment)}><Plus size={16}/>{addingPayment?t('طي النموذج','Collapse form'):t('دفعة جديدة','New payment')}</button></div>}
+      <form onChange={()=>markPayment(true)} hidden={(!addingPayment&&!editingPayment)||!canDocument(currentUser,'payments',editingPayment?'edit':'create')} className="panel payments-panel" onSubmit={savePayment}>
         <div className="panel-head">
           <h2>
             <WalletCards size={18} />{" "}
@@ -9324,7 +9362,7 @@ function PaymentsView({
         {paymentCards.tools([['collection',t('تحصيل','Collection')],['advance',t('دفعة مقدمة','Advance payment')],['pending',t('قيد التحصيل','Pending')],['reversal',t('عكس دفعة','Reversal')],['deduction',t('خصم','Deduction')]],()=>setPaymentLimit(24))}
         <div className="ec-records" data-layout={paymentCards.layout}>{visiblePayments.slice(0,paymentLimit).map(row=>{
           const reference=row.document_operation_no||row.operation_no||row.receipt?.reference||row.id
-          const editable=row.source!=="certificate_receipt"||row.can_edit_receipt
+          const editable=canEditPayment(row)
           return <RecordCard key={row.id} id={row.id} icon={WalletCards} number={reference} onOpen={editable?()=>editPayment(row):undefined}
             status={<span className={`status-badge ${row.party_role === "contractor" ? "status-closed" : "status-approved"}`}>
                       {row.party_role === "contractor" ? t("خصم", "Deduction") :
@@ -9334,7 +9372,7 @@ function PaymentsView({
                     </span>} title={text(row.customer_display_name||row.customer_name)}
             subtitle={[row.project,row.building_unit,row.work_type].filter(Boolean).join(' · ')}
             actions={<>
-              {(row.source !== "certificate_receipt" || row.can_edit_receipt) && <button
+              {editable && <button
                       type="button"
                       className="icon-button"
                       title={t("تعديل الدفعة", "Edit payment")}
@@ -9343,7 +9381,7 @@ function PaymentsView({
                     >
                       <Pencil size={16} />
                     </button>}
-                    {(row.source !== "certificate_receipt" || row.can_delete_receipt) && <button
+                    {canDocument(currentUser,'payments','delete') && (row.source !== "certificate_receipt" || row.can_delete_receipt) && <button
                       type="button"
                       className="icon-button danger"
                       title={t("حذف الدفعة", "Delete payment")}
@@ -10022,45 +10060,6 @@ function formatCompletionPercent(row = {}) {
     ? completionPercent(row.completion_ratio) : num(row.completion_percent);
   return `${money(percent)}%`;
 }
-
-const USER_PERMISSION_FIELDS = [
-  {
-    key: "can_create_invoices",
-    label: "إنشاء فواتير معتمدة",
-    shortLabel: "فواتير",
-    title: "السماح بإنشاء فواتير معتمدة",
-  },
-  {
-    key: "can_create_payments",
-    label: "تسجيل دفعات",
-    shortLabel: "دفعات",
-    title: "السماح بتسجيل دفعات",
-  },
-  {
-    key: "can_change_status",
-    label: "تغيير حالة المستند",
-    shortLabel: "حالة المستند",
-    title: "السماح بتغيير حالة المستند",
-  },
-  {
-    key: "can_edit_terms",
-    label: "تعديل الشروط والأحكام",
-    shortLabel: "الشروط",
-    title: "السماح بتعديل الشروط والأحكام",
-  },
-  {
-    key: "can_edit_company_settings",
-    label: "تعديل إعدادات الشركة",
-    shortLabel: "إعدادات الشركة",
-    title: "السماح بتعديل بيانات الشركة وإعداداتها",
-  },
-  {
-    key: "can_edit_table_styles",
-    label: "تعديل استايلات الجداول",
-    shortLabel: "استايلات الجداول",
-    title: "السماح بتعديل ألوان وخطوط الجداول والتقارير",
-  },
-];
 
 function canUser(user, permission) {
   return ["admin", "manager"].includes(user?.role) || !!user?.[permission];
@@ -12917,10 +12916,9 @@ function SmartEntryEditor({
 
   function validateMain() {
     if (
-      entryForm.document_type === "invoice" &&
-      !canUser(currentUser, "can_create_invoices")
+      !canDocument(currentUser,entryForm.document_type,isDocumentEdit?"edit":"create")
     ) {
-      return "هذا المستخدم غير مسموح له بإنشاء فواتير معتمدة.";
+      return t("غير مسموح بحفظ هذا النوع من المستندات.","Saving this document type is not permitted.");
     }
     if (
       String(entryForm.document_status || "") !== String(meta.status || "") &&
@@ -14507,7 +14505,7 @@ function SmartEntryEditor({
                 disabled={!!APP_VARIANT.forcedDocumentType}
                 onChange={(event) => changeDocumentType(event.target.value)}
               >
-                {DOCUMENT_TYPES.filter((item) =>
+                {DOCUMENT_TYPES.filter(item=>canDocument(currentUser,item.value,isDocumentEdit?'edit':'create')).filter((item) =>
                   scopeRole === "contractor"
                     ? item.value === "contractor_certificate"
                     : item.value !== "contractor_certificate",
@@ -16509,6 +16507,7 @@ function SettingsView({
   );
   const [users, setUsers] = useState([]);
   const [staffOpen, setStaffOpen] = useState(false);
+  const [permissionsOpen, setPermissionsOpen]=useState(false);
   const [certificateUserSettings, setCertificateUserSettings] = useState(null);
   const [certificateUsersRevision, setCertificateUsersRevision] = useState(0);
   const [certificateFeatureBusy, setCertificateFeatureBusy] = useState(false);
@@ -17265,14 +17264,14 @@ function SettingsView({
         if (!cancelled) setUsers([]);
       }
     }
-    if(cloudOrigin&&(!staffOpen||!currentUser?.company_admin))return;
+    if(cloudOrigin&&(!(staffOpen||permissionsOpen)||!currentUser?.company_admin))return;
     loadUsers();
     const timer = isCompanyAdmin ? window.setInterval(loadUsers, 30000) : null;
     return () => {
       cancelled = true;
       if (timer) window.clearInterval(timer);
     };
-  }, [api, currentUser?.role, isCompanyAdmin, staffOpen, currentUser?.company_admin]);
+  }, [api, currentUser?.role, isCompanyAdmin, staffOpen, permissionsOpen, currentUser?.company_admin]);
 
   useEffect(() => {
     if (!canManageCertificateUsers) {
@@ -17356,6 +17355,7 @@ function SettingsView({
         method: "POST",
         body: JSON.stringify({
           ...newUser,
+          document_permissions:newUser.document_permissions||{},
           requester_user_id: currentUser?.id,
           password: newUser.password,
         }),
@@ -17381,6 +17381,7 @@ function SettingsView({
 
   async function saveUser(userId) {
     const { certificate_grant: grant, ...fields } = editingUser;
+    if(fields.role!=='user')delete fields.document_permissions;
     try {
       const updated = await api.request(`/api/users/${userId}`, {
         method: "PUT",
@@ -18359,7 +18360,7 @@ function SettingsView({
         title={l("حسابات الموظفين","Employee accounts")} description={l("الربط وصلاحية الدخول","Link accounts and manage access")}>
         {staffOpen&&<Suspense fallback={null}><CloudEmployees api={api} l={l} employees={users}/></Suspense>}
       </SettingsCategory> : null}
-      {(!cloudOrigin||currentUser?.company_admin&&isCompanyAdmin)&&<SettingsCategory id={cloudOrigin?"employee-permissions":"users"} onOpenChange={setStaffOpen} icon={Users} title={l("المستخدمون والصلاحيات","Users and permissions")} description={l("كلمات المرور والحسابات وصلاحيات الوصول","Passwords, accounts and access permissions")}>
+      {(!cloudOrigin||currentUser?.company_admin&&isCompanyAdmin)&&<SettingsCategory id={cloudOrigin?"employee-permissions":"users"} onOpenChange={setPermissionsOpen} icon={Users} title={l("المستخدمون والصلاحيات","Users and permissions")} description={l("تحديد عرض المستندات وإنشائها وتعديلها وحذفها لكل موظف","Set who can view, create, edit or delete each document type")}>
         <section className="panel users-panel" id={cloudOrigin?"cloud-permissions":"settings-users"}>
         <div className="panel-head">
           <h2>
@@ -18399,6 +18400,7 @@ function SettingsView({
         </form>}
         {isCompanyAdmin ? (
           <>
+            <details className="ec-new-employee"><summary>+ {l("إضافة مستخدم","Add employee")}</summary>
             <form className="form-grid user-form" onSubmit={addUser}>
               <Field label={t("اسم الدخول")}>
                 <input
@@ -18441,29 +18443,11 @@ function SettingsView({
                   <option value="admin">{t("مدير")}</option>
                 </select>
               </Field>
-              {USER_PERMISSION_FIELDS.map((permission) => (
-                <label
-                  key={permission.key}
-                  className="check-tile"
-                  title={t(permission.title)}
-                >
-                  <input
-                    type="checkbox"
-                    checked={!!newUser[permission.key]}
-                    onChange={(event) =>
-                      setNewUser({
-                        ...newUser,
-                        [permission.key]: event.target.checked ? 1 : 0,
-                      })
-                    }
-                  />
-                  <span>{t(permission.label)}</span>
-                </label>
-              ))}
+              <PermissionMatrix staff={newUser} change={setNewUser} en={uiLanguage==='en'}/>
               <button type="submit" className="primary">
                 <UserPlus size={18} /> {t("إضافة مستخدم")}
               </button>
-            </form>
+            </form></details>
             {canManageCertificateUsers && <label className="user-certificate-feature" data-localized>
               <input
                 type="checkbox"
@@ -18477,232 +18461,21 @@ function SettingsView({
               {l("تعذر تحميل صلاحيات المستخلصات.", "Could not load certificate permissions.")}{" "}
               <button type="button" onClick={() => setCertificateUsersRevision(value => value + 1)}>{l("إعادة المحاولة", "Try again")}</button>
             </p>}
-            <div className="table-scroll compact-table">
-              <table>
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>{t("اسم الدخول")}</th>
-                    <th>{t("اسم التقرير")}</th>
-                    <th>{t("الدور")}</th>
-                    <th>{t("الحالة")}</th>
-                    <th>{t("آخر ظهور")}</th>
-                    <th>{t("وقت العمل")}</th>
-                    {USER_PERMISSION_FIELDS.map((permission) => (
-                      <th key={permission.key}>{t(permission.shortLabel)}</th>
-                    ))}
-                    <th className="user-certificate-column" data-localized>{l("المستخلصات", "Certificates")}</th>
-                    {!cloudOrigin&&<th>{t("كلمة مرور جديدة")}</th>}
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((user) => {
-                    const editing = editingUserId === user.id;
-                    const role = editing ? editingUser.role : user.role;
-                    const active = editing ? editingUser.is_active : user.is_active;
-                    const savedGrant = certificateUserSettings?.grants?.[user.id];
-                    const explicitGrant = savedGrant?.inherited_from_role ? savedGrant.explicit_grant : savedGrant;
-                    const draftGrant = editing ? editingUser.certificate_grant ?? explicitGrant : explicitGrant;
-                    const certificateStatus = active && role === "manager"
-                      ? l("صلاحية كاملة", "Full access")
-                      : active && draftGrant?.capabilities?.includes("view") ? t("نعم") : "-";
-                    return <React.Fragment key={user.id}>
-                    <tr>
-                      <td>{user.id}</td>
-                      {editing ? (
-                        <>
-                          <td>
-                            <input
-                              disabled={!!cloudOrigin} value={editingUser.username ?? user.username}
-                              onChange={(event) =>
-                                setEditingUser({
-                                  ...editingUser,
-                                  username: event.target.value,
-                                })
-                              }
-                            />
-                          </td>
-                          <td>
-                            <input
-                              value={
-                                editingUser.display_name ?? user.display_name
-                              }
-                              onChange={(event) =>
-                                setEditingUser({
-                                  ...editingUser,
-                                  display_name: event.target.value,
-                                })
-                              }
-                            />
-                          </td>
-                          <td>
-                            <select
-                              value={editingUser.role ?? user.role}
-                              onChange={(event) =>
-                                setEditingUser({
-                                  ...editingUser,
-                                  role: event.target.value,
-                                })
-                              }
-                            >
-                              <option value="user">{l("مستخدم", "user")}</option>
-                              <option value="manager">{l("مدير", "manager")}</option>
-                              <option value="admin">{l("مسؤول النظام", "admin")}</option>
-                            </select>
-                          </td>
-                          <td>
-                            <select
-                              value={String(
-                                editingUser.is_active ?? user.is_active,
-                              )}
-                              onChange={(event) =>
-                                setEditingUser({
-                                  ...editingUser,
-                                  is_active: event.target.value === "1" ? 1 : 0,
-                                })
-                              }
-                            >
-                              <option value="1">{t("نشط")}</option>
-                              <option value="0">{t("موقوف")}</option>
-                            </select>
-                          </td>
-                          <td>{formatUserDateTime(user.last_seen_at)}</td>
-                          <td>
-                            {user.work_time_label ||
-                              workTimeLabel(user.work_time_seconds)}
-                          </td>
-                          {USER_PERMISSION_FIELDS.map((permission) => (
-                            <td key={permission.key}>
-                              <input
-                                type="checkbox"
-                                checked={
-                                  !!(
-                                    editingUser[permission.key] ??
-                                    user[permission.key]
-                                  )
-                                }
-                                onChange={(event) =>
-                                  setEditingUser({
-                                    ...editingUser,
-                                    [permission.key]: event.target.checked
-                                      ? 1
-                                      : 0,
-                                  })
-                                }
-                                title={t(permission.title)}
-                              />
-                            </td>
-                          ))}
-                          <td className="user-certificate-column" data-localized>{certificateStatus}</td>
-                          {!cloudOrigin&&<td>
-                            <input
-                              type="password"
-                              value={editingUser.password || ""}
-                              onChange={(event) =>
-                                setEditingUser({
-                                  ...editingUser,
-                                  password: event.target.value,
-                                })
-                              }
-                            />
-                          </td>}
-                          <td className="row-actions">
-                            <button
-                              type="button"
-                              className="icon-button"
-                              title={t("حفظ")}
-                              onClick={() => saveUser(user.id)}
-                            >
-                              <Save size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-button"
-                              title={t("إلغاء")}
-                              onClick={() => {
-                                setEditingUserId(null);
-                                setEditingUser({});
-                              }}
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </td>
-                        </>
-                      ) : (
-                        <>
-                          <td>{user.username}</td>
-                          <td>
-                            <span className="presence-name">
-                              <span
-                                className={
-                                  user.is_online
-                                    ? "presence-dot online"
-                                    : "presence-dot offline"
-                                }
-                                title={user.is_online ? "Online" : "Offline"}
-                              />
-                              <span>{user.display_name}</span>
-                            </span>
-                          </td>
-                          <td>{user.role}</td>
-                          <td>{user.is_active ? t("نشط") : t("موقوف")}</td>
-                          <td>{formatUserDateTime(user.last_seen_at)}</td>
-                          <td>
-                            {user.work_time_label ||
-                              workTimeLabel(user.work_time_seconds)}
-                          </td>
-                          {USER_PERMISSION_FIELDS.map((permission) => (
-                            <td key={permission.key}>
-                              {user[permission.key] ? t("نعم") : "-"}
-                            </td>
-                          ))}
-                          <td className="user-certificate-column" data-localized>{certificateStatus}</td>
-                          {!cloudOrigin&&<td> </td>}
-                          <td className="row-actions">
-                            <button
-                              type="button"
-                              className="icon-button"
-                              title={t("تعديل")}
-                              disabled={!!cloudOrigin&&user.id===currentUser?.id}
-                              onClick={() => {
-                                setEditingUserId(user.id);
-                                setEditingUser({ ...user, password: "" });
-                              }}
-                            >
-                              <Pencil size={16} />
-                            </button>
-                            {!cloudOrigin&&<button
-                              type="button"
-                              className="icon-button danger"
-                              title={t("إيقاف")}
-                              onClick={() => deleteUser(user.id)}
-                            >
-                              <Trash2 size={16} />
-                            </button>}
-                          </td>
-                        </>
-                      )}
-                    </tr>
-                    {editing && role !== "manager" && canManageCertificateUsers && certificateUserSettings?.grants && (
-                      <tr className="user-certificate-edit-row">
-                        <td colSpan={(cloudOrigin?9:10) + USER_PERMISSION_FIELDS.length}>
-                          <Suspense fallback={null}>
-                            <CertificateGrants
-                              grant={draftGrant}
-                              projects={certificateUserSettings.projects}
-                              uiLanguage={uiLanguage}
-                              onChange={(grant) => setEditingUser((current) => ({ ...current, certificate_grant: grant }))}
-                            />
-                          </Suspense>
-                        </td>
-                      </tr>
-                    )}
-                    </React.Fragment>;
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <Employees users={users} currentUser={currentUser} cloud={!!cloudOrigin} en={uiLanguage==='en'}
+              staff={editingUser} change={setEditingUser} editId={editingUserId} setEditId={setEditingUserId}
+              remove={deleteUser} save={saveUser} lastSeen={formatUserDateTime}>
+              {editingUserId && editingUser.role !== 'manager' && canManageCertificateUsers && certificateUserSettings?.grants && (
+                <details className="ec-new-employee">
+                  <summary>{l('نطاق المشروعات وصلاحيات التشغيل والمستخلصات','Project scope, operations and certificate permissions')}</summary>
+                  <Suspense fallback={null}>
+                    <CertificateGrants key={editingUserId}
+                      grant={editingUser.certificate_grant ?? certificateUserSettings.grants[editingUserId]?.explicit_grant ?? certificateUserSettings.grants[editingUserId]}
+                      projects={certificateUserSettings.projects} uiLanguage={uiLanguage}
+                      onChange={grant=>setEditingUser(current=>({...current,certificate_grant:grant}))}/>
+                  </Suspense>
+                </details>
+              )}
+            </Employees>
           </>
         ) : (
           <div className="empty-state">{t("إدارة المستخدمين للمدير فقط")}</div>

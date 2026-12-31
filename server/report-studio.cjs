@@ -39,14 +39,14 @@ function register(app, db, h) {
       const kind = doc?.document_type === 'price_offer' ? 'offer' : doc?.document_type;
       if (!['offer', 'invoice'].includes(kind) || input.type !== kind) fail(404, 'Quotation or invoice not found');
       if (!admin && !access.all_projects) {
-        if (!access.capabilities.includes('view') && !actor.can_create_invoices) {
+        if (!access.document_permissions?.[kind]?.view) {
           fail(403, 'Commercial report access required');
         }
         if (access.capabilities.includes('view')) identity(db, access, id);
       }
       const owner = String(actor.id), project = doc.project ? hash([doc.party_id, doc.project]) : '';
       const canShare = admin || !!actor.can_edit_table_styles;
-      const canIssue = admin || !!actor.can_create_invoices;
+      const canIssue = admin || !!access.document_permissions?.[kind]?.edit;
       const history = () =>
         db.all(
           'SELECT revision,issued_at,filename,config FROM studio_issues WHERE document_id=? AND kind=? ORDER BY revision DESC',

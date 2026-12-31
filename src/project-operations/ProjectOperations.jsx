@@ -1,3 +1,4 @@
+import {useDocumentAccess} from '../employee-permissions.jsx'
 import {allowDraftNavigation} from '../unsaved-changes.js'
 import {useSectionBack} from '../workspace-trail.jsx'
 import {SignatureInput,useSignatureDirectory} from '../signature-directory.jsx';
@@ -42,6 +43,7 @@ const signatures={manufacturing:["أمر التصنيع","Manufacturing"],loadin
 import TicketScanner from './TicketScanner.jsx';
 export default function ProjectOperations({destination,onNavigate,onOrderRemoved,onHDResume,api,apiBase,session,access,uiLanguage,active,onOpenDocument,onOpenOffers,saveNativeReport,shareNativeReport}) {
   const t=useCallback((ar,en)=>uiLanguage==="ar"?ar:en,[uiLanguage]);
+  const allowed=useDocumentAccess();
   const can=(key)=>access.capabilities.includes("ops_"+key);
   const request=useOperationsApi(api,session);
   const [projectId,setProject]=useState(destination?.project?.id||null);
@@ -127,7 +129,7 @@ export default function ProjectOperations({destination,onNavigate,onOrderRemoved
           ['fabrication','القص والتجميع والتصنيع','Cutting and fabrication',Factory],
           ['progress','متابعة التشغيل','Work progress',ChartNoAxesCombined],
           ['quantities','حصر الكميات','Quantity takeoff',FileSpreadsheet]
-        ].map(([id,ar,en,Icon])=>
+        ].filter(([id])=>["projects","quantities"].includes(id)||allowed(id)).map(([id,ar,en,Icon])=>
           <button type="button" key={id} aria-pressed={view===id} onClick={()=>onNavigate?onNavigate({key:({fabrication:'hd',projects:'project-operations',quantities:'takeoff'})[id]||id,customer:workspaceScope?.customer}):setView(id)}>
             <Icon size={18}/>{t(ar,en)}
           </button>)}
@@ -151,7 +153,7 @@ export default function ProjectOperations({destination,onNavigate,onOrderRemoved
           rows={(projects.data?.items||[]).map((row)=>[row.id||row.key,[
             <button type="button" className="pc-name" disabled={opening} onClick={()=>openProject(row)}>{row.name} {row.matched_order&&<bdi> · {row.matched_order.ref}</bdi>}</button>,
             <bdi>{row.code||"—"}</bdi>,row.customer,
-            row.source_document&&<button type="button" className="pc-name" onClick={()=>onOpenDocument(row.source_document,{name:row.customer})}>
+            row.source_document&&allowed(row.source_document.document_type)&&<button type="button" className="pc-name" onClick={()=>onOpenDocument(row.source_document,{name:row.customer})}>
               {documentLabel(row.source_document)} <bdi>{row.source_document.operation_no||row.source_document.document_no}</bdi></button>,
             row.configured?t("مفتوح","Open"):row.has_approved_source?t("جاهز لأعمال التشغيل","Ready to start"):t("بانتظار اعتماد العرض","Awaiting approval"),
           ]])}/>
@@ -161,7 +163,7 @@ export default function ProjectOperations({destination,onNavigate,onOrderRemoved
     {projectId && context.pending && !current && <p role="status">{t("جارٍ تحميل المشروع…","Loading project…")}</p>}
     {current && !current.operations && <Setup key={projectId} {...controls} onOpenOffers={onOpenOffers} preferred={preferred}/>}
     {current?.operations && currentCatalogue && <>
-      {!focused&&<nav className="pc-tabs" aria-label={t("عمليات المشروع","Project operations")}>{tabs.map(([id,ar,en,Icon])=>
+      {!focused&&<nav className="pc-tabs" aria-label={t("عمليات المشروع","Project operations")}>{tabs.filter(([id])=>id!=="production"||allowed("work")).map(([id,ar,en,Icon])=>
         <button type="button" key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon size={16}/>{t(ar,en)}</button>
       )}</nav>}
       {(tab==="items"||itemsFor===projectId)&&<section className="pc-panel pc-stack" hidden={tab!=="items"} key={projectId+":items"}>
@@ -171,16 +173,16 @@ export default function ProjectOperations({destination,onNavigate,onOrderRemoved
         {tab==="overview" && <Overview {...controls}/>}
         {tab==="people" && <People {...controls}/>}
         {tab==="changes" && <Changes {...controls}/>}
-        {tab==="production" && <Production {...controls} visible={view==="projects"&&active}/>}
+        {tab==="production" && allowed("work") && <Production {...controls} visible={view==="projects"&&active}/>}
         {tab==="history" && <Audit {...controls}/>}
       </section>}
     </>}
     </div>
-    {(visited.delivery||view==='delivery')&&<div hidden={view!=='delivery'}><DeliveryNotes {...controls} active={active&&view==='delivery'}/></div>}
-    {(visited.loading||view==='loading')&&<div hidden={view!=='loading'}><LoadingOrders {...controls} active={active&&view==='loading'}/></div>}
-    {(view==='inspections'||visited.inspections)&&<div hidden={view!=='inspections'}><Suspense fallback={<p role="status">{t('جارٍ تحميل نماذج الفحص…','Loading inspections…')}</p>}><Inspections {...controls} active={active&&view==='inspections'}/></Suspense></div>}
-    {(visited.fabrication||view==='fabrication')&&<div hidden={view!=='fabrication'}><Suspense fallback={<p role="status">{t("جارٍ تحميل إدارة التصنيع…","Loading fabrication management…")}</p>}><Fabrication {...controls} key={session} active={active&&view==='fabrication'}/></Suspense></div>}
-    {(visited.progress||view==='progress')&&<div hidden={view!=="progress"}><RunningProjects {...controls} active={active&&view==="progress"} onOpenProject={row=>{setView("projects");openProject(row);}}/></div>}
+    {allowed('delivery')&&(visited.delivery||view==='delivery')&&<div hidden={view!=='delivery'}><DeliveryNotes {...controls} active={active&&view==='delivery'}/></div>}
+    {allowed('loading')&&(visited.loading||view==='loading')&&<div hidden={view!=='loading'}><LoadingOrders {...controls} active={active&&view==='loading'}/></div>}
+    {allowed('inspections')&&(view==='inspections'||visited.inspections)&&<div hidden={view!=='inspections'}><Suspense fallback={<p role="status">{t('جارٍ تحميل نماذج الفحص…','Loading inspections…')}</p>}><Inspections {...controls} active={active&&view==='inspections'}/></Suspense></div>}
+    {allowed('fabrication')&&(visited.fabrication||view==='fabrication')&&<div hidden={view!=='fabrication'}><Suspense fallback={<p role="status">{t("جارٍ تحميل إدارة التصنيع…","Loading fabrication management…")}</p>}><Fabrication {...controls} key={session} active={active&&view==='fabrication'}/></Suspense></div>}
+    {allowed('progress')&&(visited.progress||view==='progress')&&<div hidden={view!=="progress"}><RunningProjects {...controls} active={active&&view==="progress"} onOpenProject={row=>{setView("projects");openProject(row);}}/></div>}
     {(visited.quantities||view==='quantities')&&<div hidden={view!=="quantities"}><QuantityTakeoff {...controls} active={active&&view==="quantities"}/></div>}
   </div>;
 }

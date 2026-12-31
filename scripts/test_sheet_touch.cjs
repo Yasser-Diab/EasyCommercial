@@ -66,6 +66,7 @@ installKeyboardViewport();createRoot(document.querySelector('#root')).render(<Te
  await touchXY('Move',Math.max(1,start.left+2),start.bottom+16);
  await phone.waitForTimeout(580);
  const moved=await metrics();
+ assert.ok(Math.max(Math.abs(moved.x-start.x),Math.abs(moved.y-start.y))<180,JSON.stringify({start,moved}));
  assert.ok(moved.x<start.x-15&&moved.y>start.y+15,JSON.stringify({start,moved}));
  const count=await phone.locator('[data-sr][aria-selected=true]').count();assert.ok(count>8,count);
  await touchXY('Move',Math.min(389,start.right-1),Math.max(1,start.top-10));await phone.waitForTimeout(430);
