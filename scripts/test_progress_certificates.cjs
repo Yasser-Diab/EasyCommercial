@@ -423,6 +423,34 @@ async function main() {
       project_id:numberedProject.id,header:{...numberedHeader,work_to},lines:[{...numberedLine,quantity:3}]},201)));
     assert.deepEqual(more.map(({certificate_number})=>certificate_number).sort(),[3,4]);
     assert.equal(more[0].totals.previous,300);
+    // An original and its issued corrections share an official number. Deleting
+    // the group must never expose two originals, even transiently.
+    const editDetails=await api(cert+"/"+sameNumber.id,token);
+    const issuedEdit=await api(cert+"/"+sameNumber.id+"/action",token,"POST",{action:"issue",version:editDetails.version});
+    assert.equal(issuedEdit.official_number,issuedTwo.official_number);
+    const third=await api(cert+"/"+issuedEdit.id+"/action",token,"POST",{action:"revise",version:issuedEdit.version,reason:"Review third revision"});
+    assert.equal(third.revision,3);
+    await api(cert+"/"+issuedOne.id,token,"DELETE",{version:issuedOne.version},409);
+    await api(cert+"/"+third.id,settingsAdmin.certificate_session,"DELETE",{version:third.version},403);
+    await api(cert+"/"+third.id,token,"DELETE",{version:third.version-1},409);
+    // Files-only deletion includes archives from previous edits and never consumes a revision.
+    const filesPath=cert+"/"+third.id+"/documents";
+    db.run("INSERT INTO certificate_edit_artifacts(certificate_id,variant,document_json,pdf) VALUES (?,'customer','{}',X'25504446')",[third.id]);
+    await api(filesPath,settingsAdmin.certificate_session,"DELETE",{version:third.version},403);
+    const erased=await api(filesPath,token,"DELETE",{version:third.version});
+    assert.equal(erased.files,1);
+    const stillPresent=await api(cert+"/"+third.id,token);
+    assert.equal(stillPresent.version,third.version+1);
+    assert.equal(db.get("SELECT id FROM certificate_edit_artifacts WHERE certificate_id=?",[third.id]),null);
+    await api(cert+"/"+third.id,token,"DELETE",{version:third.version},409);
+    const deletedFamily=await api(cert+"/"+third.id,token,"DELETE",{version:stillPresent.version});
+    assert.equal(deletedFamily.revisions,3);
+    for (const member of [issuedTwo,issuedEdit,third]) {
+      await api(cert+"/"+member.id,token,"GET",undefined,404);
+      assert.equal(db.get("SELECT 1 FROM cert_pdf_artifacts WHERE certificate_id=?",[member.id]),null);
+    }
+    assert.equal((await api(cert+"/"+issuedOne.id,token)).official_number,1);
+    assert.equal((await api(cert+"/"+more[0].id,token)).totals.previous,100);
     const percentProject=await api(cert+"/projects",token,"POST",{customer_id:customer.id,name:"Cumulative percentage updates"},201);
     const percentLine={identity:"same-opening",description:"Window",mode:"direct",quantity:10,unit:"Pcs",rate:100,recognition:"cumulative",progress:80};
     const percentFirst=await api(cert,token,"POST",{project_id:percentProject.id,header:{work_to:"2026-01-01"},lines:[percentLine]},201);

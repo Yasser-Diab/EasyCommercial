@@ -1,5 +1,17 @@
 $ErrorActionPreference = "Stop"
 
+# A moved SDK drive must not hide a working JDK already on PATH. This only
+# selects Java for the build process; the user's machine settings stay intact.
+if (-not $env:JAVA_HOME -or -not (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME "bin\javac.exe"))) {
+  $javaCommand = Get-Command java -ErrorAction SilentlyContinue
+  if ($javaCommand) {
+    $buildJavaHome = Split-Path (Split-Path $javaCommand.Source -Parent) -Parent
+    if (Test-Path -LiteralPath (Join-Path $buildJavaHome "bin\javac.exe")) {
+      $env:JAVA_HOME = $buildJavaHome
+    }
+  }
+}
+
 $root = Resolve-Path (Join-Path $PSScriptRoot "..")
 $configPath = Join-Path $root "config\app-variants.json"
 $config = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Json

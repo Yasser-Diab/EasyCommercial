@@ -1,0 +1,4 @@
+export default function OpeningDimensions({row,onChange,t,lengthUnit='cm',disabled=false}){
+ const factor={mm:1,cm:10,m:1000}[lengthUnit]||10;
+ return <fieldset className="opening-workshop-settings" disabled={disabled}><legend>{t('المقاس الكلي للفتحة','Overall opening size')}</legend><div className="pc-form">{[['width','عرض الفتحة','Opening width'],['height','ارتفاع الفتحة','Opening height'],['quantity','عدد الفتحات','Opening count']].map(([key,ar,en])=><label key={key}>{t(ar,en)}{key==='quantity'?'':' ('+lengthUnit+')'}<input type="number" min="0" step={key==='quantity'?1:'any'} key={key+String(row[key]??'')} defaultValue={row[key]==null?'':row[key]/(key==='quantity'?1:factor)} onBlur={e=>{const value=e.target.value===''?'':Number(e.target.value)*(key==='quantity'?1:factor);if(value!==row[key])onChange({...row,[key]:value,shopReview:'',verifiedBasis:false});}}/></label>)}</div></fieldset>;
+}

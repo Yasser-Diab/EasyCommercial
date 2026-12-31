@@ -53,6 +53,11 @@ function serverCandidates() {
 }
 
 contextBridge.exposeInMainWorld('priceOfferDesktop', {
+  cloudDevice: {
+    read:()=>ipcRenderer.invoke('ec-device','read'),
+    save:({device})=>ipcRenderer.invoke('ec-device','save',device),
+    clear:()=>ipcRenderer.invoke('ec-device','clear'),
+  },
   apiBase: defaultApiBase,
   clientOnly: clientOnlyArgument?.split('=')[1] === '1',
   connectionMode: connectionModeArgument?.split('=')[1] === 'remote' ? 'remote' : 'local',
@@ -75,12 +80,18 @@ contextBridge.exposeInMainWorld('priceOfferDesktop', {
   getConnectionStatus: (serverUrl) => ipcRenderer.invoke('connection-status', serverUrl || ''),
   showSection: (section) => ipcRenderer.invoke('show-section', section || ''),
   showNotification: (payload) => ipcRenderer.invoke('show-desktop-notification', payload || {}),
+  messageBox: (kind, message, ar) => ipcRenderer.sendSync("ec-input-dialog", kind, message, ar),
   restoreInputFocus: () => ipcRenderer.invoke('restore-input-focus'),
+  getProjectExportFolder: payload => ipcRenderer.invoke('project-export-folder:get',payload||{}),
+  chooseProjectExportFolder: payload => ipcRenderer.invoke('project-export-folder:choose',payload||{}),
+  clearProjectExportFolder: payload => ipcRenderer.invoke('project-export-folder:clear',payload||{}),
+  ...(process.platform==='win32'?{sharePdf:payload=>ipcRenderer.invoke('share-pdf',payload)}:{}),
+  renderCloudReport: job => ipcRenderer.invoke('render-cloud-report',job),
   saveReportFile: (payload) => ipcRenderer.invoke('save-report-file', payload || {}),
   openReportPreview: (payload) => ipcRenderer.invoke('open-report-preview', payload || {}),
   getInstalledVersion: () => ipcRenderer.invoke('app-version:get'),
   getUpdateState: () => ipcRenderer.invoke('app-update:get-state'),
-  checkForUpdates: () => ipcRenderer.invoke('app-update:check'),
+  checkForUpdates: (policy) => ipcRenderer.invoke('app-update:check',policy),
   installUpdate: () => ipcRenderer.invoke('app-update:install'),
   onUpdateState: (callback) => {
     const listener = (_event, state) => callback?.(state);

@@ -437,7 +437,10 @@ function cacheManagerEvents(database, identity, data = {}) {
     source: root.source || "manager",
     synced_at: new Date().toISOString(),
   };
-  writeJsonSetting(database, managerEventCacheKey(identity), cached);
+  const key=managerEventCacheKey(identity);
+  const old=readJsonSetting(database,key,null);
+  if (old?.ok!==cached.ok || old?.source!==cached.source ||
+      JSON.stringify(old.events)!==JSON.stringify(cached.events)) writeJsonSetting(database,key,cached);
   return cached;
 }
 
@@ -523,6 +526,16 @@ async function fetchManagerEvents(database, options = {}, source = {}) {
   };
 }
 
+function compactIngest(result) {
+  function project(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    const {logs, ...copy}=value;
+    for (const field of ["data","company"]) if (copy[field]) copy[field]=project(copy[field]);
+    return copy;
+  }
+  return {...result, data:project(result.data)};
+}
+
 async function syncAccountToManager(database, options = {}) {
   const payload = accountPayload(database, options);
   let lastError = null;
@@ -539,7 +552,9 @@ async function syncAccountToManager(database, options = {}) {
         data,
         synced_at: new Date().toISOString(),
       };
-      writeJsonSetting(database, "manager_ingest_response", result);
+      // Avoid embedding the manager's complete log history (also mirrored
+      // in company) on every write. Preserve plans, access and payment records.
+      writeJsonSetting(database, "manager_ingest_response", compactIngest(result));
       return result;
     } catch (error) {
       lastError = error;
@@ -587,29 +602,6 @@ function extractPlans(data) {
   return Array.isArray(plans) ? plans.map(normalizePlan).filter(Boolean) : [];
 }
 
-function extractPayPal(data) {
-  const root = responseRoot(data);
-  const paypal =
-    root.paypal ||
-    root.payPal ||
-    root.payment?.paypal ||
-    root.payments?.paypal ||
-    root.subscription_config?.paypal ||
-    root.config?.paypal ||
-    root.settings?.paypal ||
-    (root.client_id || root.clientId || root.sdk_url || root.sdkUrl ? root : {}) ||
-    {};
-  return {
-    enabled: paypal.enabled !== false,
-    client_id: normalizeText(paypal.client_id || paypal.clientId),
-    merchant_id: normalizeText(paypal.merchant_id || paypal.merchantId),
-    currency: normalizeText(paypal.currency || root.currency || "USD") || "USD",
-    receiver: normalizeText(paypal.receiver || root.receiver || MANAGER_RECEIVER),
-    environment: normalizeText(paypal.environment || root.environment),
-    sdk_url: normalizeText(paypal.sdk_url || paypal.sdkUrl || root.sdk_url),
-  };
-}
-
 function extractManagerName(data) {
   const root = responseRoot(data);
   const server = root.server && typeof root.server === "object" ? root.server : {};
@@ -641,13 +633,11 @@ function extractManagerName(data) {
 }
 
 function configFromManagerData(data) {
-  const paypal = extractPayPal(data);
   const managerName = extractManagerName(data);
   return {
-    receiver: managerName || paypal.receiver || MANAGER_RECEIVER,
+    receiver: managerName || MANAGER_RECEIVER,
     manager_name: managerName,
     plans: extractPlans(data),
-    paypal,
     source: responseRoot(data)?.source || "manager",
   };
 }
@@ -660,15 +650,6 @@ function fallbackConfig(database) {
     receiver: managerName || MANAGER_RECEIVER,
     manager_name: managerName,
     plans: Array.isArray(storedPlans) ? storedPlans.map(normalizePlan).filter(Boolean) : [],
-    paypal: {
-      enabled: false,
-      client_id: "",
-      merchant_id: "",
-      currency: "USD",
-      receiver: MANAGER_RECEIVER,
-      environment: "",
-      sdk_url: "",
-    },
     source: "local-fallback",
   };
 }
@@ -677,8 +658,6 @@ async function fetchManagerConfig(database, options = {}) {
   const paths = [
     { path: "/api/receiver", requiresToken: false },
     { path: "/api/subscription/config", requiresToken: false },
-    { path: "/api/paypal/client-config", requiresToken: false },
-    { path: "/api/paypal/config", requiresToken: false },
     { path: "/api/public/subscription-config", requiresToken: false },
   ];
   let lastError = null;
@@ -695,10 +674,9 @@ async function fetchManagerConfig(database, options = {}) {
             receiver: config.receiver || bestConfig?.receiver || MANAGER_RECEIVER,
             manager_name: config.manager_name || bestConfig?.manager_name || "",
             plans: config.plans.length ? config.plans : bestConfig?.plans || [],
-            paypal: config.paypal.client_id ? config.paypal : bestConfig?.paypal || config.paypal,
             source: config.source || bestConfig?.source || "manager",
           };
-          if (bestConfig.plans.length && bestConfig.paypal?.client_id) return bestConfig;
+          if (bestConfig.plans.length) return bestConfig;
           break;
         } catch (error) {
           lastError = error;
@@ -706,18 +684,18 @@ async function fetchManagerConfig(database, options = {}) {
       }
     }
   }
-  if (bestConfig?.plans?.length || bestConfig?.paypal?.client_id) return bestConfig;
+  if (bestConfig?.plans?.length) return bestConfig;
   try {
     const synced = await syncAccountToManager(database, options);
     const config = configFromManagerData(synced.data);
-    if (config.plans.length || config.paypal.client_id) return config;
+    if (config.plans.length) return config;
   } catch (error) {
     lastError = error;
   }
   const cached = readJsonSetting(database, "manager_ingest_response", null);
   if (cached?.data) {
     const config = configFromManagerData(cached.data);
-    if (config.plans.length || config.paypal.client_id) return config;
+    if (config.plans.length) return config;
   }
   const fallback = fallbackConfig(database);
   if (!fallback.plans.length && lastError) fallback.warning = lastError.message;
@@ -814,7 +792,8 @@ function registerManagerGatewayRoutes(app, database, options = {}) {
 
   app.get("/api/subscription/config", async (req, res) => {
     try {
-      res.json(await fetchManagerConfig(database, options));
+      const config=await fetchManagerConfig(database, options);
+      res.json(config);
     } catch (error) {
       res.status(502).json({ error: error.message });
     }
@@ -830,154 +809,6 @@ function registerManagerGatewayRoutes(app, database, options = {}) {
 
   app.get("/api/manager-payments", async (req, res) => {
     res.json(cachedManagerData(database));
-  });
-
-  app.get("/api/paypal/client-config", async (req, res) => {
-    try {
-      const query = new URLSearchParams();
-      if (req.query.currency) query.set("currency", normalizeText(req.query.currency));
-      if (req.query.mode) query.set("mode", normalizeText(req.query.mode));
-      if (req.query.intent) query.set("intent", normalizeText(req.query.intent));
-      const suffix = query.toString() ? `?${query.toString()}` : "";
-      for (const base of candidateManagerBaseUrls()) {
-        for (const requiresToken of [false, true]) {
-          try {
-            return res.json(
-              await managerRequest(`${base}/api/paypal/client-config${suffix}`, {
-                requiresToken,
-              }),
-            );
-          } catch {
-            // Try the protected manager endpoint, then the merged config.
-          }
-        }
-      }
-      const config = await fetchManagerConfig(database, options);
-      if (config.paypal?.client_id) {
-        return res.json({ paypal: config.paypal });
-      }
-      res.status(502).json({
-        error:
-          config.warning || "PayPal credentials are not configured in the Manager app yet.",
-      });
-    } catch (error) {
-      res.status(502).json({ error: error.message });
-    }
-  });
-
-  app.post("/api/paypal/subscription-plan", async (req, res) => {
-    const payload = payloadWithManagerIdentity(database, options, req.body || {});
-    let lastError = null;
-    for (const base of candidateManagerBaseUrls()) {
-      for (const requiresToken of [true, false]) {
-        try {
-          return res.json(
-            await managerRequest(`${base}/api/paypal/subscription-plan`, {
-              method: "POST",
-              body: JSON.stringify(payload),
-              requiresToken,
-            }),
-          );
-        } catch (error) {
-          lastError = error;
-        }
-      }
-    }
-    res.status(502).json({ error: lastError?.message || "Could not prepare recurring PayPal subscription." });
-  });
-
-  app.post("/api/paypal/orders", async (req, res) => {
-    const payload = payloadWithManagerIdentity(database, options, req.body || {});
-    const paths = ["/api/paypal/orders", "/api/paypal/create-order", "/api/payments/paypal/orders"];
-    let lastError = null;
-    for (const base of candidateManagerBaseUrls()) {
-      for (const item of paths) {
-        for (const requiresToken of [true, false]) {
-          try {
-            return res.json(
-              await managerRequest(`${base}${item}`, {
-                method: "POST",
-                body: JSON.stringify(payload),
-                requiresToken,
-              }),
-            );
-          } catch (error) {
-            lastError = error;
-            if (requiresToken && [400, 409, 422].includes(Number(error.status))) {
-              return res.status(Number(error.status)).json({ error: error.message });
-            }
-          }
-        }
-      }
-    }
-    res.status(502).json({ error: lastError?.message || "Could not create PayPal order." });
-  });
-
-  app.post("/api/paypal/orders/:orderID/capture", async (req, res) => {
-    const orderID = normalizeText(req.params.orderID);
-    const payload = payloadWithManagerIdentity(database, options, {
-      ...(req.body || {}),
-      order_id: orderID,
-    });
-    const paths = [
-      `/api/paypal/orders/${encodeURIComponent(orderID)}/capture`,
-      `/api/payments/paypal/orders/${encodeURIComponent(orderID)}/capture`,
-      "/api/paypal/capture-order",
-    ];
-    let lastError = null;
-    for (const base of candidateManagerBaseUrls()) {
-      for (const item of paths) {
-        for (const requiresToken of [true, false]) {
-          try {
-            const capture = await managerRequest(`${base}${item}`, {
-              method: "POST",
-              body: JSON.stringify(payload),
-              requiresToken,
-            });
-            const cached = readJsonSetting(database, "manager_paypal_captures", []);
-            writeJsonSetting(database, "manager_paypal_captures", [
-              { captured_at: new Date().toISOString(), order_id: orderID, capture },
-              ...(Array.isArray(cached) ? cached : []).slice(0, 49),
-            ]);
-            return res.json(capture);
-          } catch (error) {
-            lastError = error;
-            if (requiresToken && [400, 409, 422].includes(Number(error.status))) {
-              return res.status(Number(error.status)).json({ error: error.message });
-            }
-          }
-        }
-      }
-    }
-    res.status(502).json({ error: lastError?.message || "Could not capture PayPal order." });
-  });
-
-  app.post("/api/paypal/subscriptions/activate", async (req, res) => {
-    const payload = payloadWithManagerIdentity(database, options, req.body || {});
-    let lastError = null;
-    for (const base of candidateManagerBaseUrls()) {
-      for (const requiresToken of [true, false]) {
-        try {
-          const activation = await managerRequest(`${base}/api/paypal/subscriptions/activate`, {
-            method: "POST",
-            body: JSON.stringify(payload),
-            requiresToken,
-          });
-          const cached = readJsonSetting(database, "manager_paypal_subscriptions", []);
-          writeJsonSetting(database, "manager_paypal_subscriptions", [
-            { activated_at: new Date().toISOString(), activation },
-            ...(Array.isArray(cached) ? cached : []).slice(0, 49),
-          ]);
-          return res.json(activation);
-        } catch (error) {
-          lastError = error;
-          if (requiresToken && [400, 409, 422].includes(Number(error.status))) {
-            return res.status(Number(error.status)).json({ error: error.message });
-          }
-        }
-      }
-    }
-    res.status(502).json({ error: lastError?.message || "Could not activate PayPal subscription." });
   });
 
   app.post("/api/subscription/cancel", async (req, res) => {
@@ -1007,6 +838,7 @@ function registerManagerGatewayRoutes(app, database, options = {}) {
 }
 
 module.exports = {
+  compactIngest,
   MANAGER_RECEIVER,
   MANAGER_PUBLIC_INGEST_URL,
   MANAGER_LOCAL_INGEST_URL,

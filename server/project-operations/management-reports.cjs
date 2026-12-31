@@ -18,7 +18,13 @@ function projectRows(db,access,query={}){
     WHERE ${scope.clause} AND (? IS NULL OR p.id=?) AND (? IS NULL OR p.customer_id=?)
     ORDER BY p.created_at DESC,p.id DESC`,[...scope.params,project,project,customer,customer]);
   if(project&&!rows.length)fail(404,"Operational project not found");
-  return rows.map(item=>({...item,details:parse(item.details,{})})).filter(item=>!q||[item.name,item.code,item.customer].some(value=>lookup(value).includes(q)));
+  const matchingOrders = new Set(q && query.search_orders==='1' ? db.all(
+    'SELECT project_id,reference FROM ops_orders WHERE project_id IN (SELECT value FROM json_each(?))',
+    [JSON.stringify(rows.map(row=>row.id))]).filter(row=>{
+      const ref=lookup(row.reference);
+      return ref.includes(q)||(/^\d+$/.test(q)&&ref.replace(/\D/g,'').includes(q));
+    }).map(row=>row.project_id) : []);
+  return rows.map(item=>({...item,details:parse(item.details,{})})).filter(item=>!q||[item.name,item.code,item.customer].some(value=>lookup(value).includes(q))||matchingOrders.has(item.id));
 }
 function reportOptions(db,access){
   const projects=projectRows(db,access);
@@ -29,11 +35,11 @@ function reportOptions(db,access){
 function grouped(rows,key){const result=new Map();for(const item of rows){const entries=result.get(item[key])||[];entries.push(item);result.set(item[key],entries);}return result;}
 function sourceData(db,projects){
   const ids=JSON.stringify(projects.map(({id})=>id)),inside="IN (SELECT value FROM json_each(?))";
-  const items=db.all(`SELECT id,code,project_id,source_document_id,active,version,category,system,technical,commercial FROM ops_items WHERE project_id ${inside}`,[ids])
+  const items=db.all(`SELECT id,code,project_id,source_document_id,active,version,category,system,technical,commercial FROM ops_items WHERE appendix_origin_item_id IS NULL AND project_id ${inside}`,[ids])
     .map(item=>({...item,technical:parse(item.technical,{}),commercial:parse(item.commercial,{})}));
   const orders=db.all(`SELECT * FROM ops_orders WHERE project_id ${inside} ORDER BY id DESC`,[ids]);
   const openings=db.all(`SELECT oi.*,o.project_id,o.status,o.kind,o.service_data FROM ops_order_items oi JOIN ops_orders o ON o.id=oi.order_id
-    WHERE o.project_id ${inside}`,[ids]).map(item=>{
+    WHERE o.project_id ${inside} AND oi.item_id IN(SELECT id FROM ops_items WHERE appendix_origin_item_id IS NULL)`,[ids]).map(item=>{
       const quantities=parse(item.quantities,{}),specification=parse(item.specification,{}),technical=specification.technical||{};
       if(Object.keys(quantities).length){
         if(['draft','released'].includes(item.status)&&quantities.sliding>0&&!Object.hasOwn(quantities,'sliding_blades'))quantities.sliding_blades=quantities.sliding;
@@ -46,12 +52,12 @@ function sourceData(db,projects){
       return {...item,quantities,specification};
     });
   const loads=db.all(`SELECT l.*,b.loading_date,b.order_id,b.reference,o.project_id,o.status FROM ops_load_lines l JOIN ops_loads b ON b.id=l.load_id
-    JOIN ops_orders o ON o.id=b.order_id WHERE o.project_id ${inside} ORDER BY b.loading_date,b.id`,[ids]);
+    JOIN ops_orders o ON o.id=b.order_id WHERE o.project_id ${inside} AND l.order_item_id IN(SELECT oi.id FROM ops_order_items oi JOIN ops_items i ON i.id=oi.item_id WHERE i.appendix_origin_item_id IS NULL) ORDER BY b.loading_date,b.id`,[ids]);
   return {items,orders,openings,loads,ids,itemsByProject:grouped(items,"project_id"),ordersByProject:grouped(orders,"project_id"),
     openingsByProject:grouped(openings,"project_id"),loadsByProject:grouped(loads,"project_id"),loadsByOpening:grouped(loads,"order_item_id")};
 }
 function runningProjects(db,access,query={},all=false){
-  const projects=projectRows(db,access,query),data=sourceData(db,projects);
+  const projects=projectRows(db,access,{...query,search_orders:'1'}),data=sourceData(db,projects);
   const approvals=db.all(`SELECT a.* FROM ops_item_approvals a JOIN ops_items i ON i.id=a.item_id
     WHERE i.project_id IN (SELECT value FROM json_each(?)) AND a.item_version=i.version`,[data.ids]);
   const inspections=db.all(`SELECT q.* FROM ops_inspections q JOIN ops_order_items oi ON oi.id=q.order_item_id JOIN ops_orders o ON o.id=oi.order_id
@@ -94,7 +100,8 @@ function runningProjects(db,access,query={},all=false){
     if(query.exclude_rejected==='1'&&rejected)return null;
     const counts={items:items.length,specifications:items.filter(item=>item.system).length,measurement:0,materials:0,
       manufacturing:0,qc:0,ordered:0,required:0,loaded:0,stale:0,maintenance:orders.filter(order=>onSite(order)&&order.status!=="closed").length};
-    for(const item of items){const approved=parts.get(item.id)||new Set();if(approved.has("measurement"))counts.measurement++;
+    counts.measurement_required=items.filter(item=>item.category!=='accessories').length;counts.materials_required=counts.measurement_required;counts.manufacturing_required=openings.filter(item=>item.specification.category!=='accessories').reduce((sum,item)=>sum+item.quantity,0);
+    for(const item of items.filter(item=>item.category!=='accessories')){const approved=parts.get(item.id)||new Set();if(approved.has("measurement"))counts.measurement++;
       if(["profile","glass","accessories","finish"].every(key=>approved.has(key)))counts.materials++;}
     for(const opening of openings){
       counts.ordered+=opening.quantity;counts.required+=Object.values(opening.quantities).reduce((sum,value)=>sum+Number(value||0),0);
@@ -107,14 +114,18 @@ function runningProjects(db,access,query={},all=false){
     counts.delivered=openings.reduce((sum,opening)=>{const loaded={};for(const line of data.loadsByOpening.get(opening.id)||[])loaded[line.kind]=(loaded[line.kind]||0)+line.quantity;return sum+completedOpenings(opening.quantities,loaded,opening.quantity);},0);
     counts.loaded=(data.loadsByProject.get(project.id)||[]).filter(load=>orderIds.has(load.order_id)).reduce((sum,load)=>sum+load.quantity,0);
     counts.installed=installations.filter(entry=>orderIds.has(entry.order_id)).reduce((sum,entry)=>sum+entry.quantity,0);
+    if(openings.some(row=>row.specification.category==='accessories'||require('./operating-systems.cjs').isShutter(row.specification.category,row.specification.system))){
+      const production=require('./production.cjs');counts.required=0;counts.loaded=0;counts.delivered=0;
+      for(const order of orders.filter(order=>!onSite(order))){const cargo=production.loadingParts(db,order);counts.required+=cargo.length;counts.loaded+=cargo.reduce((sum,part)=>sum+(part.required>0?Math.min(1,part.loaded/part.required):0),0);counts.delivered+=require('./lifecycle.cjs').installation(db,order).items.reduce((sum,row)=>sum+row.loaded,0);}
+    }
     const fullyOrdered=items.length>0&&items.every(item=>item.technical.quantity>0&&projectOpenings.filter(opening=>opening.item_id===item.id)
       .reduce((sum,opening)=>sum+opening.quantity,0)>=item.technical.quantity);
     const onsiteComplete=orders.filter(onSite).every(order=>Boolean(parse(order.service_data,{}).completed_on));
     const servicesOnlyComplete=orders.length>0&&orders.every(order=>onSite(order)&&Boolean(parse(order.service_data,{}).completed_on));
     const completed=servicesOnlyComplete||/^(مكتمل|مغلق|ملغي|completed|closed|cancelled)$/i.test(project.details.status||"")||fullyOrdered&&counts.ordered>0&&counts.installed===counts.ordered&&onsiteComplete;
     const stage=rejected?'rejected':completed?"completed":counts.stale?"review":counts.maintenance&&!openings.length?"maintenance":
-      !counts.items||counts.specifications<counts.items?"specifications":counts.measurement<counts.items?"measurement":counts.materials<counts.items?"materials":
-      !counts.ordered||counts.manufacturing<counts.ordered?"manufacturing":counts.qc<counts.ordered?"qc":counts.required>0&&counts.loaded>=counts.required?"installation":"loading";
+      !counts.items||counts.specifications<counts.items?"specifications":counts.measurement<counts.measurement_required?"measurement":counts.materials<counts.materials_required?"materials":
+      !counts.ordered||counts.manufacturing<counts.manufacturing_required?"manufacturing":counts.qc<counts.ordered?"qc":counts.required>0&&counts.loaded>=counts.required-1e-8?"installation":"loading";
     const manualStages=orders.filter(order=>order.status!=='closed'&&Object.entries(parse(order.service_data,{}).workflow_versions||{}).every(([id,version])=>byId.get(Number(id))?.version===version)).map(order=>parse(order.service_data,{}).workflow_stage).filter(key=>Object.hasOwn(stages,key));
     const active_stages=[...new Set([...manualStages,stage])];if(counts.delivered>counts.installed&&!active_stages.includes('installation'))active_stages.push('installation');
     const responsibilities=Object.fromEntries(['specifications','measurement','materials','manufacturing','qc','loading','installation','maintenance'].map(key=>{
@@ -124,10 +135,20 @@ function runningProjects(db,access,query={},all=false){
       if(['qc','measurement'].includes(key)){const inspection=inspections.find(row=>orderIds.has(data.openings.find(item=>item.id===row.order_item_id)?.order_id)&&row.stage===(key==='qc'?'pre_shipment':'survey'));return [key,inspection?.inspector_name?[{name:inspection.inspector_name,title:''}]:[]];}
       return [key,[]];
     }));
-    return {...project,counts,stage:!completed&&!rejected&&!counts.stale&&manualStages.length?manualStages[0]:stage,active_stages,responsibilities,completed,has_rejected:rejected||orders.some(order=>orderStates.get(order.id)?.rejected),orders:orders.map(order=>({id:order.id,reference:order.reference,rejected:orderStates.get(order.id)?.rejected})),loading_percent:counts.required?round(Math.min(100,counts.loaded/counts.required*100)):0};
+    return {...project,percentage_precision:require('../certificate-projects.cjs').getProfile(db,project.id).settings.percentage_precision,counts,stage:!completed&&!rejected&&!counts.stale&&manualStages.length?manualStages[0]:stage,active_stages,responsibilities,completed,has_rejected:rejected||orders.some(order=>orderStates.get(order.id)?.rejected),orders:orders.map(order=>({id:order.id,reference:order.reference,rejected:orderStates.get(order.id)?.rejected})),loading_percent:counts.required?round(Math.min(100,counts.loaded/counts.required*100)):0};
   }).filter(item=>item&&(item.has_rejected||query.include_completed===true||query.include_completed==="1"||!item.completed));
   const selected=String(query.stages||'').split(',').filter(stage=>Object.hasOwn(stages,stage));
-  const filtered=selected.length?records.filter(item=>item.active_stages.some(stage=>selected.includes(stage))):records;
+  let filtered=selected.length?records.filter(item=>item.active_stages.some(stage=>selected.includes(stage))):records;
+  if (query.card_filter==='rejected') filtered=filtered.filter(row=>row.has_rejected);
+  if (query.card_filter==='active') filtered=filtered.filter(row=>!row.completed);
+  if (query.card_filter==='pending') filtered=filtered.filter(row=>row.counts.installed<row.counts.ordered);
+  if (query.card_sort==='oldest') filtered.reverse();
+  if (['name','customer'].includes(query.card_sort)) filtered.sort((a,b)=>a[query.card_sort].localeCompare(b[query.card_sort],undefined,{numeric:true}));
+  if (query.card_sort==='loading') filtered.sort((a,b)=>b.loading_percent-a.loading_percent);
+  if (query.card_sort==='installation') {
+    const ratio = item=>item.counts.installed/(item.counts.ordered||1);
+    filtered.sort((a,b)=>ratio(b)-ratio(a));
+  }
   const paging=pageOptions(query);
   return {items:all?filtered:filtered.slice(paging.offset,paging.offset+paging.limit),total:filtered.length,page:paging.page,limit:paging.limit};
 }
@@ -148,24 +169,30 @@ function workQuantities(db,access,query={},all=false){
       quantity:commercial.quantity==null?null:Number(commercial.quantity),count:technical.quantity??null,
       width_mm:technical.width_mm??null,height_mm:technical.height_mm??null,
       estimated_area:[technical.quantity,technical.width_mm,technical.height_mm].every(value=>value!=null)?round(technical.quantity*technical.width_mm*technical.height_mm/1e6):null,...values};};
+  const deliveryCache=new Map();
   if(mode!=="loading")for(const item of data.items.filter(item=>item.active))records.push(makeRow(item));
   else for(const opening of data.openings.filter(item=>!onSite(item)&&["released","shipped","closed"].includes(item.status))){
     const selected=(data.loadsByOpening.get(opening.id)||[]).filter(load=>load.loading_date<=to),before={},after={},loaded={};
     for(const load of selected){after[load.kind]=(after[load.kind]||0)+load.quantity;
       if(from&&load.loading_date<from)before[load.kind]=(before[load.kind]||0)+load.quantity;
       else loaded[load.kind]=(loaded[load.kind]||0)+load.quantity;}
-    if(!Object.keys(loaded).length)continue;
+    let currentDelivery=null;
+    if(opening.specification.category==='accessories'||require('./operating-systems.cjs').isShutter(opening.specification.category,opening.specification.system)){
+      if(!deliveryCache.has(opening.order_id))deliveryCache.set(opening.order_id,require('./shutter-accessories.cjs').deliveredInPeriod(db,data.orders.find(order=>order.id===opening.order_id),from,to));
+      currentDelivery=deliveryCache.get(opening.order_id).get(opening.id);
+    }
+    if(!Object.keys(loaded).length&&!currentDelivery?.count)continue;
     const required=opening.quantities,spec=opening.specification,technical=spec.technical||{};
-    const count=completedOpenings(required,after,opening.quantity)-completedOpenings(required,before,opening.quantity);
+    const count=currentDelivery?currentDelivery.count:completedOpenings(required,after,opening.quantity)-completedOpenings(required,before,opening.quantity);
     const perOpening=Number(technical.quantity)>0&&spec.commercial.quantity!=null?Number(spec.commercial.quantity)/Number(technical.quantity):null;
     records.push(makeRow({...spec,id:opening.id,project_id:opening.project_id},{key:"loaded-"+opening.id,order:data.orders.find(order=>order.id===opening.order_id)?.reference,
-      loading_references:[...new Set(selected.filter(load=>!from||load.loading_date>=from).map(load=>load.reference))],
+      loading_references:currentDelivery?.references||[...new Set(selected.filter(load=>!from||load.loading_date>=from).map(load=>load.reference))],
       count,quantity:perOpening==null?null:round(perOpening*count),components:loaded,
       estimated_area:technical.width_mm!=null&&technical.height_mm!=null?round(count*technical.width_mm*technical.height_mm/1e6):null}));
   }
   const quantities=new Map(),totals={quantities:[],count:null,estimated_area:null,components:{}};
   for(const item of records){if(item.quantity!=null&&item.unit)quantities.set(item.unit,round((quantities.get(item.unit)||0)+item.quantity));
-    if(item.count!=null)totals.count=Number(totals.count||0)+Number(item.count);
+    if(item.count!=null&&item.category!=='accessories')totals.count=Number(totals.count||0)+Number(item.count);
     if(item.estimated_area!=null)totals.estimated_area=Number(totals.estimated_area||0)+Number(item.estimated_area);
     for(const [kind,value]of Object.entries(item.components||{}))totals.components[kind]=(totals.components[kind]||0)+value;}
   totals.quantities=[...quantities].map(([unit,quantity])=>({unit,quantity}));
@@ -176,6 +203,7 @@ function workQuantities(db,access,query={},all=false){
   return {mode,from,to,scope,items:all?records:records.slice(paging.offset,paging.offset+paging.limit),total:records.length,page:paging.page,limit:paging.limit,totals};
 }
 function managementReport(kind,data,options,branding){
+  const units=require("./lengths.cjs").lengths(options.summary_unit,options.locale);
   const locale=options.locale==="ar"?"ar":"en",t=(ar,en)=>locale==="ar"?ar:en;let body,title;
   if(kind==="progress"){
     title=t("موقف أعمال التشغيل","Current Work Summary");
@@ -186,7 +214,7 @@ function managementReport(kind,data,options,branding){
     body='<section>'+grid([[t('تاريخ التقرير','Report date'),today()],[t('المشروعات','Projects'),data.total],[t('المراحل','Stages'),selected.length?selected.map(key=>t(...stages[key])).join(' / '):t('تقرير عام — كل المراحل','General report — all stages')]])+'</section>'+
       '<section class="loading"><table class="progress-table" style="table-layout:fixed"><colgroup><col style="width:22%"><col style="width:15%">'+Array.from({length:7},()=>'<col style="width:9%">').join('')+'</colgroup><thead>'+stageHeader([t('المشروع / العميل','Project / customer'),t('المرحلة الحالية','Current stage'),t('المواصفات','Specifications'),t('المقاسات','Measurements'),t('الخامات','Materials'),t('التصنيع','Manufacturing'),t('الفحص','QC'),t('التحميل','Loading'),t('التركيب','Installation')])+'</thead><tbody>'+
       data.items.map(item=>row([item.code+' · '+item.name+' / '+item.customer+(item.orders?.length?'\n'+item.orders.map(order=>order.reference+(order.rejected?' ('+t(...stages.rejected)+')':'')).join(' / '):''),[t(...stages[item.stage]),item.details.status,ownerText(item,'maintenance')].filter(Boolean).join('\n'),
-        ...[['specifications',ratio(item.counts.specifications,item.counts.items)],['measurement',ratio(item.counts.measurement,item.counts.items)],['materials',ratio(item.counts.materials,item.counts.items)],['manufacturing',ratio(item.counts.manufacturing,item.counts.ordered)],['qc',ratio(item.counts.qc,item.counts.ordered)],['loading',item.counts.required?format(item.loading_percent)+'%':'—'],['installation',ratio(item.counts.installed,item.counts.ordered)]].map(([key,value])=>[value,ownerText(item,key)].filter(Boolean).join('\n'))])).join('').replaceAll('\n','<br>')+'</tbody></table></section><style>@page{size:A4 landscape}.progress-table th{font-size:8pt}.progress-table td,.progress-table th{vertical-align:top}.progress-table th{vertical-align:middle;overflow-wrap:normal;word-break:normal;hyphens:none}.progress-table td{overflow-wrap:anywhere;font-size:8pt}</style>';
+        ...[['specifications',ratio(item.counts.specifications,item.counts.items)],['measurement',ratio(item.counts.measurement,item.counts.measurement_required??item.counts.items)],['materials',ratio(item.counts.materials,item.counts.materials_required??item.counts.items)],['manufacturing',ratio(item.counts.manufacturing,item.counts.manufacturing_required??item.counts.ordered)],['qc',ratio(item.counts.qc,item.counts.ordered)],['loading',item.counts.required?new Intl.NumberFormat('en-US',{minimumFractionDigits:item.percentage_precision??2,maximumFractionDigits:item.percentage_precision??2}).format(item.loading_percent)+'%':'—'],['installation',ratio(item.counts.installed,item.counts.ordered)]].map(([key,value])=>[value,ownerText(item,key)].filter(Boolean).join('\n'))])).join('').replaceAll('\n','<br>')+'</tbody></table></section><style>@page{size:A4 landscape}.progress-table th{font-size:8pt}.progress-table td,.progress-table th{vertical-align:top}.progress-table th{vertical-align:middle;overflow-wrap:normal;word-break:normal;hyphens:none}.progress-table td{overflow-wrap:anywhere;font-size:8pt}</style>';
   }else{
     title=t("حصر كميات الأعمال","Work Quantity Takeoff");const loaded=data.mode==="loading";
     body='<section>'+grid([[t("النطاق","Scope"),loaded?t("التحميل المؤكد","Confirmed loading"):data.mode==="customer"?t("العميل","Customer"):t("المشروع بالكامل","Whole project")],
@@ -197,9 +225,9 @@ function managementReport(kind,data,options,branding){
       (loaded?'<section>'+grid(Object.entries(data.totals.components).map(([kind,value])=>[t(...components[kind]),format(value)]))+
         '<p>'+escape(t("تُحصر كميات الفتحات المكتملة بعد تحميل جميع مكوناتها. تظهر مكونات التحميل الجزئي منفصلة.","Complete opening quantities require all their components to be loaded. Partial loading components are shown separately."))+'</p></section>':'')+
       '<section class="loading"><table><thead>'+row([t("المشروع","Project"),t("البند / الفتحة","Item / opening"),...(loaded?[t("أمر التشغيل","Work order")]:[]),
-        t("كمية الأعمال","Work quantity"),t("الوحدة","Unit"),t("العدد","Count"),t("العرض × الارتفاع مم","Width × height mm"),t("المساحة التقديرية م²","Estimated area m²")],"th")+
+        t("كمية الأعمال","Work quantity"),t("الوحدة","Unit"),t("العدد","Count"),units.title(t("العرض × الارتفاع مم","Width × height mm")),t("المساحة التقديرية م²","Estimated area m²")],"th")+
       '</thead><tbody>'+data.items.map(item=>row([item.project_code+' · '+item.project,item.tag+' · '+item.description,...(loaded?[[item.order,...item.loading_references].join(' / ')]:[]),format(item.quantity),unitName(item.unit,locale),
-        format(item.count),item.width_mm!=null&&item.height_mm!=null?dimensionPair([format(item.width_mm),format(item.height_mm)],locale):'',format(item.estimated_area)])).join('')+'</tbody></table></section>';
+        format(item.count),item.width_mm!=null&&item.height_mm!=null?dimensionPair([format(units.size(item.width_mm)),format(units.size(item.height_mm))],locale):'',format(item.estimated_area)])).join('')+'</tbody></table></section>';
   }
   return wrap({locale,branding,title,color:"#adc4cf",body}).replace('</style>','bdi[dir="ltr"]{white-space:nowrap;font-variant-numeric:tabular-nums}</style>');
 }

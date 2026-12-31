@@ -151,6 +151,8 @@ class AppDatabase {
     } finally {
       stmt.free();
     }
+    if(modified && /\b(?:work_items|documents|parties|cert_projects|cert_customer_profiles|cert_revisions|ops_\w+|document_edit_history)\b/i.test(sql))
+      this.searchRevision=(this.searchRevision||0)+1;
     const lastInsertRowid = this.lastInsertRowid();
     this.save();
     return { modified, lastInsertRowid };
@@ -158,6 +160,7 @@ class AppDatabase {
 
   exec(sql) {
     this.db.exec(sql);
+    this.searchRevision=(this.searchRevision||0)+1;
     this.save();
   }
 

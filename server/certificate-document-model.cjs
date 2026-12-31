@@ -2,9 +2,12 @@ const QRCode = require('qrcode-svg');
 const {progressAtAmount} = require('./certificate-valuation.cjs');
 const {certificateLocationFields} = require('./document-locations.cjs');
 
-const MODEL_VERSION = 15;
+const {settlement,position}=require('./certificate-settlement.cjs');
+const {inWords}=require('./certificate-words.cjs');
+const {fullValueMinor}=require('./certificate-valuation.cjs');
+const MODEL_VERSION = 19;
 const reportColors = {text:'#183148', muted:'#3c5266', header:'#e5eef1', headerLine:'#b5cbd1', group:'#f3f7f8', groupText:'#26525a',
-  subtotal:'#edf4f5', building:'#98c3e0', unit:'#acd3ac', workType:'#a2cbc6'};
+  subtotal:'#edf4f5', shadeA:'#f3f8fb', shadeB:'#e5f2f0', building:'#98c3e0', unit:'#acd3ac', workType:'#a2cbc6'};
 const printMoney = new Intl.NumberFormat('en-US',{ minimumFractionDigits:2, maximumFractionDigits:2 });
 
 const labels = {
@@ -54,7 +57,7 @@ const labels = {
     description: 'الأعمال', width: 'العرض', length: 'الطول', height: 'الارتفاع',
     dimension_unit: 'وحدة القياس', count: 'العدد', billed_quantity: 'الكمية', unit: 'الوحدة',
     works_insurance:'تأمينات الأعمال',final_insurance:'تأمين نهائي',retention:'المحتجز',
-    rate: 'سعر الوحدة', agreed_amount: 'القيمة المتفق عليها', progress: 'نسبة الإنجاز', note: 'ملاحظة',
+    rate: 'سعر الوحدة', agreed_amount: 'القيمة المتفق عليها', progress: 'النسبة', note: 'ملاحظة',
     last_current: 'جاري المستخلص السابق', previous: 'القيمة السابقة', current: 'القيمة الحالية',
     cumulative: 'القيمة التراكمية', cover: 'ملخص الأعمال', detail: 'تفاصيل الأعمال',
     subtotal: 'إجمالي نوع العمل', total: 'إجمالي الأعمال', finance: 'التسوية المالية', basis: 'الأساس',
@@ -126,17 +129,20 @@ function workRollup(rows, keys) {
   const rates = [...new Map(rows.filter(row=>row.rate!=null).map(row=>[JSON.stringify([row.rate,row.unit]),{rate:row.rate,unit:row.unit}])).values()];
   let full = 0, earned = 0;
   for (const row of rows) {
-    const basis = row.mode === 'lump' ? row.agreed_amount : row.billed_quantity != null && row.rate != null ? row.billed_quantity * row.rate : null;
-    if (basis > 0 && row.cumulative_progress != null) { full += basis; earned += basis * row.cumulative_progress; }
+    const basis = row.mode==='adjustment' ? row.scope_minor : fullValueMinor(row);
+    if (basis != null) { full += basis; earned += asCents(row.cumulative); }
   }
-  return { ...values, count, quantities: quantitySummary(rows), rates, cumulative_progress:full ? earned / full : null };
+  const areas=rows.filter(row=>row.actual_area!=null);
+  return { ...values, count, quantities:quantitySummary(rows), rates,
+    actual_area:areas.length?Number(areas.reduce((sum,r)=>sum+r.actual_area,0).toFixed(6)):null,
+    cumulative_progress:full ? earned * 100 / full : null };
 }
 
 function column(key, weight, kind = 'text') {
   return { key, weight, kind };
 }
 
-function detailColumns(lines, moneyKeys, translations, dimensionLabel) {
+function detailColumns(lines, moneyKeys, translations, dimensionLabel, showActualArea) {
   const area = lines.some((line) => line.mode === 'area');
   const linear = lines.some((line) => line.mode === 'linear');
   const measured = area || linear;
@@ -148,7 +154,9 @@ function detailColumns(lines, moneyKeys, translations, dimensionLabel) {
     measured && { ...column('width', 8, 'number'), label: `${translations[area ? 'width' : 'length']} (${dimensionLabel})` },
     area && { ...column('height', 8, 'number'), label: `${translations.height} (${dimensionLabel})` },
     populated('count') && column('count', 7, 'number'),
-    (pricedQuantity || populated('billed_quantity')) && column('billed_quantity', 10, 'number'),
+    showActualArea && populated('actual_area') && column('actual_area',10,'number'),
+    (pricedQuantity || populated('billed_quantity')) && {...column('billed_quantity',10,'number'),
+      label:area && lines.every(l=>l.mode==='area')?(showActualArea&&populated('actual_area')?translations.chargeable:translations.area):translations.billed_quantity},
     (pricedQuantity || populated('unit')) && column('unit', 7),
     (pricedQuantity || populated('rate')) && column('rate', 11, 'money'),
     populated('agreed_amount') && column('agreed_amount', 14, 'money'),
@@ -194,7 +202,7 @@ function certificateReportOptions(header = {}, settings = {}) {
   return {
     group_work_types:groupBy === 'work_type',
     show_building_subtotals:header.show_building_subtotals ?? settings.show_building_subtotals ?? (subtotal === true && groupBy === 'building'),
-    show_unit_subtotals:header.show_unit_subtotals ?? settings.show_unit_subtotals ?? (subtotal === true && groupBy === 'unit'),
+    show_unit_subtotals:header.show_unit_subtotals ?? settings.show_unit_subtotals ?? true,
     show_work_type_subtotals:header.show_work_type_subtotals ?? settings.show_work_type_subtotals ?? (subtotal === true && groupBy === 'work_type'),
     show_summary_rate:header.show_summary_rate ?? settings.show_summary_rate ?? false,
     show_summary_progress:header.show_summary_progress ?? settings.show_summary_progress ?? false,
@@ -227,7 +235,15 @@ function detailBands(lines, options, moneyKeys) {
     return [...(node.kind ? [{kind:'group',path}] : []), ...node.items.flatMap((item) => flatten(item,path)),
       ...(node.kind && options[`show_${node.kind}_subtotals`] ? [{kind:'subtotal',path,totals:workRollup(node.lines,moneyKeys)}] : [])];
   }
-  return flatten(root,[]);
+  // Assign the tint before pagination, so a continued unit retains its colour.
+  const shades = new Map();
+  return flatten(root,[]).map(row => {
+    if(row.kind !== 'line' || !row.path.length) return row;
+    const location = row.path.filter(group => group.kind !== 'work_type');
+    const key = JSON.stringify(location.length ? location : row.path);
+    if (!shades.has(key)) shades.set(key,shades.size % 2 ? 'shadeB' : 'shadeA');
+    return {...row,shade:shades.get(key)};
+  });
 }
 
 function quantitySummary(lines) {
@@ -254,17 +270,38 @@ function certificateQr({issuer, shortName, issuedOn, quantity, due, currency, cu
   return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
 }
 
-function buildCertificateDocument(input, { variant = 'customer' } = {}) {
+function buildCertificateDocument(input, { variant = 'customer',isoIpc=false } = {}) {
   const header = input.header || {};
   const locale = (header.locale || input.locale) === 'ar' ? 'ar' : 'en';
   const historical = input.legacy === true || input.status === 'historical';
   const issued = historical || input.status === 'issued' || Boolean(input.official_number);
   const approved = input.status === 'approved' || input.status === 'issued';
+  const tr=(ar,en)=>locale==='ar'?ar:en;
+  const showActualArea = isoIpc || input.show_actual_area === true;
+  const schedule = !isoIpc && ['current','full'].includes(input.schedule) ? input.schedule : 'cumulative';
   const t = { ...labels[locale],
+    work_to:tr('تاريخ حصر الأعمال','Work cutoff'),
+    previous_ref:tr('المستخلص السابق','Previous certificate'),
+    payment_due:tr('تاريخ استحقاق السداد','Payment due'),
+    current_payable:tr('صافي قيمة المستخلص الحالي','Current certificate entitlement'),
+    cumulative_payable:tr('إجمالي الرصيد المستحق للسداد','Total balance payable'),
+    previous_due:tr('الرصيد المستحق عن المستخلصات السابقة','Previous outstanding balance'),
+    last_current:tr('قيمة المستخلص السابق فقط','Last certificate only'),
+    previous:tr('المعتمد سابقًا','Previously certified'),current:tr('قيمة الفترة','Current period'),
+    cumulative:tr('القيمة حتى تاريخه','Value to date'),
+    actual_area:tr('مساحة فعلية (م²)','Actual area (m²)'),chargeable:showActualArea?tr('مساحة محاسبية','Chargeable area'):tr('المساحة','Area'),area:tr('المساحة','Area'),
+    current_detail:tr('أعمال الفترة الحالية','Current works'),
+    appendix:tr('ملحق الأعمال التراكمية','Cumulative schedule'),
+    receipts_total:tr('إجمالي التحصيلات المدرجة','Total listed receipts'),
+    stages:tr('مراحل التنفيذ ونسب الاستحقاق التراكمية','Contract stages and cumulative percentages'),
+    position:tr('ملخص الموقف التنفيذي والمالي','Financial position'),
+    excluding:tr('قيمة الأعمال قبل الضريبة','Work values exclude VAT'),
+    collected:tr('نسبة التحصيل','Collected'),outstanding:tr('المتبقي للسداد','Outstanding'),
+    item:tr('البيان','Description'),
     stamp: locale === 'ar' ? 'ختم الشركة' : 'Company stamp', prepared: 'By',
-    previous_progress: locale === 'ar' ? 'الإنجاز السابق' : 'Previous progress',
-    current_progress: locale === 'ar' ? 'الإنجاز الحالي' : 'Current progress',
-    cumulative_progress: locale === 'ar' ? 'الإنجاز التراكمي %' : 'Cumulative progress %',
+    previous_progress: locale === 'ar' ? 'النسبة السابقة' : 'Previous progress',
+    current_progress: locale === 'ar' ? 'النسبة الحالية' : 'Current progress',
+    cumulative_progress: locale === 'ar' ? 'النسبة التراكمية %' : 'Cumulative progress %',
     total_quantity: locale === 'ar' ? 'إجمالي الكمية' : 'Total quantity',
     recorded_basis: locale === 'ar' ? 'الأعمال والدفعات المسجلة' : 'Recorded work and payments',
     building_unit: locale === 'ar' ? 'المبنى' : 'Building',
@@ -282,7 +319,11 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
   const issuerAlternate = issuerAr;
   const choices = header.optional_fields;
   const officialNumber = text(input.official_number ?? input.legacy_number ?? input.certificate_number);
-  const watermark = input.show_status_watermark === false ? '' : approved ? 'APPROVED' : 'UNAPPROVED';
+  const status=approved?input.external_status:null;
+  const statusText=approved?({submitted:tr('مقدّم للعميل','SUBMITTED'),consultant:tr('معتمد من الاستشاري','CONSULTANT APPROVED'),
+    client:tr('معتمد من العميل','CLIENT APPROVED'),paid:tr('تم السداد','PAID')}[status?.status]||'Internally Approved'):
+    input.status==='in_review'?tr('قيد المراجعة الداخلية','INTERNAL REVIEW'):historical?tr('غير معتمد','UNAPPROVED'):t.draft;
+  const watermark = input.show_status_watermark===false?'':[statusText,status?.date,status?.reference].filter(Boolean).join(' · ');
   const certificateType = t[`${header.type || 'progress'}_type`] || t.progress_type;
   const currency = /^[A-Z]{3}$/.test(text(header.currency)) ? text(header.currency) : 'EGP';
   const totals = input.totals || {};
@@ -293,15 +334,27 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
     .map((line) => Object.hasOwn(dimensionFactors,line.dimension_unit) ? line.dimension_unit : 'cm'));
   const dimensionUnit = dimensionUnits.size === 1 ? [...dimensionUnits][0] : 'm';
   const dimensionLabel = locale === 'ar' ? dimensionNames[dimensionUnit] : dimensionUnit;
-  const lines = (input.lines || []).map((line) => {
+  const allLines = (input.lines || []).map((line) => {
     const measured = line.mode === 'area' || line.mode === 'linear';
     const factor = (dimensionFactors[line.dimension_unit] || dimensionFactors.cm) / dimensionFactors[dimensionUnit];
     const dimension = (value) => number(value) == null ? null : number(value) * factor;
+    const metres=dimensionFactors[line.dimension_unit]||dimensionFactors.cm;
+    const pieces=number(line.count)??1;
+    const actualArea=line.mode==='area'&&number(line.width)!=null&&number(line.height)!=null?
+      Number((number(line.width)*number(line.height)*metres*metres*pieces).toFixed(10)):null;
+    const minimum=Number(input.rule_settings?.minimum_area||0);
+    const description=text(line.description).replace(/(دوران(?: ب?رميلي)?\s*)(\d+(?:\.\d+)?)\s*(مم|سم)/gu,
+      (_,prefix,n,unit)=>prefix+Number((Number(n)*(unit==='مم'?1:10)).toFixed(6))+' مم');
     const location = certificateLocationFields(line);
     const names = location.building_unit || location.floor_apartment ? location : certificateLocationFields({location:line.location});
     return {
       id: text(line.id), mode: text(line.mode), work_type: text(line.work_type),
-      work_item: text(line.work_item), description: text(line.description),
+      work_item: text(line.work_item), description: isoIpc?text(line.description):[description,line.stage_name].filter(Boolean).join(' · '),
+      opening_ref:text(line.opening_ref),scope_minor:line.scope_minor,
+      stage_name:text(line.stage_name),contract_stage:text(line.contract_stage),
+      ...(line.stage_results?{stage_results:line.stage_results,stage_capacity:line.stage_capacity,stage_full:line.stage_full}:{}),
+      actual_area:actualArea,minimum_applied:actualArea!=null&&actualArea<minimum*pieces&&number(line.override_quantity)==null&&
+        Math.abs(number(line.billed_quantity)-minimum*pieces)<0.000001,
       building_unit:text(names.building_unit), floor_apartment:text(names.floor_apartment),
       width: measured ? dimension(line.width) : null,
       height: line.mode === 'area' ? dimension(line.height) : null,
@@ -317,9 +370,10 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
       previous: money(line.previous), current: money(line.current), cumulative: money(line.cumulative),
     };
   });
+  const lines=schedule==='cumulative'?allLines:allLines.filter(line=>asCents(line.current)!==0||Number(line.current_progress)!==0&&line.current_progress!=null);
   const buildings = new Map();
   const units = new Map();
-  for (const {building_unit:building, floor_apartment:unit} of lines) {
+  for (const {building_unit:building, floor_apartment:unit} of allLines) {
     if (building) buildings.set(building.toLowerCase(), building);
     if (unit) units.set(JSON.stringify([building.toLowerCase(), unit.toLowerCase()]), unit);
   }
@@ -327,9 +381,10 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
   const sharedLocation = buildings.size || units.size
     ? [only(buildings), only(units)].filter(Boolean).join(' - ')
     : Object.values(certificateLocationFields({location:commonLocation})).filter(Boolean).join(' - ');
-  const moneyKeys = comparable ? ['last_current', 'previous', 'current', 'cumulative'] : ['previous', 'current', 'cumulative'];
-  const columns = detailColumns(lines, moneyKeys, t, dimensionLabel);
-  const workTotals = workRollup(lines, moneyKeys);
+  const moneyKeys = comparable && input.show_last_period ? ['last_current', 'previous', 'current', 'cumulative'] : ['previous', 'current', 'cumulative'];
+  const columns = detailColumns(lines.length?lines:allLines, moneyKeys, t, dimensionLabel, showActualArea);
+  const workTotals = workRollup(allLines, moneyKeys);
+  const detailTotals = schedule==='cumulative'?workTotals:workRollup(lines,moneyKeys);
   const groupBy = header.group_by ?? (header.group_work_types ? 'work_type' : 'none');
   const grouping = input.report_options || certificateReportOptions(header);
   const bands = detailBands(lines,grouping,moneyKeys);
@@ -345,54 +400,14 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
   }
   const detailGroups = [...groups.values()].map(({name,lines:groupLines}) =>
     ({name,lines:groupLines,totals:workRollup(groupLines,moneyKeys)}));
-  const components = totals.components || [];
-  const advanceComponent=components.find((entry)=>(entry.category||entry.kind)==='advance_recovery');
-  const recordedCollections = [
-    ...(totals.advance_receipts ? [{key:'advance_receipts',
-      previous:historical ? -money(totals.previous_advance_receipts) : null,
-      current:historical ? -money(totals.current_advance_receipts) : null,
-      cumulative:(historical ? -1 : 1) * money(totals.advance_receipts)}] : []),
-    ...(totals.ordinary_collections == null || (historical && !totals.ordinary_collections) ? [] : [{
-      key:'ordinary_collections',
-      basis:text(t['collection_' + input.rule_settings?.collections_basis]),
-      previous:totals.previous_collections == null ? null : -money(totals.previous_collections),
-      current:totals.current_collections == null ? null : -money(totals.current_collections),
-      cumulative:-money(totals.ordinary_collections),
-    }]),
-  ];
-  const financeRows = [
-    { key: 'settled_work', previous: money(totals.previous), current: money(totals.current), cumulative: money(totals.cumulative) },
-    ...components.filter((entry) => (entry.category || entry.kind) !== 'advance_recovery').map((entry) => ({
-      label: text(entry.label || entry.name || t[entry.category || entry.kind] || t.other_rule),
-      basis: text(t[entry.basis] || entry.basis),
-      basisValue: number(entry.basis_value ?? entry.base),
-      previous: number(entry.previous),
-      current: money(entry.current ?? entry.amount ?? entry.value),
-      cumulative: number(entry.cumulative),
-    })),
-    ...(totals.advance_recovery == null ? [] : [{
-      key: 'advance_recovery',
-      current: -money(totals.advance_recovery),
-      cumulative: totals.cumulative_advance_recovery == null ? null : -money(totals.cumulative_advance_recovery),
-      basis: [advanceComponent?.rate==null?'':text(advanceComponent.rate)+'%',
-        text(t[advanceComponent?.basis==='work'?'gross':advanceComponent?.basis])].filter(Boolean).join(' × '),
-    }]),
-    ...(totals.advance_remaining == null ? [] : [{key:'advance_remaining',cumulative:money(totals.advance_remaining)}]),
-    ...(totals.reversed_advance_recovery || totals.current_reversed_advance_recovery ? [{
-      key: 'reversed_advance_recovery',
-      current: number(totals.current_reversed_advance_recovery),
-      cumulative: number(totals.reversed_advance_recovery),
-    }] : []),
-    ...recordedCollections,
-    ...(totals.current_payable == null ? [] : [{
-      key: money(totals.current_payable) < 0 ? 'current_credit' : 'current_payable',
-      current: Math.abs(money(totals.current_payable)), emphasis: true,
-    }]),
-    ...(totals.cumulative_payable == null ? [] : [{
-      key: money(totals.cumulative_payable) < 0 ? 'cumulative_credit' : 'cumulative_payable',
-      cumulative: Math.abs(money(totals.cumulative_payable)), emphasis: true,
-    }]),
-  ].map((entry) => ({ ...entry, label: entry.label || t[entry.key] }));
+  const percentagePrecision=Number.isInteger(input.rule_settings?.percentage_precision)?input.rule_settings.percentage_precision:2;
+  const finance=settlement(input,t,locale,percentagePrecision,historical);
+  const financialPosition=position(allLines,finance,showActualArea,locale,input.show_remaining_work===true||input.studioOptions?.remaining_work==='1');
+  const stages=(input.rule_settings?.execution_stages||[]).map(stage=>[text(stage.name),Number(stage.percent)]);
+  const financeRows=finance.rows;
+  const balanceWords=finance.due==null?'':inWords(Math.abs(finance.due),currency,locale);
+  const appendix = schedule==='full'?{columns:detailColumns(allLines,moneyKeys,t,dimensionLabel,showActualArea).map(c=>({...c,precision:percentagePrecision})),
+    detailBands:detailBands(allLines,grouping,moneyKeys),workTotals}:null;
 
   const receiptColumns = [
     column('received_date', 11), column('receipt_type', 10),
@@ -409,7 +424,8 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
     allocation: number(receipt.allocated_amount ?? receipt.allocation),
   })) : [];
 
-  const issueDate = text(input.issued_at || header.issue_date || (historical ? header.work_to : '')).slice(0,10);
+  const issueDate = text(input.issued_at || header.issue_date || input.approval_at || (approved?input.updated_at:'') || (historical ? header.work_to : '')).slice(0,10);
+  if(!input.issued_at&&!header.issue_date&&approved&&!historical)t.issue_date=tr('تاريخ الاعتماد الداخلي','Internal approval date');
   const {quantities} = workTotals;
   const quantity = quantities.map(({value,unit}) => `${value} ${unit}`).join(' + ');
   const customerName = nameForPrint(customer, locale);
@@ -425,13 +441,15 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
     [metadata('project', nameForPrint(project, locale), { required: true, wide: true }),
       metadata('project_code', project.code, { isolated: true }),
       {...metadata('customer_project_code',project.customer_project_code,{required:true,isolated:true}),label:locale==='ar'?'كود المشروع لدى العميل':'Customer project code'},
-      metadata('site', project.site_address || project.address, { wide: true }),
+      metadata('site', text(project.site_address || project.address).replace(/\bPalm City\s*-\s*Caro\b/gi,'Palm City - Cairo'), { wide: true }),
       metadata('location', choiceAllowsLocation ? sharedLocation : '', { wide: true }),
       metadata('contract_ref', header.contract_ref || project.contract_ref, { isolated: true }),
       metadata('contract_date', header.contract_date || project.contract_date, { isolated: true })],
     [metadata('certificate', [certificateType, officialNumber].filter(Boolean).join(' · '), { required: true, wide: true }),
       metadata('revision', variant === 'internal' ? input.revision : '', { isolated: true }),
       metadata('issue_date', issueDate, { isolated: true }),
+      metadata('previous_ref',input.baseline?.official_number,{isolated:true}),
+      metadata('payment_due',header.payment_due,{isolated:true}),
       metadata('work_from', header.work_from, { isolated: true }),
       metadata('work_to', header.work_to, { isolated: true }),
       metadata('collection_cutoff', header.collection_cutoff || (historical && receipts.length ? header.work_to : ''), { isolated: true }),
@@ -446,8 +464,8 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
   ].map((group) => visibleMetadata(group, choices, t)).filter((group) => group.length);
   const outputAliases = { automatic: 'auto', summary: 'summary_details', 'summary+details': 'summary_details',
     details: 'detail_only', detail: 'detail_only', 'detail-only': 'detail_only', cover: 'summary_details', multi: 'multi_summary' };
-  const outputMode = outputAliases[header.output_mode] || header.output_mode || 'auto';
-  const measured = lines.some((line) => line.mode === 'area' || line.mode === 'linear');
+  const outputMode = schedule==='full' && header.output_mode!=='multi'?'summary_details':outputAliases[header.output_mode] || header.output_mode || 'auto';
+  const measured = allLines.some((line) => line.mode === 'area' || line.mode === 'linear');
 
   const palette = {companyNameColor:'#183148',lineColor:'#265e68'};
   for (const key of Object.keys(palette)) {
@@ -458,7 +476,7 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
   // never hide its totals or add nested totals that count the same work twice.
   const coverKind = grouping.show_summary_building!==false?(buildings.size ? 'building' : units.size ? 'unit' : 'work_type'):'work_type';
   const summaryGroups = new Map();
-  for (const line of lines) {
+  for (const line of allLines) {
     const location = grouping.show_summary_building===false?'':coverKind === 'building' ? line.building_unit : coverKind === 'unit' ? line.floor_apartment : '';
     const workType = grouping.show_summary_work_type===false?'':line.work_type || t.description;
     const key = JSON.stringify([location.toLowerCase(),workType.toLowerCase()]);
@@ -470,7 +488,7 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
     name:path.map(({name}) => name).join(' / ')||t.total,building:path.find(group=>group.kind==='building')?.name||'',
     work_description:path.find(group=>group.kind==='work_type')?.name||'',path,...workRollup(groupLines,moneyKeys),
   }));
-  const coverTextColumns=grouping.show_summary_building!==false&&grouping.show_summary_work_type!==false&&buildings.size&&lines.some(line=>line.work_type)?[
+  const coverTextColumns=grouping.show_summary_building!==false&&grouping.show_summary_work_type!==false&&buildings.size&&allLines.some(line=>line.work_type)?[
     {key:'building',label:t.building_unit,weight:16,kind:'text'},
     {key:'work_description',label:t.description,weight:34,kind:'text'},
   ]:[{key:'name',label:grouping.show_summary_work_type===false?(grouping.show_summary_building!==false&&buildings.size?t.building_unit:
@@ -484,7 +502,7 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
     ]) {
       if (grouping[kind === 'building' ? 'show_summary_building' : 'show_summary_work_type'] === false) continue;
       const groups = new Map();
-      for (const line of lines) {
+      for (const line of allLines) {
         const name = line[field] || (locale === 'ar' ? 'غير محدد' : 'Not specified'), key = name.toLowerCase();
         if (!groups.has(key)) groups.set(key,{name,lines:[]});
         groups.get(key).lines.push(line);
@@ -495,8 +513,8 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
       });
     }
   }
-  return {
-    modelVersion: MODEL_VERSION, locale, direction: locale === 'ar' ? 'rtl' : 'ltr', labels: t,
+  const model = {
+    percentagePrecision: Number.isInteger(input.rule_settings?.percentage_precision)?input.rule_settings.percentage_precision:2, modelVersion: MODEL_VERSION, locale, direction: locale === 'ar' ? 'rtl' : 'ltr', labels: t,
     variant, issued, historical, approved, watermark, certificateType, officialNumber, revision: variant === 'internal' ? input.revision ?? '' : '',
     currency, outputMode, measured, paper: header.paper_size === 'Letter' ? 'Letter' : 'A4',
     landscape: measured || columns.length > 9,
@@ -517,13 +535,20 @@ function buildCertificateDocument(input, { variant = 'customer' } = {}) {
     showGroupSubtotals,
     groupLabel: t[({building:'building_unit',unit:'floor_apartment'})[coverKind || groupBy] || 'work_type'],
     identities: { customer:customerName, project:projectName },
-    fieldGroups, columns, moneyKeys, lines, receipts, receiptColumns,
+    fieldGroups, columns:columns.map(c=>({...c,...(c.kind==='percent'?{precision:input.rule_settings?.percentage_precision??2}:{})})), moneyKeys, lines, receipts, receiptColumns,
     detailGroups, detailBands:bands, coverRows,coverTextColumns,summarySections,
+    schedule,appendix,detailTotals,issueDate,financialPosition,stages,bridge:finance.bridge,balanceWords,
+    advancesInfo:finance.advancesInfo,receiptTotal:receipts.reduce((sum,r)=>sum+asCents(r.amount),0)/100,
     workTotals, financeRows,showSummaryRate:grouping.show_summary_rate===true,showSummaryProgress:grouping.show_summary_progress===true,
     showSummaryQuantities:grouping.show_summary_quantities!==false,showDetailQuantities:grouping.show_detail_quantities!==false,
     holds:variant==='internal'?(totals.holds||[]).filter(hold=>Number(hold.balance)>0).map(hold=>({
       label:text(hold.label||t[hold.category]||t.other_rule),collection_date:text(hold.collection_date),balance:money(hold.balance)})):[],
   };
+  if(input.studioOptions&&!isoIpc){
+    const other=input.studioOptions.language==='both'?buildCertificateDocument({...input,show_remaining_work:input.show_remaining_work===true||input.studioOptions.remaining_work==='1',studioOptions:null,header:{...header,locale:locale==='ar'?'en':'ar'}},{variant}):null;
+    model.paymentReport=require('./certificate-studio/model.cjs').create(model,input,other);
+  }
+  return model;
 }
 
 function subtotalLabelParts(model, {kind, name}) {
@@ -535,7 +560,7 @@ function subtotalLabelParts(model, {kind, name}) {
 
 function documentFilename(model, extension) {
   const name = [model.issued ? model.officialNumber || 'Certificate' : ['Draft',model.officialNumber].filter(Boolean).join(' '), model.identities.project,
-    model.revision === '' ? '' : `R${model.revision}`, model.variant === 'internal' ? 'Internal' : '']
+    model.schedule==='full'?'Full':model.schedule==='current'?'Current':'', model.revision === '' ? '' : `R${model.revision}`, model.variant === 'internal' ? 'Internal' : '']
     .map(text).filter(Boolean).join(' - ').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 145).toWellFormed();
   return `${name || 'Certificate'}.${extension}`;
 }

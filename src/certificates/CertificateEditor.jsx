@@ -1,6 +1,10 @@
+import {useRecovery} from '../workspace-recovery.js'
+import IsoIpcProjectSetup from './IsoIpcProjectSetup.jsx';
+import {useUnsavedChanges} from '../unsaved-changes.js';
 import {PdfOutput} from '../project-operations/OperationsReports.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardList, Eye, Plus, RefreshCw, Save, Settings2, Trash2, X } from "lucide-react";
+import {StageReview} from './PaymentStages.jsx';
 import CertificateGrid, { hydrateLines, stripGridFields } from "./CertificateGrid.jsx";
 import CertificateImport from "./CertificateImport.jsx";
 import { ProjectSettings } from "./CertificateOperations.jsx";
@@ -22,15 +26,28 @@ const approvalRequired = new Set(["approve", "issue", "return", "revise", "void"
 const needsReason = new Set(["return", "revise", "void", "reopen","recover_advance"]);
 const normalizeSaved = (item) => item?.certificate || item;
 
-export default function CertificateEditor({ initial, request, apiBase, session, access, t, locale, defaultReportLanguage, onChange, onBusyChange, onClose, onAccessChanged, saveNativeReport, shareNativeReport, dirtyRef, onBackToSearch, onDeleted }) {
+export default function CertificateEditor({ discardRef,recoveryScope,initialAction,initial, request, apiBase, session, access, t, locale, defaultReportLanguage, onChange, onBusyChange, onClose, onAccessChanged, saveNativeReport, shareNativeReport, dirtyRef, onBackToSearch, onDeleted }) {
   const [record, setRecord] = useState(initial || null);
+  const recovery=useRecovery(recoveryScope&&'certificate:'+recoveryScope+':'+(record?.id||'new'))
+  const cached=recovery.initial
+  const sameRecord=initial?initial.status==='draft'&&cached?.version===initial.version:!cached?.version
+  const permitted=initial||!cached?.project?.id||access?.all_projects||access?.project_ids?.includes(cached.project.id)
+  const restored=sameRecord&&permitted&&access?.capabilities?.includes(initial?'edit_draft':'create')&&cached
   const [editing, setEditing] = useState(!initial || initial.status === "draft");
-  const [customer, setCustomer] = useState(initial?.customer || (initial?.project?.customer_id ? { id: initial.project.customer_id, display_name: initial.project.customer_name } : null));
-  const [project, setProject] = useState(initial?.project || null);
-  const [header, setHeader] = useState(initial?.header || { type: "progress", work_to: localDate(), collection_cutoff: localDate(), locale: defaultReportLanguage === "en" ? "en" : "ar", output_mode: "" });
-  const [rows, setRows] = useState(() => initial ? hydrateLines(initial.lines) : []);
+  const [customer, setCustomer] = useState(restored?.customer || initial?.customer || (initial?.project?.customer_id ? { id: initial.project.customer_id, display_name: initial.project.customer_name } : null));
+  const [project, setProject] = useState(restored?.project || initial?.project || null);
+  const [header, setHeader] = useState(restored?.header || initial?.header || { type: "progress", work_to: localDate(), collection_cutoff: localDate(), locale: defaultReportLanguage === "en" ? "en" : "ar", output_mode: "" });
+  const [rows, setRows] = useState(() => restored?.rows || (initial ? hydrateLines(initial.lines) : []));
   const [gridGeneration, setGridGeneration] = useState(0);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(!!restored);
+  const resumable=!!recoveryScope&&(!record||record.status==='draft')
+  useUnsavedChanges(dirty,{navigation:!resumable||recovery.error});
+  useEffect(()=>{
+    if(!resumable)return
+    if(discardRef)discardRef.current=recovery.clear
+    if(dirty)recovery.remember({header,rows,version:record?.version,customer:customer&&{id:customer.id,display_name:customer.display_name},project:project&&Object.fromEntries(['id','name','code','currency','contract_ref','customer_id'].map(k=>[k,project[k]]))})
+    return()=>{if(discardRef)discardRef.current=null}
+  },[resumable,dirty,header,rows,record,customer,project]);
   const [error, setError] = useState(null);
   const [statusText, setStatusText] = useState("");
   const [claimReview, setClaimReview] = useState(null);
@@ -39,11 +56,11 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
   const [pendingScope, setPendingScope] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [showReview, setShowReview] = useState(Boolean(initial && initial.status !== "draft"));
-  const [preview, setPreview] = useState(null);
+  const [preview, setPreview] = useState(['normal','iso'].includes(initialAction)&&access?.capabilities?.includes('export')?initial:null),[previewType,setPreviewType]=useState(initialAction==='iso'?'iso':'normal');
   const [savedVersion,setSavedVersion]=useState(null);
   const [importDraft, setImportDraft] = useState(null);
   const [action, setAction] = useState(null);
-  const [deleteDialog, setDeleteDialog] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState(initialAction==="delete"&&!!access?.can_delete_documents);
   const [actionReason, setActionReason] = useState("");
   const commands = useRef(new Map());
   const refreshRules = useRef(false);
@@ -59,15 +76,17 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
   const canMaster = canWrite && can("create_master");
   const historical = record?.legacy === true;
   const customers = useResource(request, canWrite && !record ? `/customers${queryString({ q: customerQuery })}` : null, projectRevision);
-  const projects = useResource(request, canWrite && !record && customer?.id ? `/projects${queryString({ customer_id: customer.id, q: projectQuery })}` : null, projectRevision);
+  const projects = useResource(request, canWrite && !record && customer?.id ? `/projects${queryString({ customer_id: customer.id, q: projectSearch ? projectQuery : '' })}` : null, projectRevision);
   const carryForward = useResource(request,canWrite&&!record&&project?.id?`/projects/${project.id}/carry-forward${queryString({
     work_to:header.work_to,contract_ref:header.contract_ref??project.contract_ref,location_id:header.location_id,account_id:header.account_id||'base'})}`:null,projectRevision);
   const context = useResource(request, project?.id ? `/projects/${project.id}${queryString({ work_to: header.work_to })}` : null, projectRevision);
   const suggested = useResource(request, canWrite && project?.id ? `/projects/${project.id}/entry-suggestions` : null, projectRevision);
   const operationItems=useResource(request,can("ops_view")&&project?.id?
     `/projects/${project.id}/operational-quantities${queryString({work_to:header.work_to})}`:null,projectRevision);
+  const valuationSettings=record&&!refreshRules.current?record.rule_settings:context.data?.settings?.settings;
+  const paymentPlan=!historical&&valuationSettings?.payment_stages?.enabled?valuationSettings.payment_stages:null;
   const locations = useMemo(() => locationOptions(context.data?.locations), [context.data?.locations]);
-  const validation = error?.payload?.validation || record?.validation || [];
+  const validation = error?.payload?.validation || (record?.validation || []).filter(e=>!dirty||e.code!=='CERT_PROGRESS_LIMIT');
   const activeLocation = locations.find((entry) => String(entry.id) === String(header.location_id));
   const currency = project?.currency || header.currency || "EGP";
   const accounts=context.data?.accounts||[],selectedAccount=accounts.find(item=>(item.id||null)===(Number(header.account_id)||null));
@@ -94,7 +113,7 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
       (!current.collection_cutoff||current.collection_cutoff===current.work_to)?{collection_cutoff:value}:{})}));
     setDirty(true);setStatusText("");
   };
-  const changeRows = useCallback((next) => { setRows(next); setDirty(true); setStatusText(""); }, []);
+  const changeRows = useCallback((next) => { setError(old=>old?.payload?.validation?.some(e=>e.code?.startsWith('CERT_PROGRESS_'))?null:old);setRows(next); setDirty(true); setStatusText(""); }, []);
 
   function refreshContext() { setProjectRevision((current) => current + 1); }
 
@@ -134,14 +153,14 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
     if (result.status === "draft" && result.id !== record?.id) setEditing(true);
     setRecord(result); setHeader(result.header || header); setRows(hydrateLines(result.lines));
     setCustomer(result.customer || customer); setProject(result.project || project);
-    setDirty(false); setError(null); onChange?.(result);
+    recovery.clear();setDirty(false); setError(null); onChange?.(result);
     if (!keepGrid) setGridGeneration((current) => current + 1);
     refreshRules.current = false;
     return result;
   }
 
   function payloadLines() {
-    return stripGridFields(rows.filter((line) => !line.carried_forward && [line.location_id,line.building_unit,line.floor_apartment,line.work_type,line.work_item,line.description,line.note,...numericLineFields.map((field) => line[field])].some((value) => value !== "" && value !== null && value !== undefined))).map((line) => ({
+    return stripGridFields(rows.filter((line) => !line.carried_forward && [line.location_id,line.building_unit,line.floor_apartment,line.work_type,line.work_item,line.description,line.note,...numericLineFields.map((field) => line[field])].some((value) => value !== "" && value !== null && value !== undefined)),paymentPlan).map((line) => ({
       ...line, height: line.mode === "linear" ? null : line.height,
       ...Object.fromEntries(numericLineFields.filter((key) => !(key === "height" && line.mode === "linear")).map((field) => [field, numberText(line[field])])),
     }));
@@ -210,7 +229,8 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
   const permissionFor = (operation) => ["revise", "void", "reopen"].includes(operation) ? "revise" : operation === "return" ? "approve" : operation;
   const showDocument = can("export");
 
-  function openDocument() {
+  function openDocument(kind='normal') {
+    setPreviewType(kind==='iso'?'iso':'normal');
     run(async () => {
       const selected = dirty || !record ? await save({ announce: false }) : record;
       setPreview(selected);
@@ -231,7 +251,7 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
       refreshContext();});
   }
 
-  return <section className="pc-panel pc-editor">
+  return <section className="pc-panel pc-editor" lang={locale==="ar"?"ar":"en"} dir={locale==="ar"?"rtl":"ltr"}>
     {can('create')&&project&&(selectedAccount?.final_id||record?.type==='final'&&['approved','issued'].includes(record.status))&&<div className="pc-toolbar"><button type="button" disabled={busy} onClick={startAdditionalWorks}>{t('أعمال جديدة لنفس المشروع','New work for this project')} #{accounts.find(account=>account.source_final_id===(record?.type==='final'?record.id:selectedAccount?.final_id))?.number||(accounts.at(-1)?.number||1)+1}</button></div>}
     <div className="pc-toolbar">
       <h2>{record ? <>{t("مستخلص", "Certificate")} <bdi>{record.certificate_number ?? record.official_number ?? record.legacy_number}</bdi></> : t("مستخلص جديد", "New certificate")}</h2>
@@ -242,9 +262,17 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
       {record && canEdit && !editing && <button type="button" onClick={() => setEditing(true)}>{t("تعديل المستخلص", "Edit certificate")}</button>}
       {record && access?.can_delete_documents && <button type="button" className="danger" disabled={busy}
         onClick={() => { setError(null); setDeleteDialog(true); }}><Trash2 size={16}/>{t("حذف", "Delete")}</button>}
-      {showDocument && <button type="button" onClick={openDocument} disabled={busy || !project || !record && !canWrite}><Eye size={17} />{t("معاينة وتصدير", "Preview and export")}</button>}
+      {showDocument && <button type="button" onClick={()=>openDocument()} disabled={busy || !project || !record && !canWrite}><Eye size={17} />{t("معاينة وتصدير", "Preview and export")}</button>}
+      {showDocument&&<button type="button" onClick={()=>openDocument('iso')} disabled={busy||!project||!record&&!canWrite}>ISO-IPC</button>}
+      {project&&<IsoIpcProjectSetup projectId={project.id} projectName={project.name} {...{request,t}} canManage={can("manage_settings")}/>}
       {dirty && <span className="pc-caption" role="status">{t("تعديلات غير محفوظة", "Unsaved changes")}</span>}
     </div>
+    {record&&["issued","approved"].includes(record.status)&&<ReportStatus key={record.id+"-"+record.version+"-"+(record.external_status?.event_id||0)}
+      {...{record,t}} editable={can('approve')} disabled={busy||dirty} onSave={values=>run(async()=>{
+        const external_status=await request("/"+record.id+"/report-status",{method:"PUT",body:{...values,version:record.version,event_id:record.external_status?.event_id}});
+        setRecord({...record,external_status});
+        setStatusText(t("تم تسجيل الحالة.","Status recorded."));
+      })}/>}
     {record?.advance_recovery_correction&&<div className="pc-toolbar" role="status">
       <p>{t("لم تُحتسب نسبة استرداد الدفعة المقدمة في المستخلص المعتمد.","The approved certificate is missing its advance recovery.")}
         {" "}<Money value={record.advance_recovery_correction.amount} currency={currency} locale={locale}/></p>
@@ -259,7 +287,7 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
     {statusText && <p className="pc-caption" role="status">{statusText}</p>}
     <div className="pc-form">
       {canWrite && !record ? <>
-        <div className="pc-stack"><Combobox label={t("العميل", "Customer")} options={customers.data || []} selected={customer} onSelect={(next) => scopeChange(next, null)}
+        <div className="pc-stack"><Combobox label={t("العميل", "Customer")} options={customers.data || []} selected={customer} onSelect={(next) => { if (String(next.id) !== String(customer?.id)) scopeChange(next, null); }}
           onSearch={setCustomerSearch} onClear={() => scopeChange(null, null)} onAdd={canMaster ? (name) => setMaster({ type: "customer", name }) : undefined} t={t} />
           {canMaster && <button type="button" onClick={() => setMaster({ type: "customer", name: customerSearch })}><Plus size={15} />{t("إضافة عميل", "Add customer")}</button>}</div>
         <div className="pc-stack"><Combobox label={t("المشروع", "Project")} options={projects.data || []} selected={project} resetKey={customer?.id}
@@ -276,7 +304,8 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
         {Object.entries(typeLabels).map(([value, names]) => <option key={value} value={value} disabled={!historical && !["progress", "final", header.type].includes(value)}>{t(...names)}</option>)}
       </select></Field>
       <Field label={t("بداية فترة الأعمال", "Work period start")}><input type="date" dir="ltr" readOnly={!canWrite} value={header.work_from || ""} onChange={(event) => changeHeader("work_from", event.target.value)} /></Field>
-      <Field label={t("تاريخ قطع الأعمال", "Work cutoff")}><input type="date" dir="ltr" readOnly={!canWrite} value={header.work_to || ""} onChange={(event) => changeHeader("work_to", event.target.value)} /></Field>
+      <Field label={t("تاريخ استحقاق السداد", "Payment due date")}><input type="date" dir="ltr" readOnly={!canWrite} value={header.payment_due||""} onChange={e=>changeHeader("payment_due",e.target.value)} /></Field>
+      <Field label={t("تاريخ حصر الأعمال", "Work cutoff")}><input type="date" dir="ltr" readOnly={!canWrite} value={header.work_to || ""} onChange={(event) => changeHeader("work_to", event.target.value)} /></Field>
       <Field label={t("تاريخ قطع التحصيلات", "Collections cutoff")}><input type="date" dir="ltr" readOnly={!canWrite} value={header.collection_cutoff || ""} onChange={(event) => changeHeader("collection_cutoff", event.target.value)} /></Field>
       {header.location_id && (canWrite ?
         <Combobox label={t("نطاق الموقع", "Location scope")} options={locations} selected={activeLocation} disabled={!project || Boolean(record?.revises_id)}
@@ -292,11 +321,17 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
       {record&&canWrite&&can("manage_settings")&&<button type="button" disabled={busy}
         onClick={()=>run(()=>save({refreshProjectRules:true}))}>{t("تطبيق إعدادات المشروع الحالية","Apply current project settings")}</button>}
     </div>
+    <label className="pc-check"><input type="checkbox" checked={header.iso_ipc_enabled===true} disabled={!canWrite} onChange={e=>changeHeader('iso_ipc_enabled',e.target.checked)}/>{t('إظهار مراحل وتصنيفات ISO-IPC الاختيارية','Show optional ISO-IPC stages and categories')}</label>
+    {header.iso_ipc_enabled&&!paymentPlan&&<p className="pc-caption">{t('المورّد يُقيّم بنسبة المشروع. عند تحويل نفس البند إلى مركّب، يُطالب بالرصيد المتبقي فقط. تبقى المرحلة خارج أعمدة التقرير العادي.','Delivered work uses the project percentage. Moving the same item to installed claims its remaining balance only. The normal report keeps its existing columns.')}</p>}
     <CertificateGrid key={`${record?.id || "new"}-${gridGeneration}`} rows={rows} onChange={changeRows} readOnly={!canWrite || !can("edit_draft") || busy || header.recover_advance} t={t} locale={locale}
-      locations={locations} suggestions={suggested.data || []}
+      percentagePrecision={context.data?.settings?.settings?.percentage_precision ?? context.data?.settings?.percentage_precision ?? record?.rule_settings?.percentage_precision ?? 2} locations={locations} suggestions={suggested.data || []}
+      paymentPlan={paymentPlan} valuationSettings={valuationSettings}
+      stages={record?.rule_settings?.execution_stages??context.data?.settings?.settings?.execution_stages}
+      isoIpcEnabled={header.iso_ipc_enabled} deliveryRate={record?.rule_settings?.iso_ipc?.delivery_percent??context.data?.settings?.settings?.iso_ipc?.delivery_percent}
       operationItems={operationItems.data || []}
       workItems={context.data?.work_items || []} workTypes={context.data?.work_types || []}
       validation={validation} totals={record?.totals} currency={currency} settled={Boolean(record) && !dirty} storageKey={'certificateGridColumnWidthsV1:'+(access?.user_id||'default')} />
+    <StageReview {...{rows,t,currency,locale}}/>
     {(operationItems.data?.length>0 || record?.operational_quantities?.length>0)&&
       <OperationalQuantities quantities={(claimReview?.header===header&&claimReview?.rows===rows?claimReview.data:null)
         ||record?.operational_quantities||operationItems.data} t={t}
@@ -317,7 +352,7 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
       <summary>{t("ملاحظات التحقق", "Validation messages")} <bdi>({validation.length})</bdi></summary>
       <ul>{validation.map((item, index) => <li key={index}>{item.line_id && <>{t("بند", "Row")} {rows.findIndex((line) => line.id === item.line_id) + 1} · </>}{item.message || String(item)}</li>)}</ul>
     </details>}
-    {showReview && record && <CalculationReview record={record} currency={currency} t={t} locale={locale} dirty={dirty} />}
+    {showReview && record && <CalculationReview record={record} currency={currency} t={t} locale={locale} dirty={dirty} percentagePrecision={context.data?.settings?.settings?.percentage_precision ?? record.rule_settings?.percentage_precision ?? 2} />}
     {isDraft && <details><summary>{t("خيارات الإخراج", "Output options")}</summary>
       <div className="pc-form">
         <Field label={t("لغة المستند", "Document language")}><select disabled={!canWrite} value={header.locale || "ar"} onChange={(event) => changeHeader("locale", event.target.value)}><option value="ar">العربية</option><option value="en">English</option></select></Field>
@@ -353,7 +388,8 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
         }
       }} onSaved={() => {
         refreshContext();
-        if (canWrite && !historical) { refreshRules.current = true; setDirty(true); }
+        if (canWrite && !historical&&!record) { refreshRules.current = true; setDirty(true); }
+        else if(record)setStatusText(t('حُفظت إعدادات المشروع. يحتفظ المستخلص بإصدار قواعده حتى تطبق الإعدادات الجديدة.','Project settings saved. This certificate keeps its rules until you apply the new settings.'));
       }} />
     </Dialog>}
     {deleteDialog && <Dialog title={t("حذف المستخلص أو ملفاته", "Delete certificate or its files")} onClose={() => { if (!busy) setDeleteDialog(false); }} t={t}>
@@ -367,7 +403,7 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
     </Dialog>}
     {action && <Dialog title={t(...actionLabels[action])} onClose={() => { if (!busy) setAction(null); }} t={t}>
       <form className="pc-stack" onSubmit={(event) => { event.preventDefault(); workflow(action, actionReason); }}>
-        {action === "approve" && <p>{t("يسمح بالتعديل لمدة 24 ساعة من أول اعتماد، وبعدها يلزم مستند تصحيح.", "Approval starts a 24-hour editing window. Later changes require a correction.")}</p>}
+        {action === "approve" && !access?.inherited_from_role && <p>{t("يسمح بالتعديل لمدة 24 ساعة من أول اعتماد، وبعدها يلزم مستند تصحيح.", "Approval starts a 24-hour editing window. Later changes require a correction.")}</p>}
         {action === "issue" && <p>{t("سيتم تخصيص رقم رسمي وحفظ البيانات المعتمدة وإعداد النسخة المؤرشفة.", "Issuance assigns an official number, freezes the approved data, and prepares the archived document.")}</p>}
         {action === "recover_advance" && <p>{t("يُنشئ هذا تصحيحًا لاسترداد الدفعة المقدمة مع الاحتفاظ بالكميات وتواريخ المستخلص المعتمد. راجع التصحيح ثم اعتمده.",
           "This creates an advance recovery correction using the approved quantities and dates. Review and approve the correction.")}</p>}
@@ -379,7 +415,7 @@ export default function CertificateEditor({ initial, request, apiBase, session, 
     {importDraft && <CertificateImport certificate={importDraft} request={request} t={t} locale={locale} currency={currency} canImport={can("import")} canAddLocation={canMaster} locations={locations} onClose={() => { setImportDraft(null); refreshContext(); }} onCommit={(result) => {
       applySaved(result, false); setImportDraft(null); refreshContext(); setStatusText(t("تم تحديث المسودة من المصدر المحدد.", "Draft updated from the selected source."));
     }} />}
-    {preview && <CertificatePreview certificate={preview} apiBase={apiBase} session={session} t={t} canInternal={can("view_collections")} onClose={() => setPreview(null)} onAccessChanged={onAccessChanged} saveNativeReport={saveNativeReport} shareNativeReport={shareNativeReport} />}
+    {preview && <CertificatePreview request={request} canManageProject={can("manage_settings")} isoIpc={previewType==='iso'} certificate={preview} apiBase={apiBase} session={session} t={t} canInternal={can("view_collections")} onClose={() => setPreview(null)} onAccessChanged={onAccessChanged} saveNativeReport={saveNativeReport} shareNativeReport={shareNativeReport} />}
   </section>;
 }
 
@@ -411,11 +447,30 @@ function OperationalQuantities({quantities,t,onReview,busy}) {
   </details>;
 }
 
-function CalculationReview({ record, currency, t, locale, dirty }) {
+function ReportStatus({record,t,editable,disabled,onSave}) {
+  const current=record.external_status;
+  const [status,setStatus]=useState(current?.status||'internal');
+  const [date,setDate]=useState(localDate);
+  const [reference,setReference]=useState('');
+  const names={internal:'Internally Approved',submitted:t('مقدّم للعميل','Submitted'),
+    consultant:t('معتمد من الاستشاري','Consultant approved'),client:t('معتمد من العميل','Client approved'),paid:t('تم السداد','Paid')};
+  return <details><summary>{t('حالة المستخلص','Certificate status')} · {names[current?.status||'internal']} <bdi>{current?.date} {current?.reference}</bdi></summary>
+    {editable&&<div className="pc-toolbar">
+      <Field label={t('الحالة الموثقة','Recorded status')}><select value={status} onChange={e=>setStatus(e.target.value)}>
+        {Object.entries(names).map(([key,label])=><option key={key} value={key} disabled={key==='paid'&&record.totals?.cumulative_payable!==0}>{label}</option>)}</select></Field>
+      <Field label={t('التاريخ','Date')}><input type="date" value={date} onChange={e=>setDate(e.target.value)}/></Field>
+      <Field label={t('الجهة أو مرجع المستند','Authority or document reference')}><input dir="auto" maxLength={100} value={reference} onChange={e=>setReference(e.target.value)}/></Field>
+      <button type="button" disabled={disabled||!date||(status!=='internal'&&!reference.trim())} onClick={()=>onSave({status,date,reference})}>{t('تسجيل الحالة','Record status')}</button>
+    </div>}
+  </details>;
+}
+
+function CalculationReview({ record, currency, t, locale, dirty,percentagePrecision=2 }) {
   const totals = record.totals || {};
   const items = [
     ["previous", "الأعمال المعتمدة سابقًا", "Previous certified work"], ["current", "أعمال الفترة", "Current work"], ["cumulative", "الأعمال التراكمية", "Certified to date"],
-    ["current_payable", "مستحق الفترة", "Current payable"], ["cumulative_payable", "الرصيد التراكمي", "Cumulative payable"],
+    ["current_earned","صافي قيمة المستخلص الحالي","Current certificate entitlement"],
+    ["current_payable", "صافي حركة الفترة", "Period balance movement"], ["cumulative_payable", "إجمالي الرصيد المستحق للسداد", "Total balance payable"],
   ];
   return <section className="pc-stack" aria-label={t("مراجعة الحساب", "Calculation review")}>
     {dirty && <p className="pc-caption">{t("تعكس هذه الأرقام آخر حسبة محفوظة.", "Amounts reflect the last saved calculation.")}</p>}
@@ -423,7 +478,7 @@ function CalculationReview({ record, currency, t, locale, dirty }) {
     {totals.groups?.length > 0 && <div className="pc-table-scroll"><table className="pc-table"><thead><tr><th>{t("نوع الأعمال", "Work type")}</th>{record.baseline && <th>{t("قيمة آخر فترة", "Last period value")}</th>}<th>{t("السابق", "Previous")}</th><th>{t("الحالي", "Current")}</th><th>{t("التراكمي", "Cumulative")}</th></tr></thead><tbody>{totals.groups.map((group, index) => <tr key={index}>
       <th scope="row"><bdi>{group.work_type}</bdi></th>{record.baseline && <td><Money value={group.last_current} currency={currency} locale={locale} /></td>}<td><Money value={group.previous} currency={currency} locale={locale} /></td><td><Money value={group.current} currency={currency} locale={locale} /></td><td><Money value={group.cumulative} currency={currency} locale={locale} /></td>
     </tr>)}</tbody></table></div>}
-    {totals.components?.length > 0 && <div className="pc-table-scroll"><table className="pc-table"><thead><tr><th>{t("العنصر المالي", "Financial component")}</th><th>{t("أساس الحساب", "Calculation basis")}</th><th>{t("القيمة", "Amount")}</th></tr></thead><tbody>{totals.components.map((item, index) => <tr key={index}><th scope="row">{item.label || item.category}</th><td><Money value={item.base ?? item.basis_amount} currency={currency} locale={locale} /></td><td><Money value={item.amount ?? item.current} currency={currency} locale={locale} /></td></tr>)}</tbody></table></div>}
+    {totals.components?.length > 0 && <div className="pc-table-scroll"><table className="pc-table"><thead><tr><th>{t("العنصر المالي", "Financial component")}</th><th>{t("أساس الحساب", "Calculation basis")}</th><th>{t("القيمة", "Amount")}</th></tr></thead><tbody>{totals.components.map((item, index) => <tr key={index}><th scope="row">{item.rate!=null&&item.rate!==""&&<><bdi dir="ltr">{new Intl.NumberFormat("en-US",{minimumFractionDigits:percentagePrecision,maximumFractionDigits:percentagePrecision}).format(Number(item.rate))}%</bdi>{" "}</>}{item.label || item.category}</th><td><Money value={item.base ?? item.basis_amount} currency={currency} locale={locale} /></td><td><Money value={item.amount ?? item.current} currency={currency} locale={locale} /></td></tr>)}</tbody></table></div>}
   </section>;
 }
 

@@ -29,7 +29,7 @@ function sourcePlan(db,projectId,documentId){
   }
   const orders=db.all(`SELECT DISTINCT o.* FROM ops_orders o JOIN ops_order_items oi ON oi.order_id=o.id JOIN ops_items i ON i.id=oi.item_id
     WHERE o.project_id=? AND i.source_document_id=? ORDER BY o.id`,[projectId,id]);
-  const refreshable=orders.filter(order=>['draft','released'].includes(order.status)&&!db.get('SELECT 1 FROM ops_loads WHERE order_id=?',[order.id]));
+  const refreshable=orders.filter(order=>['draft','released'].includes(order.status)&&!require('./order-batches.cjs').physicalStarted(db,order));
   const fingerprint=createHash('sha256').update(encode({source,rows,items:old.map(item=>[item.id,item.version]),
     orders:orders.map(order=>[order.id,order.status,db.all('SELECT * FROM ops_order_items WHERE order_id=? ORDER BY id',[order.id]),
       db.get('SELECT COUNT(*) AS n FROM ops_loads WHERE order_id=?',[order.id]).n])})).digest('hex');
@@ -45,18 +45,18 @@ function refreshSource(db,projectId,body,user){
   const plan=sourcePlan(db,projectId,body.document_id),{state,project,source,old,matches,removed,refreshable}=plan;
   if(Number(body.version)!==state.version||body.fingerprint!==plan.summary.fingerprint)fail(409,'The source or project changed. Review the import again');
   const savedFor=require('./customer-defaults.cjs').sourceDefaults(db,project.customer_id);
-  const beforeOrders=refreshable.map(order=>({...order,items:db.all('SELECT * FROM ops_order_items WHERE order_id=?',[order.id])}));
+  const beforeOrders=(body.additions_only?[]:refreshable).map(order=>({...order,items:db.all('SELECT * FROM ops_order_items WHERE order_id=?',[order.id])}));
   const previous=new Map(old.map(item=>[item.id,parse(item.technical,{})]));
   const owners=beforeOrders.filter(order=>order.kind!=='maintenance'&&(order.source_scope==='all'&&order.source_document_id===source.id||old.filter(item=>item.active&&item.category!=='maintenance').every(item=>
     order.items.some(line=>line.item_id===item.id&&line.quantity===previous.get(item.id).quantity))));
   const owner=owners.length===1?owners[0]:null;
   const changed=[];
-  for(const {row,item}of matches){
+  for(const {row,item}of matches){if(body.additions_only&&item&&Number(row.item_count||0)<=Number(parse(item.technical,{}).quantity))continue;
     const values=itemValues(row),saved=require('./customer-defaults.cjs').projectDefault(db,projectId,values.description)||savedFor(values.description),standard=parse(saved?.technical,{}),base=item?parse(item.technical,{}):standard;
     const technical=openingDefaults(item?.category||saved?.category,{...base,building:row.building_unit||'',room:row.floor_apartment||'',
       profile:row.profile_spec||base.profile||'',infill:row.glass_spec||base.infill||'',color:row.color||base.color||'',width_mm:values.width_mm,height_mm:values.height_mm,
       quantity:Number.isInteger(row.item_count)&&row.item_count>0?row.item_count:null});
-    if(item)for(const key of parse(item.specification_overrides,[]))if(Object.hasOwn(base,key))technical[key]=base[key];
+    if(item)for(const key of parse(item.specification_overrides,[]))if(key!=='quantity'&&Object.hasOwn(base,key))technical[key]=base[key];
     let id=item?.id;
     if(item){
       db.run(`UPDATE ops_items SET source_line_id=?,commercial=?,technical=?,active=1,version=version+1,financial_version=financial_version+1 WHERE id=?`,
@@ -68,7 +68,7 @@ function refreshSource(db,projectId,body,user){
     }
     changed.push(getItem(db,projectId,id));
   }
-  for(const item of removed){
+  for(const item of body.additions_only?[]:removed){
     db.run('UPDATE ops_items SET active=0,version=version+1 WHERE id=?',[item.id]);
     db.run("UPDATE ops_changes SET status='returned',review_note='Source item removed' WHERE item_id=? AND status='pending'",[item.id]);
   }
@@ -110,4 +110,11 @@ function syncSourceProjectMetadata(db,before,after,user){
     record(db,user||{id:null,username:'Document editor'},project_id,'project_source_metadata_updated',after.id,{before:project,after:updated});
   }
 }
-module.exports={previewSource,refreshSource,syncSourceProjectMetadata};
+function syncApprovedAdditions(db,projectId,user){for(const link of db.all("SELECT b.document_id FROM ops_project_boqs b JOIN documents d ON d.id=b.document_id WHERE b.project_id=? AND d.status='approved' AND d.deleted_at IS NULL",[projectId])){let plan;try{plan=sourcePlan(db,projectId,link.document_id);}catch{continue;}if(!plan.matches.some(({row,item})=>!item||Number(row.item_count||0)>Number(parse(item.technical,{}).quantity)))continue;db.transaction(()=>{
+ // Older full-invoice orders used 'selected'. Recognise complete coverage before
+ // refreshing quantities; deliberately split or partial orders retain their scope.
+ const roots=db.all("SELECT id,source_scope FROM ops_orders WHERE project_id=? AND source_document_id=? AND parent_order_id IS NULL AND kind='manufacturing'",[projectId,link.document_id]),old=plan.matches.map(m=>m.item).filter(Boolean);
+ if(roots.length===1&&roots[0].source_scope==='selected'&&old.length&&old.every(i=>Number(db.get('SELECT COALESCE(SUM(oi.quantity),0) n FROM ops_order_items oi JOIN ops_orders o ON o.id=oi.order_id WHERE oi.item_id=? AND (o.id=? OR o.parent_order_id=?) AND o.batch_type NOT IN (\'vo\',\'factory_correction\')',[i.id,roots[0].id,roots[0].id]).n)>=Number(parse(i.technical,{}).quantity)))db.run("UPDATE ops_orders SET source_scope='all' WHERE id=?",[roots[0].id]);
+ refreshSource(db,projectId,{document_id:link.document_id,version:plan.summary.version,fingerprint:plan.summary.fingerprint,confirm:true,additions_only:true},user);
+ });}}
+module.exports={previewSource,refreshSource,syncSourceProjectMetadata,syncApprovedAdditions};

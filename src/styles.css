@@ -3883,131 +3883,6 @@ td {
   border-radius: 8px;
 }
 
-.paypal-embedded-shell {
-  display: grid;
-  gap: 14px;
-  max-width: 520px;
-  padding: 18px;
-  border: 1px solid color-mix(in srgb, #0070ba 38%, var(--line));
-  border-radius: 8px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 46%),
-    color-mix(in srgb, #0070ba 10%, var(--surface));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-.paypal-embedded-shell[data-paypal-theme='gold'] {
-  border-color: color-mix(in srgb, #ffc439 60%, var(--line));
-  background:
-    linear-gradient(180deg, rgba(255, 196, 57, 0.2), transparent 52%),
-    color-mix(in srgb, #ffc439 9%, var(--surface));
-}
-
-.paypal-checkout-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.paypal-brand-lockup,
-.paypal-total-pill {
-  display: grid;
-  gap: 4px;
-}
-
-.paypal-wordmark {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0;
-  font-weight: 900;
-  letter-spacing: 0;
-  font-size: 22px;
-  line-height: 1;
-}
-
-.paypal-wordmark b:first-child {
-  color: #003087;
-}
-
-.paypal-wordmark b:last-child {
-  color: #009cde;
-}
-
-.paypal-brand-lockup small,
-.paypal-total-pill span {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.paypal-total-pill {
-  justify-items: end;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--surface-2) 78%, transparent);
-}
-
-.paypal-total-pill strong {
-  color: var(--text);
-  font-size: 18px;
-}
-
-.paypal-embedded-shell[data-paypal-theme='gold'] .paypal-total-pill strong {
-  color: #ffc439;
-}
-
-.paypal-buttons-host {
-  min-height: 54px;
-}
-
-.paypal-divider {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.paypal-divider::before,
-.paypal-divider::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid var(--line);
-}
-
-.paypal-card-field-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-}
-
-.paypal-card-field {
-  min-height: 48px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  padding: 4px 8px;
-}
-
-.paypal-card-field.wide {
-  grid-column: 1 / -1;
-}
-
-.paypal-card-submit {
-  min-height: 48px;
-  border-radius: 8px;
-  background: #0070ba;
-  color: #fff;
-  border-color: #0070ba;
-  font-weight: 800;
-}
-
-.paypal-embedded-shell[data-paypal-theme='gold'] .paypal-card-submit {
-  background: #ffc439;
-  border-color: #ffc439;
-  color: #111820;
-}
-
 .account-danger-zone {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(140px, 180px) auto;
@@ -6105,6 +5980,19 @@ table thead th,
   line-height: 1.5;
 }
 
+.report-table .statement-project-cell bdi {
+  display: block;
+  white-space: normal;
+  min-width: 140px;
+  max-width: 340px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.report-table .statement-project-cell bdi + bdi {
+  font-weight: 600;
+}
+
 .report-table td:not(.desc-cell):not(.details-cell),
 .report-table th:not(.details-cell) {
   white-space: nowrap;
@@ -7971,7 +7859,6 @@ button:active:not(:disabled) {
     font-size: 1rem;
   }
 
-  .paypal-embedded-shell,
   .subscription-plans,
   .manager-sync-summary {
     width: 100%;
@@ -8145,9 +8032,6 @@ button:active:not(:disabled) {
 .subscription-plans,
 .subscription-plans > *,
 .manager-sync-summary,
-.paypal-embedded-shell,
-.paypal-buttons-host,
-.paypal-card-container,
 .account-danger-zone,
 .users-panel,
 .users-panel .user-form,
@@ -8177,21 +8061,6 @@ button:active:not(:disabled) {
 
 .subscription-plans {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-}
-
-.paypal-embedded-shell {
-  width: min(520px, 100%);
-}
-
-.paypal-buttons-host,
-.paypal-card-container {
-  overflow: hidden;
-}
-
-.paypal-buttons-host > *,
-.paypal-card-container > *,
-.paypal-embedded-shell iframe {
-  max-width: 100% !important;
 }
 
 .account-danger-zone input,
@@ -8224,22 +8093,6 @@ button:active:not(:disabled) {
   .subscription-mode-grid button,
   .subscription-cycle button {
     flex: 1 1 130px;
-  }
-
-  .paypal-embedded-shell {
-    width: 100%;
-    padding: 12px;
-  }
-
-  .paypal-checkout-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: stretch;
-  }
-
-  .paypal-total-pill {
-    justify-items: start;
-    width: 100%;
   }
 
   .account-danger-zone {
@@ -8393,3 +8246,31 @@ body:has(.ops-grid-full,.pc-grid-fullscreen,.smart-entry-fullscreen) .topbar::af
     border-radius: 16px;
   }
 }
+
+/* Stable scroll surfaces; glass stays on the navigation and action chrome. */
+body{animation:none!important}
+:is(.panel,.pc-panel,.table-scroll,.smart-entry-table,.inline-table,.settings-section,.data-grid-scroll,.ops-spec-scroll,.report-paper-stack){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+:is(.table-scroll,.data-grid-scroll,.ops-spec-scroll){background:var(--surface);overflow-anchor:none}
+:is(.data-entry-grid,.ops-grid,.smart-entry-table,.inspection-grid) :is(td,input,textarea,select){animation:none!important;transition:none!important}
+@media(min-width:861px){.shell{min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}.shell>.workspace{height:100%;min-height:0;padding-bottom:max(28px,env(safe-area-inset-bottom))}.shell>.sidebar{min-height:0;max-height:100%;height:100%}}
+@media(min-width:481px) and (max-width:860px){.shell{grid-template-rows:auto minmax(0,1fr);align-items:stretch}.shell>.workspace{height:100%;min-height:0;padding-bottom:max(28px,env(safe-area-inset-bottom))}}
+dialog.pc-dialog[open]{box-sizing:border-box;max-block-size:calc(100dvh - 24px);max-inline-size:calc(100vw - 24px);min-block-size:0;overflow:auto;overscroll-behavior:contain;grid-auto-rows:max-content;align-content:start;scroll-padding-block:18px}
+dialog.pc-dialog:has(:is(.data-grid-full,.ops-grid-full)){inset:0;margin:0;max-block-size:100dvh;max-inline-size:100vw;block-size:100dvh;inline-size:100vw;overflow:visible;border-radius:0;backdrop-filter:none}
+.data-grid-full,.ops-grid-full{min-height:0;max-height:calc(100dvh - 16px);overflow:hidden;box-sizing:border-box}
+.data-grid-full .data-grid-scroll,.ops-grid-full .ops-spec-scroll{flex:1 1 0;min-height:0;max-height:none;max-block-size:none;overflow:auto}
+.data-grid-full>.pc-toolbar,.ops-grid-full>.pc-toolbar{flex:0 0 auto;max-height:28dvh;overflow:auto}
+.pc-delete-document{display:inline-grid;gap:6px}.pc-delete-document [role=alert]{color:var(--danger,#ef9f97)}
+
+/* Full-screen grids must win over the shared pc-stack grid layout. */
+.ops-spec-grid.ops-grid-full,.inspection-grid.ops-grid-full{display:flex;flex-direction:column;align-content:normal;height:calc(100dvh - 16px)}
+.data-entry-grid.data-grid-full{height:calc(100dvh - 16px)}
+
+/* Expandable settings remain in the normal scroll flow without glass layers. */
+.shell{box-sizing:border-box;max-height:100dvh;min-height:0}
+.shell>.workspace{box-sizing:border-box;min-height:0;min-width:0;overflow:auto;scroll-padding-block:100px 48px;padding-bottom:max(48px,env(safe-area-inset-bottom));overscroll-behavior-y:auto}
+.settings-page,.settings-categories,.settings-category,.settings-category-content,.signature-settings,.signature-person{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform:none!important;filter:none!important;animation:none!important;contain:none;content-visibility:visible}
+.settings-page{padding-bottom:48px;overflow:visible;min-height:0}.settings-categories{grid-auto-rows:max-content;align-content:start;overflow:visible}.settings-category{height:auto;min-height:0;isolation:auto}.settings-category::before{display:none}.settings-category-content{overflow:visible}.settings-category[open]{align-self:start}
+dialog.pc-dialog[open]{scrollbar-gutter:stable;scroll-padding-bottom:32px;padding-bottom:28px}
+
+.ec-approval-contact{display:grid;gap:.45rem;justify-items:start;padding:1rem;border:1px solid var(--line,#72829255);border-radius:12px;margin:.8rem 0;line-height:1.6}
+.ec-approval-contact a{color:inherit;text-underline-offset:4px;overflow-wrap:anywhere}

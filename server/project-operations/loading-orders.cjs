@@ -6,7 +6,7 @@ const {wrap,escape,grid,row,loadingTransportBlock}=require('./reports.cjs');
 const {unitKey,unitName}=require('./order-quantities.cjs');
 function options(db,access,query={}){
   const scope=scopeSql(access,'p.id'),customer=idOf(query.customer_id),q='%'+str(query.q,150)+'%';
-  const customers=db.all(`SELECT c.id,c.display_name,c.base_name AS name,m.code FROM parties c LEFT JOIN cert_customer_profiles m ON m.customer_id=c.id
+  const customers=customer&&query.projects_only==='1'?[]:db.all(`SELECT c.id,c.display_name,c.base_name AS name,m.code FROM parties c LEFT JOIN cert_customer_profiles m ON m.customer_id=c.id
     WHERE c.role='customer' AND (?=1 OR EXISTS(SELECT 1 FROM cert_projects p WHERE p.customer_id=c.id AND ${scope.clause})
       OR EXISTS(SELECT 1 FROM cert_customer_creators x WHERE x.customer_id=c.id AND x.user_id=?))
       AND (c.display_name LIKE ? OR c.search_name LIKE ? OR m.code LIKE ?) ORDER BY c.id DESC LIMIT 120`,
@@ -14,22 +14,31 @@ function options(db,access,query={}){
   const projects=!customer?[]:db.all(`SELECT p.id,p.name,p.code,p.customer_id,p.address,p.currency,
     (SELECT json_extract(details,'$.report_signatures.loading') FROM ops_projects WHERE project_id=p.id) AS loading_signatures
     FROM cert_projects p WHERE ${scope.clause} AND p.customer_id=? ORDER BY p.created_at DESC,p.id DESC`,[...scope.params,customer])
-    .map(project=>({...project,loading_signatures:parse(project.loading_signatures,null)??require('../signature-directory.cjs').defaults(db,'loading')}));
+    .map(project=>({...project,loading_signatures:require('./shipment-signatures.cjs').current(db,project.id)}));
   return {customers,projects};
 }
 function list(db,access,query={}){
   const page=Math.max(1,Math.min(1e7,Math.trunc(Number(query.page)||1))),limit=50,q='%'+str(query.q,150)+'%',project=idOf(query.project_id),customer=idOf(query.customer_id);
   const scope=scopeSql(access,'x.project_id');
-  const from=`FROM (SELECT 'manual' AS kind,id,NULL AS order_id,project_id,reference,status,loading_date,created_at FROM ops_manual_loading_orders
-    UNION ALL SELECT 'linked',l.id,o.id,o.project_id,l.reference,o.status,SUBSTR(l.created_at,1,10),l.created_at FROM ops_loading_orders l JOIN ops_orders o ON o.id=l.order_id) x
+  const sort=query.card_sort;
+  const order=sort==='oldest'?'x.created_at ASC,x.id ASC':sort==='project'?'p.name COLLATE NOCASE,x.id DESC':sort==='customer'?'c.display_name COLLATE NOCASE,x.id DESC':sort==='reference'?'x.reference,x.id DESC':'x.created_at DESC,x.id DESC';
+  const filter=query.card_filter==='manual'?" AND x.kind='manual'":query.card_filter==='linked'?" AND NOT (x.kind='manual')":"";
+  const from=`FROM (SELECT 'manual' AS kind,id,NULL AS order_id,project_id,reference,status,loading_date,created_at,version FROM ops_manual_loading_orders
+    UNION ALL SELECT 'linked',l.id,o.id,o.project_id,l.reference,o.status,SUBSTR(l.created_at,1,10),l.created_at,l.version FROM ops_loading_orders l JOIN ops_orders o ON o.id=l.order_id) x
     JOIN cert_projects p ON p.id=x.project_id JOIN parties c ON c.id=p.customer_id
-    WHERE ${scope.clause} AND (? IS NULL OR x.project_id=?) AND (? IS NULL OR p.customer_id=?) AND (x.reference LIKE ? OR p.name LIKE ? OR p.code LIKE ? OR c.display_name LIKE ?)`;
+    WHERE ${scope.clause} AND (? IS NULL OR x.project_id=?) AND (? IS NULL OR p.customer_id=?) AND (x.reference LIKE ? OR p.name LIKE ? OR p.code LIKE ? OR c.display_name LIKE ?)${filter}`;
   const args=[...scope.params,project,project,customer,customer,q,q,q,q];
-  const items=db.all(`SELECT x.*,p.name AS project,p.code AS project_code,p.customer_id,c.display_name AS customer ${from} ORDER BY x.created_at DESC,x.id DESC LIMIT ? OFFSET ?`,[...args,limit,(page-1)*limit]);
+  const items=db.all(`SELECT x.*,p.name AS project,p.code AS project_code,p.customer_id,c.display_name AS customer ${from} ORDER BY ${order},x.kind LIMIT ? OFFSET ?`,[...args,limit,(page-1)*limit]);
+  for(const item of items)item.deletion_allowed=require('../document-edit-window.cjs').info(db,item.kind==='manual'?'manual_loading':'loading',item.id,item.kind==='manual'&&item.status==='draft'?null:item.created_at).editable;
   const ids=items.filter(item=>item.kind==='manual').map(item=>item.id),byOrder=new Map();
-  if(ids.length){for(const row of db.all('SELECT s.loading_order_id,l.row_id,SUM(l.quantity) quantity FROM ops_manual_shipment_lines l JOIN ops_manual_shipments s ON s.id=l.shipment_id WHERE s.loading_order_id IN (SELECT value FROM json_each(?)) GROUP BY s.loading_order_id,l.row_id',[encode(ids)])){if(!byOrder.has(row.loading_order_id))byOrder.set(row.loading_order_id,new Map());byOrder.get(row.loading_order_id).set(row.row_id,row.quantity);}
+  if(ids.length){
+    // Confirm deletion against the same car notes the user saw in the list.
+    for(const row of db.all("SELECT loading_order_id,'manual-'||id id,version FROM ops_manual_shipments WHERE loading_order_id IN (SELECT value FROM json_each(?)) ORDER BY ops_manual_shipments.id DESC",[encode(ids)])){
+      if(!byOrder.has(row.loading_order_id))byOrder.set(row.loading_order_id,[]);
+      byOrder.get(row.loading_order_id).push({id:row.id,version:row.version});
+    }
     const plans=new Map(db.all('SELECT id,items FROM ops_manual_loading_orders WHERE id IN (SELECT value FROM json_each(?))',[encode(ids)]).map(row=>[row.id,parse(row.items,[])]));
-    for(const item of items.filter(item=>item.kind==='manual')){const loaded=byOrder.get(item.id);item.loading_state=!loaded?'pending':plans.get(item.id).every(row=>(loaded.get(row.id)||0)>=row.quantity-1e-8)?'complete':'partial';}}
+    for(const item of items.filter(item=>item.kind==='manual')){const components=require('./manual-opening-parts.cjs'),done=components.totals(db,item.id),rows=plans.get(item.id);item.shipments=byOrder.get(item.id)||[];item.loading_state=!done.legacy.size&&!done.parts.size?'pending':rows.every(row=>components.completed(row,done)>=row.quantity-1e-8)?'complete':'partial';}}
   return {items,total:db.get('SELECT COUNT(*) n '+from,args).n,page,limit};
 }
 function get(db,access,id){
@@ -38,18 +47,22 @@ function get(db,access,id){
   const current={...result,items:parse(result.items,[]).map((item,index)=>({...item,id:item.id||'legacy-'+result.id+'-'+index,part_id:item.part_id||''}))};
   const rows=require('./manual-shipments.cjs').balance(db,current);
   const shipments=db.all("SELECT s.id,COALESCE((SELECT reference FROM document_edit_history WHERE kind='manual_delivery' AND document_id=s.id AND is_correction=1 ORDER BY id DESC LIMIT 1),s.reference) reference,s.loading_date,s.version,json_extract(s.data,'$.vehicle_plate') vehicle_plate,json_extract(s.data,'$.driver_name') driver_name FROM ops_manual_shipments s WHERE s.loading_order_id=? ORDER BY s.id DESC",[result.id]).map(row=>({...row,id:'manual-'+row.id}));
-  return {...result,rows,shipments,loading_state:rows.every(row=>row.remaining<=1e-8)?'complete':rows.some(row=>row.loaded>0)?'partial':'pending',edit_window:require('../document-edit-window.cjs').info(db,'manual_loading',result.id,result.status!=='draft'?result.created_at:null),document_history:require('../document-edit-window.cjs').history(db,'manual_loading',result.id),items:current.items,signatures:parse(result.signatures,[]),project:getProject(db,result.project_id),
+  return {...result,...parse(result.transport_data,{}),rows,shipments,loading_state:rows.every(row=>row.remaining<=1e-8)?'complete':rows.some(row=>row.loaded>0||row.component_parts?.some(p=>p.loaded>0))?'partial':'pending',edit_window:require('../document-edit-window.cjs').info(db,'manual_loading',result.id,result.status!=='draft'?result.created_at:null),document_history:require('../document-edit-window.cjs').history(db,'manual_loading',result.id),items:current.items,signatures:parse(result.signatures,[]),project:getProject(db,result.project_id),
     customer:getCustomer(db,getProject(db,result.project_id).customer_id),project_details:parse(db.get('SELECT details FROM ops_projects WHERE project_id=?',[result.project_id])?.details,{}),people:require('./core.cjs').people(db,result.project_id)};
 }
-function values(body,before=[]){
-  const ids=new Set();
+function values(db,body,before=[]){
+  const ids=new Set(),catalogue=require('../company-library.cjs').categories(db),oldItems=new Map(before.map(row=>[row.id,row]));
   if(!Array.isArray(body.items)||!body.items.length)fail(400,'Add at least one loading item');
   const items=body.items.map((item,index)=>{
     if(!item||typeof item!=='object')fail(400,'Enter valid loading items');
-    const label=str(item.label,3000),unit=str(item.unit,60),quantity=Number(item.quantity);
+    const library=require('../company-library.cjs'),old=oldItems.get(item.id),clean=library.cleanItem(db,{...old,...item},{legacy:!item.category_id,catalogue,snapshot:!item.refresh_category&&old&&old.category_id===item.category_id?old.category_snapshot:null});
+    const label=clean.label,unit=str(item.unit,60)||clean.category_snapshot.unit,computed=library.calculatedQuantity({...clean,unit}),quantity=item.quantity_manual!==true&&computed!==null?computed:Number(item.quantity);
     if(!label||!unit||!Number.isFinite(quantity)||quantity<=0)fail(400,'Each loading item needs a description, unit and positive quantity');
     const id=str(item.id,100)||before[index]?.id||randomUUID();if(ids.has(id))fail(400,'Loading items need distinct identities');ids.add(id);
-    return {id,label,unit,quantity,part_id:str(item.part_id,160)};
+    const detached=old?.detached_work_component?{detached_work_component:true,detached_component_kind:old.detached_component_kind,detached_component_label:old.detached_component_label}:{};
+    const opening_parts=require('./manual-opening-parts.cjs').configuration({...clean,...item,...detached});
+    if(opening_parts&&(!Number.isInteger(quantity)||unitKey(unit)!=='Pcs'))fail(400,'Openings require a whole opening count in pieces');
+    return {...clean,...detached,id,unit,quantity,location:str(item.location??old?.location,1000),notes:str(item.notes??old?.notes,2000),...(opening_parts?{opening_parts}:{}),part_id:str(item.part_id,160),quantity_manual:item.quantity_manual===true};
   });
   const status=str(body.status)||'draft';if(!['draft','issued','cancelled'].includes(status))fail(400,'Choose a loading order status');
   const signatures=(Array.isArray(body.signatures)?body.signatures:[]).map(person=>({name:str(person.name,200),title:str(person.title,200),side:person.side==='client'?'client':'company'})).filter(person=>person.name||person.title);
@@ -65,30 +78,39 @@ function create(db,access,body){
   const command=str(body.command_key,100);if(!command)fail(400,'Provide a loading order request reference');
   const previous=db.get('SELECT id,project_id FROM ops_manual_loading_orders WHERE command_key=?',[command]);
   if(previous){if(previous.project_id!==project.id)fail(409,'This request belongs to a different project');return get(db,access,previous.id);}
-  const data=values({...body,signatures:body.signatures??require('../signature-directory.cjs').defaults(db,'loading')}),reference=nextReference(db,project.id,'LO'),workOrder=body.work_order_id?idOf(body.work_order_id):null;
+  const data=values(db,{...body,signatures:body.signatures??require('./shipment-signatures.cjs').current(db,project.id)}),reference=nextReference(db,project.id,'LO'),workOrder=body.work_order_id?idOf(body.work_order_id):null;
   require('./manual-shipments.cjs').validatePlan(db,{project_id:project.id},data,workOrder);
+  require('./shipment-signatures.cjs').remember(db,project.id,data.signatures);
   const id=db.run(`INSERT INTO ops_manual_loading_orders(project_id,reference,command_key,loading_date,status,items,signatures,vehicle_plate,driver_name,notes,created_by,work_order_id)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,[project.id,reference,command,data.loading_date,data.status,encode(data.items),encode(data.signatures),data.vehicle_plate,data.driver_name,data.notes,access.user.id,workOrder]).lastInsertRowid;
   if(data.status!=='draft')require('../document-edit-window.cjs').lock(db,'manual_loading',id);
+  require('../company-library.cjs').learnItems(db,data.items);
+  const transport=require('../company-library.cjs').rememberTransport(db,{vehicle_plate_en:body.vehicle_plate_en,vehicle_id:body.vehicle_id,driver_id:body.driver_id,driver_new:body.driver_new,vehicle_plate:data.vehicle_plate,driver_name:data.driver_name,vehicle_model:body.vehicle_model});delete transport.driver_new;
+  db.run('UPDATE ops_manual_loading_orders SET transport_data=? WHERE id=?',[encode(transport),id]);
   const current=get(db,access,id);history(db,current,access.user);return current;
 }
 function update(db,access,id,body){
   const before=get(db,access,id);if(Number(body.version)!==before.version)fail(409,'The loading order changed. Reload it before saving');
   if(body.project_id!=null&&Number(body.project_id)!==before.project_id)fail(400,'Create a new loading order for a different project');
   if(before.edit_window.locked)require('../document-edit-window.cjs').check(db,'manual_loading',id,before.edit_window.first_locked_at,body.correction===true,body.reason);
-  const data=values(body,before.items),workOrder=body.work_order_id?idOf(body.work_order_id):null;
+  const data=values(db,body,before.items),workOrder=body.work_order_id?idOf(body.work_order_id):null;
   require('./manual-shipments.cjs').validatePlan(db,before,data,workOrder);
   db.run(`UPDATE ops_manual_loading_orders SET loading_date=?,status=?,items=?,signatures=?,vehicle_plate=?,driver_name=?,notes=?,work_order_id=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=?`,
     [data.loading_date,data.status,encode(data.items),encode(data.signatures),data.vehicle_plate,data.driver_name,data.notes,workOrder,id]);
   if(data.status!=='draft')require('../document-edit-window.cjs').lock(db,'manual_loading',id,before.edit_window.first_locked_at||new Date().toISOString());
+  require('../company-library.cjs').learnItems(db,data.items);
+  const transport=require('../company-library.cjs').rememberTransport(db,{vehicle_plate_en:body.vehicle_plate_en,vehicle_id:body.vehicle_id,driver_id:body.driver_id,driver_new:body.driver_new,vehicle_plate:data.vehicle_plate,driver_name:data.driver_name,vehicle_model:body.vehicle_model});delete transport.driver_new;
+  db.run('UPDATE ops_manual_loading_orders SET transport_data=? WHERE id=?',[encode(transport),id]);
+  require('./shipment-signatures.cjs').remember(db,before.project.id,data.signatures);
   const current=get(db,access,id);require('../document-edit-window.cjs').revision(db,'manual_loading',id,current.reference,before,current,access.user,{correction:body.correction===true,reason:body.reason});history(db,current,access.user);return get(db,access,id);
 }
 function signatureBlock(signatures,locale){
  const t=(ar,en)=>locale==='ar'?ar:en;return ['company','client'].map(side=>{const people=signatures.filter(person=>person.side===side);return !people.length?'':`<div class="signoff">${side==='client'?'<h3>'+t('العميل','Customer')+'</h3>':''}<div class="signatures">${people.map(person=>'<div><strong><bdi>'+escape(person.name||person.title)+'</bdi></strong>'+(person.responsibility==='loading'?'<br>'+t('مسؤول التحميل','Loading lead'):person.name&&person.title?'<br><bdi>'+escape(person.title)+'</bdi>':'')+'</div>').join('')}</div></div>`;}).join('');
 }
 function manualReport(order,options,branding){
-  const locale=options.locale==='en'?'en':'ar',t=(ar,en)=>locale==='ar'?ar:en,totals=new Map();
+  const locale=options.locale==='en'?'en':'ar',t=(ar,en)=>locale==='ar'?ar:en,totals=new Map(),tagged=order.items.some(item=>item.tag);
   for(const item of order.items){const unit=unitKey(item.unit);totals.set(unit,(totals.get(unit)||0)+item.quantity);}
+  for(const [unit,amount] of require('../item-description.cjs').dimensionalTotals(order.items))totals.set(unit,(totals.get(unit)||0)+amount);
   const signoffs=['company','client'].map(side=>{
     const people=order.signatures.filter(person=>person.side===side);
     return !people.length?'':`<div class="signoff">${side==='client'?'<h3>'+t('العميل','Customer')+'</h3>':''}<div class="signatures" style="--signers:${people.length}">${people.map(person=>'<div><strong><bdi>'+escape(person.name||person.title)+'</bdi></strong>'+(person.name&&person.title?'<br><bdi>'+escape(person.title)+'</bdi>':'')+'</div>').join('')}</div></div>`;
@@ -96,8 +118,8 @@ function manualReport(order,options,branding){
   const personnel=(order.people||[]).map(person=>'<span class="project-person"><bdi>'+escape(person.name)+'</bdi>'+(person.name&&person.position?' : ':'')+'<bdi>'+escape(person.position)+'</bdi></span>').join('');
   const body='<section class="project-info">'+grid([[t('العميل','Customer'),order.customer.display_name],[t('كود العميل','Customer code'),order.customer.code],
     [t('المشروع','Project'),order.project.name],[t('رقم المشروع','Project code'),order.project.code],[t('عنوان الموقع','Site address'),order.project.address],
-    [t('المبنى / القطاع','Building / sector'),order.project_details?.building],[t('تاريخ التحميل','Loading date'),order.loading_date]])+(personnel?'<div class="project-people">'+personnel+'</div>':'')+'</section><section class="loading"><table><thead>'+row([t('البيان','Description'),t('الوحدة','Unit'),t('الكمية المطلوبة','Required quantity'),t('التحميل الفعلي','Actual loading'),t('ملاحظات','Remarks')],'th')+
-    '</thead><tbody>'+(order.rows||order.items).map(item=>row([item.label,unitName(unitKey(item.unit),locale),new Intl.NumberFormat('en-US',{maximumFractionDigits:4}).format(item.quantity),item.loaded>0?new Intl.NumberFormat('en-US',{maximumFractionDigits:4}).format(item.loaded):'',''])).join('')+'</tbody></table></section>'+
+    [t('المبنى / القطاع','Building / sector'),order.project_details?.building],[t('تاريخ التحميل','Loading date'),order.loading_date]])+(personnel?'<div class="project-people">'+personnel+'</div>':'')+'</section><section class="loading"><table><thead>'+row([...(tagged?['Tag']:[]),t('البيان','Description'),t('الوحدة','Unit'),t('الكمية المطلوبة','Required quantity'),t('التحميل الفعلي','Actual loading'),t('ملاحظات','Remarks')],'th')+
+    '</thead><tbody>'+(order.rows||order.items).map(item=>row([...(tagged?[item.tag||'']:[]),require('../item-description.cjs').itemDescription(item,locale,options.summary_unit||'cm'),unitName(unitKey(item.unit),locale),new Intl.NumberFormat('en-US',{maximumFractionDigits:4}).format(item.quantity),item.loaded>0?new Intl.NumberFormat('en-US',{maximumFractionDigits:4}).format(item.loaded):'',item.notes||''])).join('')+'</tbody></table></section>'+
     (order.notes?'<section>'+grid([[t('ملاحظات','Notes'),order.notes]])+'</section>':'')+
     '<section class="order-summary">'+grid([...totals].map(([unit,amount])=>[t('إجمالي ','Total ')+unitName(unit,locale),new Intl.NumberFormat('en-US',{maximumFractionDigits:4}).format(amount)]))+'</section>'+
     loadingTransportBlock({loading_transport:order},locale)+(signoffs?'<div class="signoffs">'+signoffs+'</div>':'');

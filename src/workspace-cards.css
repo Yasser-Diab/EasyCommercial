@@ -1,0 +1,36 @@
+.shell.ec-shell{display:block;width:100%;height:100dvh;max-width:100%;margin:0;padding:0;overflow:hidden}
+.shell.ec-shell>.workspace{display:block;max-width:100%;width:100%;height:100%;padding:clamp(10px,1.35vw,24px);padding-bottom:max(42px,env(safe-area-inset-bottom));overflow:auto;scrollbar-gutter:stable}
+.ec-shell>.workspace>[hidden],.ec-shell .ops-workspace>[hidden]{display:none!important}
+.ec-shell>.workspace>*+*:not([hidden]){margin-block-start:14px}
+.ec-shell>.workspace>.topbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-height:0;padding:10px 14px;backdrop-filter:none;background:var(--surface);box-shadow:none}
+.ec-shell .topbar .top-actions{margin-inline-start:auto;gap:7px;flex-wrap:wrap}
+.ec-shell .topbar .top-logo{max-height:36px;object-fit:contain}
+.ec-shell .topbar .title-stack{min-width:0;flex:1 1 140px}
+.ec-shell .topbar .title-stack h1{font-size:18px}
+.ec-shell .ec-link,.ec-shell .ec-home{display:inline-flex;align-items:center;gap:7px;font-weight:650}
+.ec-shell .ec-link{border:none;padding:3px 0;min-height:26px;background:none;box-shadow:none;color:var(--accent)}
+.ec-shell .ec-reverse{transform:rotate(180deg)}
+.ec-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:1660px;margin-inline:auto;container-type:inline-size}
+.ec-cards :is(h2,p){margin:0}.ec-cards small{font-size:13px;color:var(--muted);line-height:1.4}
+.ec-cards .ec-cap,.ec-cards .ec-hero{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.ec-cards .ec-cap select,.ec-cards .ec-search{width:min(100%,420px)}
+.ec-cards .ec-search{display:flex;align-items:center;gap:10px}
+.ec-cards .ec-hero{background:linear-gradient(115deg,#113c49,#13595d);border-radius:16px;color:#f7ffff;position:relative;isolation:isolate;overflow:hidden;padding:20px 24px;min-height:112px}
+.ec-cards .ec-hero h2{font-size:23px;line-height:1.4;color:inherit}
+.ec-cards .ec-hero small,.ec-cards .ec-hero bdi{color:#bcebe5}
+.ec-cards .ec-hero>svg{position:absolute;height:135%;width:40%;left:34%;z-index:-1;opacity:.26}
+.ec-cards .ec-hero button{background:#aeefdb;color:#0b393b;display:flex;align-items:center;gap:9px;font-weight:700;border:none;padding:11px 17px}
+.ec-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.ec-tiles button.ec-tile{--tone:var(--accent);display:flex;flex-direction:column;align-items:stretch;text-align:start;white-space:normal;gap:6px;min-width:0;border:1px solid var(--line);border-radius:15px;box-shadow:none;background:var(--surface);color:var(--text);padding:clamp(14px,1.25vw,23px);overflow-wrap:anywhere;transition:background .12s,border-color .12s}
+.ec-tile.blue{--tone:light-dark(#245e9d,#8fbdff)!important}.ec-tile.amber{--tone:light-dark(#885308,#f5c37c)!important}.ec-tile.violet{--tone:light-dark(#62519b,#c0b2fd)!important}
+.ec-tiles .ec-tile strong{font-size:16px;font-weight:650}
+.ec-tiles .ec-tile>span{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.ec-tiles .ec-tile>span svg:first-child{color:var(--tone);width:38px;height:38px;padding:8px;border-radius:11px;background:color-mix(in srgb,var(--tone) 12%,var(--surface))}
+.ec-tiles .ec-tile>span svg:last-child{width:16px;color:var(--muted)}
+.ec-tiles button.ec-tile:hover{border-color:var(--tone);background:color-mix(in srgb,var(--tone) 6%,var(--surface));transform:none}
+.ec-shell .ec-context{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:14px}
+@container(max-width:1000px){.ec-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:710px){.ec-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ec-tiles button.ec-tile{padding:11px}.ec-cards .ec-hero{padding:15px}.ec-cards .ec-hero>svg{opacity:.14}}
+@container(max-width:355px){.ec-tiles .ec-tile strong{font-size:14px}.ec-tiles button.ec-tile small{font-size:12px}}
+@media(max-width:860px){.shell.ec-shell>.workspace>.topbar{position:static;gap:6px}.ec-shell .topbar .top-actions{width:100%;margin:0}.ec-shell .topbar .top-logo{display:none}}
+@media(min-width:861px){.shell.ec-shell>.workspace>.topbar{top:0;z-index:16}}

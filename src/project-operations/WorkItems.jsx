@@ -1,10 +1,12 @@
+import {currentUnit,lengthLabel,shownLength,storageLengthUnit,convertLength} from './length-units.mjs';
 import {useEffect,useId,useState} from "react";
 import {Dialog,Field,localDate,newKey,queryString,useDebounce,useResource} from "../certificates/shared.jsx";
 import {DimensionPair,ErrorMessage,Page,Pick,SystemPick,Table,Text,display,options,panelNames,quantity,states,useAction,usePaged} from "./shared.jsx";
+import {HDConfiguration,ProductSelect,productUpdate,hdManaged,fromHD,useECOptions,ecOptions} from './ProductLibrary.jsx';
 import SpecificationGrid from "./SpecificationGrid.jsx";
 import GroupedSpecifications from "./GroupedSpecifications.jsx";
 import SourceRefresh from './SourceRefresh.jsx';
-import {technicalText,fieldOptions,coatingValue,configurationTags,perimeterText,openingDefaults,hasTrim,partMeasurementAvailable} from "./terminology.js";
+import {systemChoices,technicalText,fieldOptions,coatingValue,configurationTags,perimeterText,openingDefaults,hasTrim,partMeasurementAvailable} from "./terminology.js";
 
 const commonParts={
   measurement:["المقاسات","Measurements"],profile:["نظام القطاعات","Profile system"],glass:["الزجاج","Glass"],
@@ -22,7 +24,13 @@ const valid=(value)=>Boolean(value && !["لا","بدون","لا ينطبق","non
 function DynamicField({field,value,change,t,locale,spec={}}) {
   const list=useId();
   const {key,type}=field;
-  const name=field[locale];
+  const stored=type==="number"?storageLengthUnit(key,field):null;
+  const name=stored?lengthLabel(field[locale],currentUnit(),locale):field[locale];
+  if(stored){
+    value=convertLength(value,stored,currentUnit());
+    const write=change;
+    change=(k,v)=>write(k,convertLength(v,currentUnit(),stored));
+  }
   if (field.key==="coating_direction") return <Pick label={name} value={coatingValue(value)} onChange={(next)=>change(key,next)}
     items={fieldOptions(field,spec).map((option)=>[option,technicalText(option,locale)])}/>;
   if (type==="boolean") return <Pick label={name} value={value==null?"":String(value)} onChange={(next)=>change(key,next===""?null:next==="true")}
@@ -62,8 +70,8 @@ function Subframe({value={},change,t}) {
         <strong>{t(...directions[side])}</strong>
         {[["width","عرض القطاع مم","Section width (mm)"],["depth","عمق القطاع مم","Section depth (mm)"],
           ...(value.status==="not_deducted"?[["deduction","الخصم الفعلي مم","Deduction (mm)"]]:[])].map(([key,ar,en])=>
-          <Text key={key} type="number" min={0.01} step="any" label={t(ar,en)} value={measure[key]} required
-            onChange={(input)=>change({...value,sides:{...sides,[side]:{...measure,[key]:input}}})}/>)}
+          <Text key={key} type="number" min={shownLength(0.01)} step="any" label={lengthLabel(t(ar,en),currentUnit(),t("ar","en"))} value={shownLength(measure[key])} required
+            onChange={(input)=>change({...value,sides:{...sides,[side]:{...measure,[key]:convertLength(input,currentUnit(),"mm")}}})}/>)}
       </div>)}
     </div>}
   </fieldset>;
@@ -80,7 +88,16 @@ function dimensions(spec) {
   return net.every((value)=>value>0)?net:null;
 }
 
-function SpecEditor({draft,change,catalogue,t,locale,nested=false}) {
+function SpecEditor({draft,change,catalogue,t,locale,nested=false,request,path}) {
+  const [config,configure]=useState('');
+  const ec=useECOptions(request);
+  const hd=fromHD(draft.technical?.product_kind);
+  function apply(kind,values){
+    if(fromHD(kind)&&!values){configure(kind);return;}
+    if(!values&&draft.system&&!window.confirm(t('إعادة ضبط مواصفات المنتج؟','Reset product specifications?')))return;
+    const update=productUpdate(draft,kind,t,values);
+    change({...draft,...update,technical:{...draft.technical,...update.technical}});configure('');
+  }
   const spec=openingDefaults(draft.category,draft.technical||{});
   const category=catalogue.categories.find(({id})=>id===draft.category);
   const system=category?.systems.find(({id})=>id===draft.system);
@@ -95,14 +112,17 @@ function SpecEditor({draft,change,catalogue,t,locale,nested=false}) {
   });
   const opening=["windows","doors"].includes(draft.category);
   const preview=dimensions(spec);
-  const input=(field)=><DynamicField key={field.key} field={field} value={spec[field.key]} change={set} t={t} locale={locale}
+  const input=(field)=>hd&&hdManaged.has(field.key)||spec.has_top_rail===false&&['handrail_profile','handrail_shape'].includes(field.key)?null:
+  <DynamicField key={field.key} field={{...field,options:[...new Set([...(field.options||[]),...ecOptions(ec,field.key,spec.product_kind)])]}} value={spec[field.key]} change={set} t={t} locale={locale}
     spec={{...spec,glazing:spec.glazing||(system?.tags?.includes("insulated")?"Double":"")}}/>;
   return <div className="ops-fields">
     <div className="pc-form">
-      <Pick label={t("الفئة","Work category")} value={draft.category} onChange={selectCategory} required
-        items={catalogue.categories.filter(({id})=>!nested||["windows","doors"].includes(id)).map((cat)=>[cat.id,cat[locale]])}/>
-      <SystemPick label={t("طريقة الفتح / النظام","Opening / system")} t={t} value={draft.system} required onChange={(next)=>change({...draft,system:next})}
-        items={(category?.systems||[]).map((item)=>[item.id,item[locale]])}/>
+      {!nested&&<label>{t('المنتج','Product')}<ProductSelect row={draft} t={t} onChange={k=>apply(k)}/></label>}
+      {config&&<HDConfiguration {...{t,request,path}} kind={config} rows={[draft]} close={()=>configure('')} apply={v=>apply(config,v)}/>}
+      {!spec.product_kind&&<Pick label={t("الفئة","Work category")} value={draft.category} onChange={selectCategory} required
+        items={catalogue.categories.filter(({id})=>!nested||["windows","doors"].includes(id)).map((cat)=>[cat.id,cat[locale]])}/>}
+      {hd?<button type="button" onClick={()=>configure(spec.product_kind)}>{[spec.hd_selection?.name,spec.profile,spec.infill,technicalText(spec.screen,locale)].filter(Boolean).join(' · ')} ✎ HD</button>:<SystemPick label={t("طريقة الفتح / النظام","Opening / system")} t={t} value={draft.system} required onChange={(next)=>change({...draft,system:next,technical:{...spec,...category?.systems.find(item=>item.id===next)?.defaults}})}
+        items={systemChoices(category,locale)}/>}
     </div>
     {system&&<>
       <fieldset><legend>{t("الموقع والمقاسات والخامات","Location, measurements and materials")}</legend>
@@ -115,7 +135,7 @@ function SpecEditor({draft,change,catalogue,t,locale,nested=false}) {
           <Pick label={t("الربر بار","Rubber bar")} value={spec.rubber_bar==null?"":String(spec.rubber_bar)}
             onChange={(val)=>set("rubber_bar",val===""?null:val==="true")}
             items={[["true",t("مطلوب","Required")],["false",t("غير مطلوب","Not required")]]}/>
-          <div><strong>{t("مقاس التصنيع مم","Manufacturing dimensions (mm)")}</strong><p>{preview?<DimensionPair values={preview} locale={locale}/>:"—"}</p></div>
+          <div><strong>{lengthLabel(t("مقاس التصنيع","Manufacturing dimensions"),currentUnit(),locale)}</strong><p>{preview?<DimensionPair values={preview.map(shownLength)} locale={locale}/>:"—"}</p></div>
         </div>
       </>}
       {!nested&&draft.category==="curtain_walls"&&valid(spec.opening_unit)&&
@@ -124,7 +144,7 @@ function SpecEditor({draft,change,catalogue,t,locale,nested=false}) {
             draft={{...spec.integrated,technical:spec.integrated?.spec||{}}}
             change={({category,system,technical})=>set("integrated",{category,system,spec:technical})}/>
         </fieldset>}
-      {!nested&&<details><summary>{t("تحديد عدد الألواح لكل فتحة عند الحاجة","Specify panels per opening when needed")}</summary>
+      {!nested&&!hd&&<details><summary>{t("تحديد عدد الألواح لكل فتحة عند الحاجة","Specify panels per opening when needed")}</summary>
         <div className="pc-form ops-spec-fields">{options(panelNames,t).map(([key,name])=><Text key={key} label={name} type="number" min={0} step={1}
           value={spec.panel_counts?.[key]} onChange={(next)=>set("panel_counts",{...spec.panel_counts,[key]:next})}/>)}</div>
       </details>}
@@ -134,9 +154,9 @@ function SpecEditor({draft,change,catalogue,t,locale,nested=false}) {
 
 function Commercial({values,setValues,t}) {
   return <div className="pc-form">
-    {commercialFields.map(([key,ar,en,type])=><Text key={key} label={t(ar,en)} type={type} min={0} step="any"
-      required={["description","unit","rate","quantity"].includes(key)} value={values[key]}
-      onChange={(next)=>setValues({...values,[key]:next})}/>)}
+    {commercialFields.map(([key,ar,en,type])=><Text key={key} label={key.endsWith('_mm')?lengthLabel(t(ar,en),currentUnit(),t('ar','en')):t(ar,en)} type={type} min={0} step="any"
+      required={["description","unit","rate","quantity"].includes(key)} value={key.endsWith('_mm')?shownLength(values[key]):values[key]}
+      onChange={(next)=>setValues({...values,[key]:key.endsWith('_mm')?convertLength(next,currentUnit(),'mm'):next})}/>)}
     <Pick label={t("طريقة وحدة الفاتورة","Invoice unit")} value={values.unit_code} onChange={(next)=>setValues({...values,unit_code:next})}
       items={[["sqm","m²"],["lm","l.m"],["count",t("عدد","Pcs")],["fixed",t("مقطوعية","Lump sum")]]}/>
     <label className="pc-check"><input type="checkbox" checked={Boolean(values.removed)} onChange={(event)=>setValues({...values,removed:event.target.checked})}/>
@@ -164,12 +184,12 @@ function ItemDialog({mode,item,close,request,path,catalogue,uiLanguage,t,can,rel
         {mode==='new'?<Text label={t("كود البند","Item code")} value={draft.code} required onChange={value=>change('code',value)}/>:
           <><Text label={t("وصف الفتحة","Opening description")} value={draft.opening_description||draft.commercial.description} onChange={value=>{
             const saved=ctx?.specification_defaults?.find(template=>template.description===value&&(!draft.category||template.category===draft.category)&&(!draft.system||template.system===draft.system));
-            setDraft(current=>({...current,opening_description:value,...(saved?{category:saved.category,system:saved.system,
+            setDraft(current=>({...current,opening_description:value,...(saved&&!current.technical.product_kind?{category:saved.category,system:saved.system,
               technical:{...current.technical,...saved.technical}}:{})}));
           }}/>
           {item.specification_overrides?.length>0&&<label className="pc-check"><input type="checkbox" checked={Boolean(draft.reset_overrides)} onChange={event=>change('reset_overrides',event.target.checked)}/>
             {t("استخدام المواصفات المشتركة وإلغاء استثناءات هذه الفتحة","Use shared specifications and clear this opening’s exceptions")}</label>}</>}
-        <SpecEditor draft={draft} change={setDraft} catalogue={catalogue} locale={uiLanguage} t={t}/>
+        <SpecEditor {...{request,path}} draft={draft} change={setDraft} catalogue={catalogue} locale={uiLanguage} t={t}/>
         {mode!=="new"&&<label className="pc-check"><input type="checkbox" checked={draft.remember}
           onChange={(event)=>change("remember",event.target.checked)}/>{t("تذكّر مواصفات هذا العميل","Remember customer defaults")}</label>}
         {mode==="new"&&<><Commercial values={draft.values} setValues={(value)=>change("values",value)} t={t}/>
@@ -180,7 +200,7 @@ function ItemDialog({mode,item,close,request,path,catalogue,uiLanguage,t,can,rel
         {mode==="new"?t("إرسال للاعتماد","Submit for approval"):t("حفظ المواصفات","Save specifications")}</button></div>}
     </form>}
     {view==="commercial"&&<ChangeForm {...{item,request,path,t,can,reload}} onSaved={close}/>}
-    {view==="approvals"&&<Approvals {...{item,request,path,t,can,reload}}/>}
+    {view==="approvals"&&(item.category==='accessories'?<p>{t('الإكسسوارات تتطلب فحص الجودة والتركيب من أمر التشغيل، ولا تتطلب اعتمادات التصنيع.','Accessories require QC and installation in their work order, without manufacturing approvals.')}</p>:<Approvals {...{item,request,path,t,can,reload}}/>)}
     {view==="drawings"&&<Drawings {...{item,request,path,t,can,reload,apiBase,session}}/>}
     {view==="confirmation"&&<Confirm {...{item,request,path,t,can,reload}}/>}
   </Dialog>;
@@ -336,7 +356,7 @@ export function WorkItems(props) {
         <Pick label={t("الفئة","Category")} value={category} placeholder={t("كل الفئات","All categories")}
           onChange={(next)=>{setCategory(next);list.setPage(1);}} items={catalogue.categories.map((cat)=>[cat.id,cat[uiLanguage]])}/>
       </div>
-      <SpecificationGrid key={boqId+':'+(source?.import_fingerprint||'')} {...props} items={linked?(fullscreen?fullList.data?.items||list.data?.items:list.data?.items)||[]:[]} openItem={setId}
+      <SpecificationGrid draftSlot={path+':'+boqId+':'+(source?.import_fingerprint||'')} key={boqId+':'+(source?.import_fingerprint||'')} {...props} items={linked?(fullscreen?fullList.data?.items||list.data?.items:list.data?.items)||[]:[]} openItem={setId}
         fullscreen={fullscreen} onFullscreenChange={setFullscreen} loading={fullscreen&&fullList.pending} loadError={fullscreen&&fullList.error}
         pageKey={JSON.stringify([boqId,q,category,list.data?.page])} pagination={<Page data={list.data} onPage={list.setPage} t={t}/>}/>
     </div>}
@@ -348,7 +368,7 @@ export function WorkItems(props) {
 function Values({value,t}) {
   if (!value) return <p>{t("بند جديد","New item")}</p>;
   return <dl>{commercialFields.filter(([key])=>value[key]!=null&&value[key]!=="").map(([key,ar,en])=>
-    <div key={key}><dt>{t(ar,en)}</dt><dd><bdi>{value[key]}</bdi></dd></div>)}
+    <div key={key}><dt>{key.endsWith('_mm')?lengthLabel(t(ar,en),currentUnit(),t('ar','en')):t(ar,en)}</dt><dd><bdi>{key.endsWith('_mm')?shownLength(value[key]):value[key]}</bdi></dd></div>)}
     {value.removed&&<div><dt>{t("التغيير","Change")}</dt><dd>{t("إلغاء البند","Item removed")}</dd></div>}</dl>;
 }
 

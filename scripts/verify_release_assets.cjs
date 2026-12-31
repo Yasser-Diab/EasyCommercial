@@ -40,8 +40,8 @@ if (fs.existsSync(manifestPath)) {
     throw new Error(`Release manifest version ${manifest.version} does not match ${version}.`);
   }
   const windowsAsset = manifest.windows?.downloadUrl;
-  const androidAsset = manifest.android?.downloadUrl;
-  for (const asset of [manifest.windows, manifest.android].filter(Boolean)) {
+  const androidAsset = (manifest.android || manifest.androidLegacy)?.downloadUrl;
+  for (const asset of [manifest.windows, manifest.android, manifest.androidLegacy].filter(Boolean)) {
     const assetPath = path.join(releaseDir, asset.downloadUrl);
     if (!fs.existsSync(assetPath)) {
       throw new Error(`Release manifest asset does not exist: ${assetPath}`);

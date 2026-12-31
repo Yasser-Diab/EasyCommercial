@@ -31,10 +31,13 @@ function initializeCertificates(database) {
     require('./certificate-accounts.cjs').initialize(database);
     require('./document-edit-window.cjs').initialize(database);
     initializeCertificateNumbers(database);
+    require('./certificate-report-context.cjs').assignReferences(database);
     if (!database.all("PRAGMA table_info(cert_receipt_allocations)").some(({name}) => name === "allocated_at"))
       database.run("ALTER TABLE cert_receipt_allocations ADD COLUMN allocated_at TEXT");
     initializeSessionSecret(database);
     initializeCertificateArtifacts(database);
+    require('./certificate-studio/settings.cjs').initialize(database);
+    require('./iso-ipc.cjs').initialize(database);
     initializeMasterCodes(database);
     if (!setting(database,"certificates_shared_projects_seeded")) {
       const rows = database.all(`
@@ -102,23 +105,35 @@ function certificateList(database, req, access) {
   const match = lookup(req.query.q);
   const like = `%${match}%`;
   const displayStatus = "CASE WHEN r.status='historical' THEN CASE WHEN lw.approved_at IS NULL THEN 'unapproved' ELSE 'approved' END ELSE r.status END";
-  const where = `${scope.clause} AND (? IS NULL OR r.project_id=?)
+  const customer=idOf(req.query.customer_id);
+  const where = `${scope.clause} AND (? IS NULL OR cp.customer_id=?) AND (? IS NULL OR r.project_id=?)
     AND (? = '' OR ${displayStatus}=? OR (? = 'historical' AND r.status='historical'))
     AND (?=0 OR r.account_id IS ?)
     AND (? = '' OR cp.search_name LIKE ? OR p.search_name LIKE ? OR r.legacy_number LIKE ?
       OR CAST(r.official_number AS TEXT) LIKE ? OR CAST(r.reserved_number AS TEXT) LIKE ?)`;
-  const params = [...scope.params,projectId,projectId,val,val,val,Object.hasOwn(req.query,'account_id')?1:0,idOf(req.query.account_id),match,like,like,like,like,like];
+  const params = [...scope.params,customer,customer,projectId,projectId,val,val,val,Object.hasOwn(req.query,'account_id')?1:0,idOf(req.query.account_id),match,like,like,like,like,like];
   const joins = "FROM cert_revisions r JOIN cert_projects cp ON r.project_id=cp.id JOIN parties p ON p.id=cp.customer_id LEFT JOIN cert_accounts ca ON ca.id=r.account_id LEFT JOIN cert_legacy_workflow lw ON lw.revision_id=r.id";
   const total = database.get(`SELECT count(*) AS total ${joins} WHERE ${where}`,params).total;
+  const order=req.query.card_sort==='oldest'?'r.updated_at ASC,r.id ASC':req.query.card_sort==='customer'?'p.display_name COLLATE NOCASE,r.id DESC':req.query.card_sort==='project'?'cp.name COLLATE NOCASE,r.id DESC':'r.updated_at DESC,r.id DESC';
   const items = database.all(`
-    SELECT r.id,r.project_id,r.series_key,r.revises_id,${displayStatus} AS status,r.pdf_status,r.type,r.revision,r.version,r.official_number,r.reserved_number,
+    SELECT r.id,r.project_id,cp.customer_id,r.series_key,r.revises_id,${displayStatus} AS status,r.pdf_status,r.type,r.revision,r.version,r.official_number,r.reserved_number,
       r.legacy_number,COALESCE(json_extract(lw.edited_json,'$.header.work_to'),r.work_to) AS work_to,r.collection_cutoff,r.issued_at,r.updated_at,r.header_json,
       COALESCE(json_extract(lw.edited_json,'$.totals.current'),json_extract(r.snapshot_json,'$.totals.current')) AS current,
       json_extract(r.snapshot_json,'$.totals.cumulative_payable') AS cumulative_payable,
       cp.name||CASE WHEN ca.number IS NOT NULL THEN ' #'||ca.number ELSE '' END AS project_name,p.display_name AS customer_name
-    ${joins} WHERE ${where} ORDER BY r.updated_at DESC,r.id DESC LIMIT ? OFFSET ?
+    ${joins} WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?
   `, [...params,pageSize,(page-1)*pageSize]).map(({header_json,series_key,revises_id,...row}) => ({...row,
     certificate_number:certificateNumber(database,{...row,series_key,revises_id}),header:parse(header_json)}));
+  // Issued records retain the amounts in their snapshots. Only compute missing
+  // draft values for the current card page, using the same valuation as preview.
+  if(req.query.cards==='1'){
+    for(const item of items){
+      if(item.current!=null||!['draft','in_review'].includes(item.status))continue;
+      const draft=certificateDocumentInput(database,getRevision(database,item.id));
+      item.current=draft.totals?.current??null;
+      item.cumulative_payable=draft.totals?.cumulative_payable??null;
+    }
+  }
   return {items,total,page,limit:pageSize};
 }
 
@@ -242,10 +257,7 @@ function reportResponse(database, req, access) {
 function registerCertificateRoutes(app, database, dataDir, { branding = () => ({}), appVersion = "",renderPdf } = {}) {
   const router = express.Router();
   app.use("/api/certificates",router);
-  router.use((req,_res,next) => {
-    if (!certificateSessionUser(database,req)) fail(401,"Sign in again to access certificates");
-    next();
-  });
+  router.use(require("./document-edit-window.cjs").sessionPolicy(database));
   const checked = (req, capability, projectId = null) => authorize(database,req,capability,projectId);
   const revision = (req, capability) => {
     checked(req,capability);
@@ -259,6 +271,17 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
     return {project:getProject(database,projectId),access};
   };
   const admin = (req) => adminAccess(database,req);
+  const library=require('./company-library.cjs');
+  const libraryAccess=req=>{const access=accessFor(database,req);if(!hasMasterPermission(access)&&!access.capabilities.includes('ops_view')&&!(access.enabled&&access.capabilities.includes('view')))fail(403,'Company library viewing permission is required');return access;};
+  router.get('/company-library',(req,res)=>{libraryAccess(req);res.json({categories:library.categories(database),...library.transportDirectory(database)});});
+  router.get('/company-library/items',(req,res)=>{libraryAccess(req);res.json(library.entries(database,req.query));});
+  const materials=require('./material-library.cjs');
+  router.get('/company-library/materials',(req,res)=>{libraryAccess(req);res.json(materials.entries(database,req.query));});
+  router.post('/company-library/materials',(req,res)=>{const access=libraryAccess(req);if(!hasMasterPermission(access))fail(403,'Company settings permission is required');res.json(materials.save(database,req.body));});
+  router.post('/company-library/glass/calculate',(req,res)=>{libraryAccess(req);res.json(materials.calculate(database,req.body));});
+  for(const [path,save] of [['categories',body=>library.saveCategory(database,body)],['items',body=>library.saveItem(database,body)],['vehicles',body=>library.saveTransport(database,'vehicle',body)],['drivers',body=>library.saveTransport(database,'driver',body)]]){
+    router.post('/company-library/'+path,(req,res)=>{const access=libraryAccess(req);if(!hasMasterPermission(access))fail(403,'Company settings permission is required');res.json(database.transaction(()=>save(req.body)));});
+  }
   router.get('/signature-directory',(req,res)=>{checked(req,'view');res.json(require('./signature-directory.cjs').directory(database));});
   router.put('/signature-directory',(req,res)=>{const access=checked(req,'manage_settings');if(!hasMasterPermission(access))fail(403,'Company settings permission is required');res.json(database.transaction(()=>require('./signature-directory.cjs').save(database,req.body,access.user)));});
   router.get('/retentions',(req,res)=>res.json(retentionReport(database,checked(req,'view_collections'),req.query)));
@@ -271,6 +294,7 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
   }catch(error){next(error);}});
   const detail = (row,access) => forAccess(database,row,access);
   const printInput = (model, user, options = {}) => {
+    require('./certificate-revisions.cjs').enforceProgress(model.validation);
     const settings = getProfile(database, model.project_id).settings;
     const header = {...model.header};
     if (["ar", "en"].includes(options.language)) header.locale = options.language;
@@ -282,6 +306,7 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
     else header.group_by = header.group_by ?? settings.group_by;
     header.show_group_subtotals = options.subtotals == null ? (header.show_group_subtotals ?? settings.show_group_subtotals) : options.subtotals === "1";
     const reportOptions = certificateReportOptions(header,settings);
+    const schedule = ['current','full'].includes(options.schedule) ? options.schedule : 'cumulative';
     for (const key of Object.keys(reportOptions)) {
       if (options[key] === "1" || options[key] === "0") reportOptions[key] = options[key] === "1";
     }
@@ -292,13 +317,13 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
     const project = model.project?.code ? model.project : {...model.project,code:getProject(database,model.project_id).code};
     const customerId = model.customer?.id || project.customer_id || getProject(database,model.project_id).customer_id;
     const customer = model.customer?.code ? model.customer : {...model.customer,code:getCustomer(database,customerId).code};
-    return {...model, header, project, customer, report_options:reportOptions, issuer: {...model.issuer, ...branding()}, prepared_by: user?.display_name || "",
+    return {...model, header, project, customer, schedule, show_actual_area:options.areas==='both', show_remaining_work:options.remaining_work==="1", show_last_period:options.last_period==="1", report_options:reportOptions, issuer: {...model.issuer, ...branding()}, prepared_by: user?.display_name || "",
       prepared_at:new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Cairo", dateStyle:"short", timeStyle:"short"}).format(new Date()),
       show_status_watermark: options.watermark !== "0",
       include_receipts: options.receipts == null ? undefined : options.receipts === "1",
       receipts: paymentDetails ? recognizedReceipts(paymentDetails) : model.receipts,
       payment_details_through: cutoff,
-      app_version: appVersion, rule_settings: {...model.rule_settings, signatures: settings.signatures || []}};
+      app_version: appVersion, rule_settings: {...model.rule_settings, percentage_precision: model.rule_settings?.payment_stages?.enabled?model.rule_settings.percentage_precision:settings.percentage_precision, signatures: (model.rule_settings?.payment_stages?.enabled?model.rule_settings.signatures:settings.signatures) || []}};
   };
 
   router.get("/access",(req,res) => {
@@ -353,8 +378,10 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
       WHERE p.role='customer' AND (?=1 OR EXISTS (
         SELECT 1 FROM cert_projects cp WHERE cp.customer_id=p.id AND ${scope.clause}
       )) AND (?='' OR p.search_name LIKE ? OR p.display_name LIKE ? OR c.code LIKE ? OR c.alternate_name LIKE ?)
-      ORDER BY p.created_at DESC,p.id DESC LIMIT 120
-    `,[access.all_projects ? 1 : 0,...scope.params,match,like,typed,like,typed]));
+      ${req.query.card_filter==='code'?"AND COALESCE(c.code,'')<>''":req.query.card_filter==='missing'?"AND COALESCE(c.code,'')=''":''}
+      ORDER BY ${req.query.card_sort==='oldest'?'p.created_at ASC,p.id ASC':req.query.card_sort==='name'?'p.display_name COLLATE NOCASE,p.id ASC':'p.created_at DESC,p.id DESC'} LIMIT ? OFFSET ?
+    `,[access.all_projects ? 1 : 0,...scope.params,match,like,typed,like,typed,
+        Math.min(120,idOf(req.query.limit)||120),idOf(req.query.offset)||0]));
   });
   router.post("/customers",(req,res) => {
     const access = checked(req,"create_master");
@@ -414,6 +441,16 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
       audit(database,access.user,"company_defaults_updated");
     });
     res.json(input);
+  });
+  const stagePresets=user=>database.all('SELECT name,plan FROM cert_stage_presets WHERE user_id=? ORDER BY name COLLATE NOCASE',[user.id]).map(r=>({name:r.name,plan:JSON.parse(r.plan)}));
+  router.get('/payment-stage-presets',(req,res)=>res.json(stagePresets(checked(req,'manage_settings').user)));
+  router.put('/payment-stage-presets',(req,res)=>{
+    const {user}=checked(req,'manage_settings');
+    const name=str(req.body.name,100);
+    if(!name)fail(400,'Name the payment stage preset');
+    const {payment_stages:plan}=cleanSettings({payment_stages:{...req.body.plan,enabled:true}});
+    database.run('INSERT INTO cert_stage_presets(user_id,name,plan) VALUES (?,?,?) ON CONFLICT(user_id,name) DO UPDATE SET plan=excluded.plan',[user.id,name,encode(plan)]);
+    res.json(stagePresets(user));
   });
   router.get("/projects",(req,res) => res.json(projectsResponse(database,req,checked(req,"view"))));
   router.post("/projects",(req,res) => {
@@ -528,17 +565,39 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
     res.status(201).json(detail(row,access));
   });
 
+  require('./iso-ipc-routes.cjs').register(router,{database,revision,printInput,branding,renderPdf,project,audit});
+  const layouts=require('./certificate-studio/settings.cjs');
+  layouts.register(router,database,revision);
+  function paymentInput(row,data,user,requested){
+    const settings=requested??layouts.saved(database,row.id).options;
+    const options=layouts.clean(settings);
+    const base=printInput(data,user,{...options,language:options.language==='both'?'ar':options.language,
+      receipts:settings.receipts,collections_through:settings.collections_through});
+    return options.layout&&options.layout!=='studio'?base:layouts.decorate(database,base,options);
+  }
   registerCertificateDocumentRoutes(router,{
     database,dataDir,authorize:checked,
     getCertificate:(id) => getRevision(database,id),
-    documentFor:(req,row) => printInput({...certificateDocumentInput(database,row),certificate_number:certificateNumber(database,row)},
-      certificateSessionUser(database,req),req.query),
+    documentFor:(req,row) => {
+      const data={...require('./certificate-report-context.cjs').reportContext(database,certificateDocumentInput(database,row)),certificate_number:certificateNumber(database,row)};
+      const user=certificateSessionUser(database,req);
+      // Existing GET consumers with explicit legacy parameters keep their layout.
+      if(req.method==='POST')return paymentInput(row,data,user,req.body?.saved===true?null:{...req.query,studio:req.body?.studio});
+      if(!Object.keys(req.query).some(key=>!['fresh','variant'].includes(key)))return paymentInput(row,data,user);
+      return printInput(data,user,req.query);
+    },
     issueAccess:(req,projectId) => checked(req,"issue",projectId),
   });
 
-  router.post('/:id/versions/:changeId/pdf',async(req,res)=>{const {row}=revision(req,'export'),history=database.get("SELECT before_json FROM document_edit_history WHERE kind='certificate' AND document_id=? AND id=?",[row.id,idOf(req.params.changeId)]);if(!history)fail(404,'Previous certificate version not found');const renderer=require('./certificate-documents.cjs'),model=renderer.buildCertificateDocument(JSON.parse(history.before_json),{variant:'customer'}),pdf=await renderer.renderCertificatePdf({...model,pageSetup:require('./report-page-setup.cjs').current()});res.attachment('Certificate '+certificateNumber(database,row)+' - previous.pdf').type('application/pdf').send(pdf.buffer);});
+  router.post('/:id/versions/:changeId/pdf',async(req,res)=>{const {row}=revision(req,'export'),history=database.get("SELECT before_json FROM document_edit_history WHERE kind='certificate' AND document_id=? AND id=?",[row.id,idOf(req.params.changeId)]);if(!history)fail(404,'Previous certificate version not found');const renderer=require('./certificate-documents.cjs'),model=renderer.buildCertificateDocument({...require("./certificate-report-context.cjs").reportContext(database,JSON.parse(history.before_json)),external_status:null},{variant:'customer'}),pdf=await renderer.renderCertificatePdf({...model,pageSetup:require('./report-page-setup.cjs').current()},database);res.attachment('Certificate '+certificateNumber(database,row)+' - previous.pdf').type('application/pdf').send(pdf.buffer);});
   router.get('/:id/edit-artifacts',(req,res)=>{const {row,access}=revision(req,'view');res.json(database.all('SELECT id,variant,created_at,checksum FROM certificate_edit_artifacts WHERE certificate_id=? ORDER BY id DESC',[row.id]).filter(item=>item.variant!=='internal'||access.capabilities.includes('view_collections')));});
   router.get('/:id/edit-artifacts/:artifactId/pdf',async(req,res)=>{const {row,access}=revision(req,'export');const artifact=database.get('SELECT pdf,variant FROM certificate_edit_artifacts WHERE certificate_id=? AND id=?',[row.id,idOf(req.params.artifactId)]);if(!artifact?.pdf)fail(404,'Archived version not found');if(artifact.variant==='internal'&&!access.capabilities.includes('view_collections'))fail(403,'Collection permission is required');res.type('application/pdf').send(await require('./report-page-setup.cjs').fitPdf(artifact.pdf));});
+  router.put('/:id/report-status',(req,res) => {
+    const {row,access}=revision(req,'approve');
+    const context=require('./certificate-report-context.cjs');
+    const result=database.transaction(()=>context.recordStatus(database,row,access.user,req.body||{}));
+    res.json(result);
+  });
   router.get("/:id",(req,res) => {
     const {row,access} = revision(req,"view");
     res.json(detail(row,access));
@@ -552,15 +611,17 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
   }
   router.put("/:id",(req,res) => {
     const {row,access} = revision(req,"edit_draft");
-    const updated=database.transaction(() => saveDraft(database,row,req.body,access.user,access));
+    if(database.cloudRuntime&&!database.cloudPrint&&row.status==="issued")fail(409,"An issued certificate needs archival rendering");
+    const updated=database.transaction(() => saveDraft(database,row,req.body,access.user,access,(db,id,model)=>enqueueCertificateRender(db,id,paymentInput(row,model,access.user))));
     res.json(detail(updated,access));
     if(updated.status==='issued'&&updated.pdf_status==='pending')void processCertificateRender(database,updated.id,dataDir).catch(error=>console.warn(error.message));
   });
   router.post("/:id/action",(req,res) => {
     const action = str(req.body.action);
+    if(database.cloudRuntime&&!database.cloudPrint&&action==="issue")fail(409,"Certificate archival rendering unavailable");
     const capability = ["submit","approve","issue"].includes(action) ? action : action === "return" ? "approve" : "revise";
     const {row,access} = revision(req,capability);
-    const enqueue = (db, id, model) => enqueueCertificateRender(db,id,printInput(model,access.user));
+    const enqueue = (db, id, model) => enqueueCertificateRender(db,id,paymentInput(row,model,access.user));
     const updated = database.transaction(() => runAction(database,row,req.body,access.user,enqueue));
     res.json(detail(updated,access));
     if (action === "issue" && updated.pdf_status === "pending") {

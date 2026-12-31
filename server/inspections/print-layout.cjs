@@ -2,6 +2,7 @@ async function prepareInspectionPrint(){
  const root=document.querySelector('[data-inspection-document]');if(!root)return;
  await document.fonts?.ready;await Promise.all([...document.images].map(image=>image.decode().catch(()=>{})));
  root.style.width=root.dataset.inspectionWidth+'mm';root.style.padding='0';
+ window.fitReportSignatures?.(root);
  for(const heading of document.querySelectorAll('.inspection-items th'))if(heading.scrollWidth>heading.clientWidth+1){heading.style.writingMode='vertical-rl';heading.style.textOrientation='mixed';heading.style.minHeight='22mm';}
  const ruler=document.createElement('div');ruler.style.cssText='position:absolute;visibility:hidden;height:'+root.dataset.inspectionHeight+'mm;width:1mm';root.append(ruler);const height=ruler.getBoundingClientRect().height;ruler.remove();
  for(const row of document.querySelectorAll('.item-row'))if(row.getBoundingClientRect().height>height-3)throw new Error('An inspection row is taller than a page. Shorten it or move its long description to an attachment.');

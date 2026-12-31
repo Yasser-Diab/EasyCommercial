@@ -23,6 +23,7 @@ function register(parent,db,{branding,renderPdf}){
  get('/requests',(req,access)=>records.list(db,access,req.query));
  post('/requests','ops_edit',(req,access)=>records.create(db,access,req.body,branding()));
  get('/requests/:id',(req,access)=>records.get(db,access,req.params.id));
+ endpoint('delete','/requests/:id','ops_edit',(req,access)=>require('../project-operations/allowance-deletion.cjs').inspection(db,access,req.params.id,req.body||{}),true);
  endpoint('patch','/requests/:id','ops_edit',(req,access)=>records.save(db,access,req.params.id,req.body),true);
  endpoint('post','/requests/:id/action','ops_view',(req,access)=>{const cap=req.body.action==='respond'?'ops_qc':req.body.action==='revision'||req.body.action==='reinspect'?'ops_edit':'ops_approve';if(!access.capabilities.includes(cap))fail(403,'Inspection action permission is required');return records.action(db,access,req.params.id,req.body);},true);
  post('/requests/:id/attachments','ops_edit',(req,access)=>records.attach(db,access,req.params.id,req.body));

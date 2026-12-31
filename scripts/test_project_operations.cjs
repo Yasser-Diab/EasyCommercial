@@ -98,7 +98,10 @@ async function main() {
     assert.equal(initial.commercial.quantity,100);
     const originalRecord=db.get("SELECT * FROM work_items WHERE id=?",[sourceId]);
     const cat=await api(ops+"/catalogue");
-    assert.equal(cat.categories.filter(row=>row.id!=='maintenance').reduce((sum,row)=>sum+row.systems.length,0),180);
+    const ids=cat.categories.filter(row=>row.id!=='maintenance').flatMap(c=>c.systems.map(s=>s.id));
+    assert.equal(new Set(ids).size,233);
+    assert.equal(ids.filter(id=>id.startsWith('hd-route-')).length,6);
+    for(const id of ['screen-fixed','screen-sliding','screen-inset','roller-shutter-manual','roller-shutter-motor','roller-shutter-override'])assert.ok(ids.includes(id));
     const feature=(category,system,key)=>fieldsFor(category,configuration(db,category,system),{}).some((field)=>field.key===key);
     assert.ok(feature("windows","windows-8","tracks"));
     assert.equal(feature("windows","windows-8","hinge"),false);
@@ -184,7 +187,7 @@ async function main() {
     assert.equal(ready.balances[0].required,100);
     const orderItemId=ready.items[0].id;
     await api(orderPath,"PATCH",{status:"released"},409);
-    const mark=await api(orderPath+"/report","POST",{kind:"manufacturing",classification:"materials",drawings:true,watermark:true});
+    const mark=await api(orderPath+"/report","POST",{kind:"manufacturing",classification:"materials",drawings:true,watermark:true,summary_unit:"mm"});
     assert.match(mark.html,/#d5a1a1/);
     assert.ok(!/class="watermark"/.test(mark.html));
     assert.match(mark.html,/opening\.png/);
@@ -206,7 +209,7 @@ async function main() {
     await qc("pre_shipment",{result:"failed",release:"rejected",defects:"Frame indentation",corrective_action:"Replace member",
       correction_owner:"Project engineer"});
     const batch=(reference,amount)=>{
-      return {reference,loading_date:"2026-11-16",responsible:{loading:team[0].id},
+      return {reference,command_key:reference,loading_date:"2026-11-16",responsible:{loading:team[0].id},
         lines:[{order_item_id:orderItemId,kind:"sliding",quantity:amount},{order_item_id:orderItemId,kind:"frames",quantity:amount},
           {order_item_id:orderItemId,kind:"screens",quantity:amount},{order_item_id:orderItemId,kind:"sliding_blades",quantity:amount}]};
     };
@@ -215,8 +218,10 @@ async function main() {
       release:"approved",inspection_date:"2026-11-16"},400);
     await qc("pre_shipment",{corrective_action:"New member checked",closed_on:"2026-11-16"});
     assert.equal((await api(orderPath+"/loading","POST",batch("LOAD-1",40))).balances[0].remaining,60);
-    await api(orderPath+"/loading","POST",batch("LOAD-1",40),409);
-    const report=await api(orderPath+"/report","POST",{kind:"loading",people:{loading:team[0].id}});
+    // Vehicle receipts use generated numbers. Retries use the same command key.
+    assert.equal((await api(orderPath+"/loading","POST",batch("LOAD-1",40))).balances[0].remaining,60);
+    await api(orderPath+"/loading","POST",batch("OVER",61),409);
+    const report=await api(orderPath+"/report","POST",{kind:"loading",summary_unit:"mm",people:{loading:team[0].id}});
     assert.ok(report.html.includes("Total frames")&&report.html.includes("Total leaves"));
     assert.ok(report.html.includes('dir="ltr"><bdi dir="ltr">1200</bdi><span>×</span><bdi dir="ltr">1400</bdi>')&&report.html.includes("Frames")&&report.html.includes('dir="ltr">60'));
     assert.ok(!report.html.includes("Quality inspections")&&!report.html.includes("Pre-shipment"));
@@ -433,14 +438,14 @@ async function main() {
     const combined=await api(compactEndpoint+"/report","POST",{kind:"manufacturing",classification:"materials",locale:"en",measurement_watermark:true});
     assert.ok(combined.html.includes('Right lock KNG - Left lock DCL'));
     assert.equal((combined.html.match(/class="work-group"/g)||[]).length,1);
-    assert.ok(combined.html.includes("Item 1 of 1")&&combined.html.includes("Specified for openings")&&combined.html.includes("MEASUREMENTS UNAPPROVED"));
+    assert.ok(combined.html.includes("Item 1 of 1")&&!combined.html.includes("Specified for openings")&&combined.html.includes("Fiberglass")&&combined.html.includes("MEASUREMENTS UNAPPROVED"));
     const different=structuredClone(sparseOrder[1].specification);
     different.technical.profile="A different section";
     db.run("UPDATE ops_order_items SET specification=? WHERE id=?",[JSON.stringify(different),sparseOrder[1].id]);
     const split=await api(compactEndpoint+"/report","POST",{kind:"manufacturing",classification:"materials",locale:"en"});
     assert.equal((split.html.match(/class="work-group"/g)||[]).length,2);
     assert.ok(split.html.includes("Item 1 of 2")&&split.html.includes("Item 2 of 2")&&split.html.includes('break-inside:avoid'));
-    assert.ok(!split.html.includes('break-before:page'));
+    assert.ok(!split.html.replace(/\.shipped-appendix\{[^}]*\}/g,'').includes('break-before:page'));
     for (const row of sparseOrder) db.run("UPDATE ops_order_items SET specification=? WHERE id=?",[JSON.stringify(row.specification),row.id]);
     for (const stage of cat.approvalParts) await api(compactEndpoint+"/approvals","POST",{stage,approved:true});
     await api(compactEndpoint+"/approvals","POST",{stage:"manufacturing",approved:true});
@@ -460,7 +465,7 @@ async function main() {
     assert.ok(!signed.html.includes("Approved")&&!signed.html.includes("Approval status"));
     const approvalStatus=await api(compactEndpoint+"/report","POST",{kind:"approvals",locale:"en"});
     assert.ok(approvalStatus.html.includes("Approval Status")&&approvalStatus.html.includes("approval-matrix")&&approvalStatus.html.includes("✓"));
-    const manifest=await api(compactEndpoint+"/report","POST",{kind:"loading",locale:"ar"});
+    const manifest=await api(compactEndpoint+"/report","POST",{kind:"loading",locale:"ar",summary_unit:"mm"});
     assert.ok(manifest.html.includes('dir="rtl"><bdi dir="ltr">1100</bdi><span>×</span><bdi dir="ltr">1500</bdi>'));
     assert.ok(manifest.html.includes('dir="rtl"><bdi dir="ltr">1200</bdi><span>×</span><bdi dir="ltr">1500</bdi>'));
     assert.ok(manifest.html.includes("الحلوق")&&manifest.html.includes("الضلف"));
@@ -488,7 +493,8 @@ async function main() {
     await api(compactEndpoint+"/loading","POST",withFrames,409);
     await api(compactEndpoint+"/approvals","POST",{stage:"pre_shipment",approved:true});
     const dispatch=await api(compactEndpoint+"/loading","POST",withFrames);
-    assert.equal(dispatch.reference,numberedLoading.loading_reference);
+    assert.notEqual(dispatch.reference,numberedLoading.loading_reference);
+    assert.match(dispatch.reference,/^LO\d{12,}$/);
     const oldLoading=db.get('SELECT award_reference FROM ops_projects WHERE project_id=?',[compactProject.id]).award_reference.slice(0,-4)+'-LO-'+numberedLoading.loading_reference.slice(-4);
     db.run('UPDATE ops_loading_orders SET reference=? WHERE order_id=? AND reference=?',[oldLoading,compactOrder.id,numberedLoading.loading_reference]);
     db.run('UPDATE ops_loads SET reference=? WHERE id=?',[oldLoading,dispatch.id]);
@@ -615,7 +621,7 @@ async function main() {
     for(const row of sparse){const spec=JSON.parse(row.specification);spec.technical={quantity:1,leaves:2,vent_opening:true,vent_size:'250',rubber_bar:false,divider_width:0};
       spec.commercial.profile='Do not restore a cleared profile';spec.commercial.glass='Do not restore cleared infill';
       db.run('UPDATE ops_order_items SET specification=? WHERE id=?',[JSON.stringify(spec),row.id]);}
-    const sparseReport=await api(openPath+'/report','POST',{kind:'manufacturing',classification:'materials',locale:'en'});
+    const sparseReport=await api(openPath+'/report','POST',{kind:'manufacturing',classification:'materials',locale:'en',summary_unit:'mm'});
     for(const missing of ['Do not restore','Perimeter','Width mm','Height mm','Glass type','Infill','Vent position'])assert.ok(!sparseReport.html.includes(missing),missing);
     assert.ok(sparseReport.html.includes('Vent size (mm)')&&sparseReport.html.includes('250')&&sparseReport.html.includes('Rubber bar'));
     for(const row of sparse){const item=updatedOrder.items.find(item=>item.id===row.id);db.run('UPDATE ops_order_items SET specification=? WHERE id=?',[JSON.stringify(item.specification),row.id]);}
@@ -746,7 +752,11 @@ async function main() {
       {order_item_id:firstBalance.order_item_id,kind:firstBalance.kind,quantity:firstBalance.required}]});
     const persistentLoading=await api(typeOrderPath+'/report','POST',{kind:'loading',locale:'en'});
     assert.notEqual(persistentLoading.document_ref,loadingEn.document_ref);
-    assert.ok(persistentLoading.html.includes('Persistent extra')&&persistentLoading.html.includes('Released opening description'));
+    assert.ok(persistentLoading.html.includes('Persistent extra'));
+    assert.equal((await api(typePath+'/items/'+a.id)).description,'Released opening description');
+    // Released work orders keep the approved description until a revision is accepted.
+    assert.ok(persistentLoading.html.includes(approvedRename.description));
+    assert.ok(!persistentLoading.html.includes('Released opening description'));
     const legacyLock=cleanTechnical(db,'windows',slider,{leaves:2,interlock_right:'Legacy right',interlock_left:'Legacy left'});
     assert.equal(legacyLock.lock_right,'Legacy right');assert.equal(legacyLock.interlock_right,undefined);
     const fixedSystem=configuration(db,'windows','windows-25');

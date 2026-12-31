@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS ec_file_reservations (file TEXT PRIMARY KEY, tenant TEXT NOT NULL, bytes INTEGER NOT NULL CHECK(bytes>=0), created INTEGER NOT NULL);

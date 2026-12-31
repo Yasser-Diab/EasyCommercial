@@ -1,0 +1,12 @@
+{
+ "profiles":[
+  {"system":"Sonata hinged","code":"1 045 4100","role":"leaf","effective_face_mm":44.5,"brief_ar":"ضلفة سوناتا","page":64},
+  {"system":"Sonata hinged","code":"1 045 4112","role":"leaf","effective_face_mm":44.5,"brief_ar":"ضلفة سوناتا","page":64},
+  {"system":"Sonata hinged","code":"1 045 4143","role":"leaf","effective_face_mm":44.5,"brief_ar":"ضلفة باكتة سنجل","page":65},
+  {"system":"Sonata hinged","code":"1 045 4153","role":"leaf","effective_face_mm":44.5,"brief_ar":"ضلفة باكتة دبل","page":65},
+  {"system":"Sonata hinged","code":"1 045 2682","role":"frame","effective_face_mm":37,"weight_per_meter":1.592,"brief_ar":"حلق سوناتا بمجرى سلك","page":59},
+  {"system":"Sonata hinged","code":"1 045 2672","role":"frame","effective_face_mm":37,"weight_per_meter":1.523,"brief_ar":"حلق سوناتا بمجرى سلك","page":59}
+ ],
+ "source":"Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+ "sha256":"e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e"
+}

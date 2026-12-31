@@ -1,15 +1,15 @@
 const {encode,parse,str,fail}=require('../certificate-access.cjs');
 const core=require('./core.cjs'),specs=require('./specifications.cjs'),windows=require('../document-edit-window.cjs');
 const canonical=value=>JSON.stringify(value&&typeof value==='object'?(Array.isArray(value)?value.map(v=>JSON.parse(canonical(v))):Object.fromEntries(Object.keys(value).sort().map(key=>[key,JSON.parse(canonical(value[key]))]))):value??null);
-function manufacturingData(item){return {category:item.category,system:item.system,technical:Object.fromEntries(Object.entries(item.technical||{}).filter(([key])=>!['tag','location','floor','building','quantity'].includes(key)))};}
-function changes(db,current){
- const order=require('./production.cjs').orderDetails(db,current);
+function manufacturingData(item){return {category:item.category,system:item.system,technical:Object.fromEntries(Object.entries(item.technical||{}).filter(([key])=>!['tag','location','floor','room','building','quantity'].includes(key)))};}
+function changes(db,current,order=require('./production.cjs').orderDetails(db,current)){
  const rows=order.items.map(row=>{const item=core.getItem(db,current.project_id,row.item_id),before=row.specification;
   const fields=[...new Set([...Object.keys(before.technical||{}),...Object.keys(item.technical||{})])].filter(key=>canonical(before.technical[key])!==canonical(item.technical[key]));
   return {id:row.id,item_id:item.id,description:require('./customer-defaults.cjs').openingDescription(item),version:item.version,before_version:before.version,
    changed:item.version!==before.version||item.opening_description!==before.opening_description,
    metadata_only:canonical(manufacturingData(before))===canonical(manufacturingData(item)),fields};});
- return {rows:rows.filter(row=>row.changed),edit_window:order.edit_window,stages:order.stage_approvals};
+ const edit_window=require('./order-batches.cjs').reviewWindow(db,order);
+ return {rows:rows.filter(row=>row.changed),edit_window,appendix_required:order.physical_started&&!edit_window.editable,stages:order.stage_approvals};
 }
 function inheritApprovals(db,row,item){
  db.run(`INSERT OR IGNORE INTO ops_item_approvals(item_id,item_version,part,decision,reference,actor_id,approved_at)
@@ -26,9 +26,18 @@ function inheritApprovals(db,row,item){
 }
 function save(db,current,body,access){
  if(require('./maintenance.cjs').onSite(current))fail(400,'On-site maintenance uses service completion without manufacturing approvals');
- const production=require('./production.cjs'),before=production.orderDetails(db,current),preview=changes(db,current);
- windows.check(db,'order',current.id,preview.edit_window.first_locked_at,body.correction===true,body.reason);
- if(preview.edit_window.locked)windows.lock(db,'order',current.id,preview.edit_window.first_locked_at);
+ const production=require('./production.cjs'),before=production.orderDetails(db,current);
+ const activeWindow=require('./order-batches.cjs').checkReview(db,before,body);
+ const preview=changes(db,current,before);
+ if(activeWindow.locked)windows.lock(db,'order',current.id,activeWindow.first_locked_at);
+ // Older vehicles may predate shipment snapshots. Freeze their existing view
+ // before changing a specification. Never update a recorded vehicle snapshot.
+ if(preview.rows.length)for(const load of before.loads){
+   const snapshot=parse(load.shipment_data,{})||{};
+   if(snapshot.items)continue;
+   const data=require('./shipment-report.cjs').shipmentData(db,current,load.id);
+   db.run('UPDATE ops_loads SET shipment_data=? WHERE id=?',[encode({...snapshot,items:data.items,parts:data.parts,lines:data.lines}),load.id]);
+ }
  const revisions=new Map(preview.rows.map(row=>[row.id,row]));
  if(preview.rows.length&&!Array.isArray(body.versions))fail(400,'Review the changed opening versions');
  for(const row of before.items){
@@ -45,6 +54,7 @@ function save(db,current,body,access){
   if(change.metadata_only&&row.specification.version!==item.version)inheritApprovals(db,row,item);
   db.run('UPDATE ops_order_items SET quantities=?,specification=? WHERE id=?',[encode(quantities),encode({...item,original:undefined,system_label:{ar:system.ar,en:system.en}}),row.id]);
  }
+ require('./shutter-accessories.cjs').validateState(db,current,before.parts);
  if(current.status==='closed'){
   const status=db.get('SELECT 1 FROM ops_loads WHERE order_id=?',[current.id])?'shipped':'draft';db.run('UPDATE ops_orders SET status=? WHERE id=?',[status,current.id]);current={...current,status};
  }

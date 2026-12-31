@@ -15,6 +15,7 @@ module.exports = {
   appId,
   productName: variant.name,
   asar: true,
+  forceCodeSigning: false,
   electronDist: path.join(root, "node_modules", "electron", "dist"),
   directories: {
     output: outputDir,
@@ -24,10 +25,12 @@ module.exports = {
     "electron/**/*",
     "server/**/*",
     "src/assets/sticker logo s.png",
+    "src/assets/sticker.png",
     "src/assets/export_logo.png",
     "build/**/*",
     "package.json",
     "config/app-variants.json",
+    "!node_modules/@capacitor/**/android/build{,/**/*}",
   ],
   asarUnpack: [
     "node_modules/sql.js/dist/*.wasm",
@@ -39,16 +42,13 @@ module.exports = {
     amVariant: variantKey,
     amEntryTab: variant.entryTab || "dashboard",
   },
-  publish: [
-    {
-      provider: "github",
-      owner: "Yasser-Diab",
-      repo: "a_m_app",
-      channel: "latest",
-      releaseType: "release",
-    },
-  ],
+  publish: [{
+    provider: "generic", channel: "latest",
+    url: require("./server/cloudflare.cjs").feedUrl(),
+    useMultipleRangeRequest: false
+  }],
   win: {
+    verifyUpdateCodeSignature: false,
     icon: path.join(root, variant.icon || variants.variants.main.icon),
     executableName: variant.name,
     requestedExecutionLevel: "asInvoker",
@@ -73,3 +73,4 @@ module.exports = {
     include: path.join(root, "build", "installer.nsh"),
   },
 };
+

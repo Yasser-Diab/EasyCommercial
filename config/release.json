@@ -1,0 +1,15 @@
+{
+  "accountId": "b66ed1366e699f6a4945ee5bd301219d",
+  "profile": "easycommercial",
+  "workerDomain": "yasserdyabhgad1.workers.dev",
+  "androidSigner": "498fc9a4d2a5f8c4ab024f3681d1fd9dc28fea04635ecc4af8431ad79c367519",
+  "keepVersions": 3,
+  "notes": {
+    "en": "Fill from each cell corner. Numbered fills offer Copy Cells or Copy Series. On Android, hold two seconds to select and three for the menu. Delete clears the selection. Certificate totals omit unit prices.",
+    "ar": "السحب من زاوية كل خلية للنسخ أو إنشاء سلسلة عند وجود أرقام. على أندرويد اضغط ثانيتين للتحديد وثلاثًا للقائمة. زر Delete يمسح محتوى الخلايا المحددة. إخفاء سعر الوحدة في إجماليات المستخلصات."
+  },
+  "mandatory": false,
+  "minimumServerVersion": "2.3.3",
+  "androidLegacySigner": "47fcd0e9c4ae60266e8e063d27a2c68368d3d26fe30dab8afd4025f1dfa46256",
+  "androidTrack": "legacy"
+}

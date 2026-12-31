@@ -1,3 +1,6 @@
+import IsoIpcProjectSetup from './IsoIpcProjectSetup.jsx';
+import PaymentStages from './PaymentStages.jsx';
+import IsoIpcSettings from './IsoIpcSettings.jsx';
 import {SignatureInput,useSignatureDirectory} from '../signature-directory.jsx';
 import { useEffect,useMemo, useState } from "react";
 import { Plus, Save, Trash2 } from "lucide-react";
@@ -37,6 +40,7 @@ export function ProjectSettings({ request, project: startProject, canManage, t, 
     <Problem error={project.error} t={t} />
     {project.pending && <p role="status">{t("جارٍ تحميل الإعدادات…", "Loading settings…")}</p>}
     {details && <>
+      <IsoIpcProjectSetup projectId={details.id} projectName={details.name} {...{request,t,canManage}}/>
       {customer.data&&<details><summary>{t('بيانات العميل','Customer details')}</summary><CustomerForm key={customer.data.id+':'+reload} data={customer.data} {...{request,t}} canEdit={canManage&&customer.data.can_edit!==false} saved={async()=>{
         const current=await request('/projects/'+choice.id);setChoice(current);setUpdatedProject(current);setReload(value=>value+1);onProjectSaved?.(current);
       }}/></details>}
@@ -91,7 +95,7 @@ function SettingsForm({ project, request, canManage, t, onSaved }) {
     const oldGroup = settings.group_by ?? (settings.group_work_types ? "work_type" : "none");
     return {...settings,group_work_types:oldGroup === "work_type",
       show_building_subtotals:settings.show_building_subtotals ?? (settings.show_group_subtotals && oldGroup === "building"),
-      show_unit_subtotals:settings.show_unit_subtotals ?? (settings.show_group_subtotals && oldGroup === "unit"),
+      show_unit_subtotals:settings.show_unit_subtotals ?? true,
       show_work_type_subtotals:settings.show_work_type_subtotals ?? (settings.show_group_subtotals && oldGroup === "work_type")};
   });
   const [ruleDraft, setRuleDraft] = useState(() => (profile.rules || []).map((rule,index) => ({ ...rule, key: rule.key||`${rule.category}:${index}` })));
@@ -128,7 +132,7 @@ function SettingsForm({ project, request, canManage, t, onSaved }) {
         reason, effective_at: effectiveAt,
         rules: ruleDraft.map(rule => ({ ...rule, rate: numberText(rule.rate), amount: numberText(rule.amount), cap: numberText(rule.cap) })),
         work_types: workTypes,
-        settings: { ...draft, minimum_area: draft.minimum_area === "" || draft.minimum_area == null ? "inherit" : numberText(draft.minimum_area), quantity_precision: draft.quantity_precision === "" ? "inherit" : draft.quantity_precision, count_precision: draft.count_precision === "" ? "inherit" : draft.count_precision, work_types: workTypes,
+        settings: { ...draft, percentage_precision: draft.percentage_precision === "" ? "inherit" : draft.percentage_precision, minimum_area: draft.minimum_area === "" || draft.minimum_area == null ? "inherit" : numberText(draft.minimum_area), quantity_precision: draft.quantity_precision === "" ? "inherit" : draft.quantity_precision, count_precision: draft.count_precision === "" ? "inherit" : draft.count_precision, work_types: workTypes,
           signatures: signatures.map(({ name, title }) => ({ name, title })),
         },
       } });
@@ -144,6 +148,7 @@ function SettingsForm({ project, request, canManage, t, onSaved }) {
       <div className="pc-form">
         <Field label={t("الحد الأدنى للمساحة لكل قطعة (م²)", "Per-piece minimum area (m²)")}><input inputMode="decimal" dir="ltr" value={draft.minimum_area ?? ""} onChange={(event) => update("minimum_area", event.target.value)} placeholder={t("موروث", "Inherit")} /></Field>
         <Field label={t("منازل تقريب الكميات", "Quantity decimal places")}><select value={draft.quantity_precision ?? ""} onChange={(event) => update("quantity_precision", event.target.value)}><option value="">{t("موروث", "Inherit")}</option>{[0,1,2,3,4,5,6].map((place) => <option key={place} value={place}>{place}</option>)}</select></Field>
+        <Field label={t("منازل عرض النسبة المئوية", "Percentage decimal places")}><select aria-label={t("منازل عرض النسبة المئوية", "Percentage decimal places")} value={draft.percentage_precision ?? ""} onChange={event=>update("percentage_precision",event.target.value)}><option value="">{t("موروث (افتراضي 2)","Inherit (default 2)")}</option>{[0,1,2,3,4,5,6].map(place=><option key={place} value={place}>{place}</option>)}</select><small>{t("للعرض فقط؛ تبقى الحسابات بالقيمة الكاملة.","Display only; calculations retain full precision.")}</small></Field>
         <Field label={t("منازل تقريب العدد", "Count decimal places")}><select value={draft.count_precision ?? ""} onChange={(event) => update("count_precision", event.target.value)}><option value="">{t("موروث", "Inherit")}</option>{[0,1,2,3,4,5,6].map((place) => <option key={place} value={place}>{place}</option>)}</select></Field>
         <Field label={t("أساس احتساب التحصيلات", "Collection basis")}><select value={draft.collections_basis ?? ""} onChange={(event) => update("collections_basis", event.target.value)}><option value="">{t("موروث", "Inherit")}</option><option value="received">{t("تاريخ الاستلام", "Receipt date")}</option><option value="cleared">{t("تاريخ التحصيل", "Clearance date")}</option></select></Field>
         <Field label={t("الإخراج الافتراضي", "Default output")}><select value={draft.output_mode ?? ""} onChange={(event) => update("output_mode", event.target.value)}><option value="">{t("موروث", "Inherit")}</option><option value="auto">{t("تلقائي", "Automatic")}</option><option value="cover">{t("ملخص وتفاصيل", "Summary and details")}</option><option value="multi">{t("ملخصات منفصلة وتفاصيل", "Separate summaries and details")}</option><option value="detail">{t("التفاصيل فقط", "Details only")}</option></select></Field>
@@ -154,6 +159,21 @@ function SettingsForm({ project, request, canManage, t, onSaved }) {
         }} />
       </div>
     </fieldset>
+    <PaymentStages value={draft.payment_stages} onChange={plan=>update('payment_stages',plan)} disabled={!canManage||busy} {...{request,t}}/>
+    {!draft.payment_stages?.enabled&&<fieldset disabled={!canManage||busy}>
+      <legend>{t("مراحل التنفيذ التعاقدية","Contract execution stages")}</legend>
+      <p className="pc-caption">{t("أدخل النسبة التراكمية المستحقة عند بلوغ كل مرحلة. اختيار المرحلة في جدول الأعمال يطبق النسبة ويخصم ما سبق اعتماده.","Enter the cumulative percentage earned at each milestone. Choosing it in a work row credits only the change from previously certified work.")}</p>
+      {(draft.execution_stages||[]).map(stage=>{
+        const edit=patch=>update('execution_stages',draft.execution_stages.map(row=>row.id===stage.id?{...row,...patch}:row));
+        return <div className="pc-toolbar" key={stage.id}>
+          <Field label={t('اسم المرحلة','Stage name')}><input dir="auto" maxLength={80} value={stage.name} onChange={e=>edit({name:e.target.value})}/></Field>
+          <Field label={t('النسبة التراكمية %','Cumulative %')}><input inputMode="decimal" dir="ltr" value={stage.percent} onChange={e=>edit({percent:e.target.value})}/></Field>
+          <button type="button" onClick={()=>update('execution_stages',draft.execution_stages.filter(row=>row.id!==stage.id))}>{t('إزالة','Remove')}</button>
+        </div>;
+      })}
+      <button type="button" onClick={()=>update('execution_stages',[...(draft.execution_stages||[]),{id:newKey(),name:'',percent:''}])}>{t('إضافة مرحلة','Add stage')}</button>
+    </fieldset>}
+    <IsoIpcSettings value={draft.iso_ipc} onChange={value=>update('iso_ipc',value)} {...{request,t}} disabled={!canManage||busy}/>
     <fieldset disabled={!canManage || busy}>
       <legend>{t("توقيعات المستخلص", "Certificate signatures")}</legend>
       {signatures.map(person=><div className="pc-toolbar" key={person.key}><SignatureInput t={t} label={t('اسم الموقّع','Signatory name')} value={person.name||''} options={signatureDirectory?.people||[]} onChange={(name,chosen)=>setSignatures(rows=>rows.map(row=>row.key===person.key?{...row,name,title:chosen?.title||row.title}:row))}/><SignatureInput t={t} title label={t('المنصب','Position')} value={person.title||''} options={signatureDirectory?.titles||[]} onChange={title=>setSignatures(rows=>rows.map(row=>row.key===person.key?{...row,title}:row))}/>{canManage&&<button type="button" onClick={()=>setSignatures(rows=>rows.filter(row=>row.key!==person.key))}>{t('إزالة','Remove')}</button>}</div>)}

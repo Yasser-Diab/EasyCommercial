@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "systems": {"Sonata hinged": "Sonata 45"},
+  "profiles": [
+    {"system":"Sonata hinged","code":"SH4521","printed_code":"SH 4521","file":"Shrif Ali Hassan/Sonata 45 Catalogue.pdf","page":10},
+    {"system":"Sonata hinged","code":"SH4522","printed_code":"SH 4522","file":"Shrif Ali Hassan/Sonata 45 Catalogue.pdf","page":10},
+    {"system":"Sonata hinged","code":"SH4523","printed_code":"SH 4523","file":"Shrif Ali Hassan/Sonata 45 Catalogue.pdf","page":10},
+    {"system":"Sonata hinged","code":"SH4524","printed_code":"SH 4524","name":"ضلفة باكتة سنجل","file":"Shrif Ali Hassan/Sonata 45 Catalogue.pdf","page":10},
+    {"system":"Sonata hinged","code":"SH4525","printed_code":"SH 4525","name":"ضلفة باكتة دبل","file":"Shrif Ali Hassan/Sonata 45 Catalogue.pdf","page":10}
+  ]
+}

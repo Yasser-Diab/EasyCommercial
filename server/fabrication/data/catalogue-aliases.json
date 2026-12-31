@@ -1,0 +1,3700 @@
+{
+  "schema": 1,
+  "policy": "printed-old-new-table-only",
+  "pairs": [
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1108",
+      "alias": "CW5206",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 189,
+      "method": "printed-old-new-table",
+      "centres": [
+        268.0,
+        268.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1111",
+      "alias": "CW5207",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 189,
+      "method": "printed-old-new-table",
+      "centres": [
+        389.0,
+        388.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1113",
+      "alias": "CW5208",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 190,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.0,
+        263.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1116",
+      "alias": "CW5209",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 190,
+      "method": "printed-old-new-table",
+      "centres": [
+        384.0,
+        384.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1208",
+      "alias": "CW5216.1",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 193,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        267.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1211",
+      "alias": "CW5217.1",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 193,
+      "method": "printed-old-new-table",
+      "centres": [
+        387.5,
+        387.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1213",
+      "alias": "CW5218",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 194,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        263.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1216",
+      "alias": "CW5219",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 194,
+      "method": "printed-old-new-table",
+      "centres": [
+        385.5,
+        385.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1258",
+      "alias": "CW 5216",
+      "source": "Shrif Ali Hassan/Curtain Wall Catalouge Shrif Ali Hassan.pdf",
+      "sha256": "1d5fc212ed530c2b40fc26b0c3dfd5ec45e11d3d2b7fd9e6b60fed6aeac5bace",
+      "page": 65,
+      "method": "printed-old-new-table",
+      "centres": [
+        307.0,
+        306.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1261",
+      "alias": "CW 5217",
+      "source": "Shrif Ali Hassan/Curtain Wall Catalouge Shrif Ali Hassan.pdf",
+      "sha256": "1d5fc212ed530c2b40fc26b0c3dfd5ec45e11d3d2b7fd9e6b60fed6aeac5bace",
+      "page": 65,
+      "method": "printed-old-new-table",
+      "centres": [
+        413.0,
+        411.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1401",
+      "alias": "CW5230",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 196,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        263.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1404",
+      "alias": "CW5232",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 196,
+      "method": "printed-old-new-table",
+      "centres": [
+        385.0,
+        384.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1406",
+      "alias": "CW5233",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 196,
+      "method": "printed-old-new-table",
+      "centres": [
+        507.0,
+        506.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1408",
+      "alias": "CW5235",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 196,
+      "method": "printed-old-new-table",
+      "centres": [
+        628.0,
+        628.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1504",
+      "alias": "CW 5212",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 200,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.5,
+        263.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1506",
+      "alias": "CW5213",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 200,
+      "method": "printed-old-new-table",
+      "centres": [
+        384.5,
+        384.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1552",
+      "alias": "CW5210",
+      "source": "Shrif Ali Hassan/Curtain Wall Catalouge Shrif Ali Hassan.pdf",
+      "sha256": "1d5fc212ed530c2b40fc26b0c3dfd5ec45e11d3d2b7fd9e6b60fed6aeac5bace",
+      "page": 68,
+      "method": "printed-old-new-table",
+      "centres": [
+        518.5,
+        517.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 2206",
+      "alias": "CW5216.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 202,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.0,
+        263.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 2208",
+      "alias": "CW5217.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 202,
+      "method": "printed-old-new-table",
+      "centres": [
+        384.5,
+        385.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 4008",
+      "alias": "CW5251",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 172,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.0,
+        263.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 4011",
+      "alias": "CW5252",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 172,
+      "method": "printed-old-new-table",
+      "centres": [
+        363.5,
+        364.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 4013",
+      "alias": "CW5258",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 172,
+      "method": "printed-old-new-table",
+      "centres": [
+        464.5,
+        465.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 4016",
+      "alias": "CW5259",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 173,
+      "method": "printed-old-new-table",
+      "centres": [
+        363.5,
+        364.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 4058",
+      "alias": "CW5256",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 173,
+      "method": "printed-old-new-table",
+      "centres": [
+        493.5,
+        493.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 4061",
+      "alias": "CW5257",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 173,
+      "method": "printed-old-new-table",
+      "centres": [
+        621.5,
+        622.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 5021",
+      "alias": "CW5241",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 211,
+      "method": "printed-old-new-table",
+      "centres": [
+        509.0,
+        508.25
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 5011",
+      "alias": "CW 5221",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 211,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.0,
+        266.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 5020",
+      "alias": "CW5240",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 211,
+      "method": "printed-old-new-table",
+      "centres": [
+        389.0,
+        389.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 5111",
+      "alias": "CW5222",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 211,
+      "method": "printed-old-new-table",
+      "centres": [
+        631.5,
+        631.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 5251",
+      "alias": "CW5225",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 212,
+      "method": "printed-old-new-table",
+      "centres": [
+        262.0,
+        261.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 5261",
+      "alias": "CW5226",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 212,
+      "method": "printed-old-new-table",
+      "centres": [
+        383.5,
+        382.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 5352",
+      "alias": "CW 5227",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 212,
+      "method": "printed-old-new-table",
+      "centres": [
+        505.0,
+        505.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 5365",
+      "alias": "CW5228",
+      "source": "Shrif Ali Hassan/Curtain Wall Catalouge Shrif Ali Hassan.pdf",
+      "sha256": "1d5fc212ed530c2b40fc26b0c3dfd5ec45e11d3d2b7fd9e6b60fed6aeac5bace",
+      "page": 79,
+      "method": "printed-old-new-table",
+      "centres": [
+        622.0,
+        622.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 5366",
+      "alias": "CW5229",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 213,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.5,
+        267.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6001",
+      "alias": "CW5291",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 178,
+      "method": "printed-old-new-table",
+      "centres": [
+        258.5,
+        257.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6002",
+      "alias": "CW5292",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 215,
+      "method": "printed-old-new-table",
+      "centres": [
+        339.5,
+        339.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6012",
+      "alias": "CW5296",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 215,
+      "method": "printed-old-new-table",
+      "centres": [
+        435.5,
+        435.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6013",
+      "alias": "CW5297",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 215,
+      "method": "printed-old-new-table",
+      "centres": [
+        531.0,
+        530.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6023",
+      "alias": "CW5295",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 215,
+      "method": "printed-old-new-table",
+      "centres": [
+        626.5,
+        626.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6042",
+      "alias": "CW5299",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 215,
+      "method": "printed-old-new-table",
+      "centres": [
+        723.0,
+        722.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6111",
+      "alias": "CW5283",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 215,
+      "method": "printed-old-new-table",
+      "centres": [
+        912.5,
+        911.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6255",
+      "alias": "CW5288",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 217,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.5,
+        266.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6101",
+      "alias": "CW6296",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 215,
+      "method": "printed-old-new-table",
+      "centres": [
+        819.0,
+        817.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6265",
+      "alias": "CW5289",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 217,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.5,
+        388.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 9164",
+      "alias": "CW5279",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 223,
+      "method": "printed-old-new-table",
+      "centres": [
+        274.0,
+        274.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 9232",
+      "alias": "CW5276",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 180,
+      "method": "printed-old-new-table",
+      "centres": [
+        369.5,
+        370.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 9465",
+      "alias": "CW5274",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 223,
+      "method": "printed-old-new-table",
+      "centres": [
+        396.0,
+        395.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 9611",
+      "alias": "CW5261",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 223,
+      "method": "printed-old-new-table",
+      "centres": [
+        516.0,
+        516.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 9612",
+      "alias": "CW5263",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 223,
+      "method": "printed-old-new-table",
+      "centres": [
+        638.5,
+        639.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 9623",
+      "alias": "CW5262",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 223,
+      "method": "printed-old-new-table",
+      "centres": [
+        760.0,
+        760.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 9700",
+      "alias": "CW 6270",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 184,
+      "method": "printed-old-new-table",
+      "centres": [
+        506.0,
+        505.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3230",
+      "alias": "SH4531",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 60,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        268.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3250",
+      "alias": "SH4532",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 60,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.5,
+        388.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3700",
+      "alias": "SH 4517",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 63,
+      "method": "printed-old-new-table",
+      "centres": [
+        506.5,
+        506.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3720",
+      "alias": "SH4519",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 63,
+      "method": "printed-old-new-table",
+      "centres": [
+        628.5,
+        629.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4652",
+      "alias": "SH 4537",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 68,
+      "method": "printed-old-new-table",
+      "centres": [
+        632.0,
+        632.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4754",
+      "alias": "SH 4538",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 69,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.5,
+        264.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4764",
+      "alias": "SH 4534",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 69,
+      "method": "printed-old-new-table",
+      "centres": [
+        385.0,
+        385.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5010",
+      "alias": "SH 4551",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 71,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        268.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5120",
+      "alias": "SH4552",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 71,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.5,
+        388.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5130",
+      "alias": "SH 4553",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 72,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        264.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9120",
+      "alias": "SH 4577",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 76,
+      "method": "printed-old-new-table",
+      "centres": [
+        375.0,
+        377.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9630",
+      "alias": "SH4588",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 78,
+      "method": "printed-old-new-table",
+      "centres": [
+        555.5,
+        555.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5140",
+      "alias": "SH4554",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 72,
+      "method": "printed-old-new-table",
+      "centres": [
+        385.0,
+        385.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9570",
+      "alias": "SH4581",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 78,
+      "method": "printed-old-new-table",
+      "centres": [
+        226.5,
+        228.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9910",
+      "alias": "SH 4571",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 78,
+      "method": "printed-old-new-table",
+      "centres": [
+        772.5,
+        774.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6130",
+      "alias": "SH 4560",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 75,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.5,
+        389.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6140",
+      "alias": "SH 4561",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 75,
+      "method": "printed-old-new-table",
+      "centres": [
+        509.0,
+        510.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6142",
+      "alias": "SH4562",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 75,
+      "method": "printed-old-new-table",
+      "centres": [
+        630.0,
+        632.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6110",
+      "alias": "SH 4563",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 75,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.5,
+        267.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6145",
+      "alias": "SH4565",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 75,
+      "method": "printed-old-new-table",
+      "centres": [
+        752.5,
+        753.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6160",
+      "alias": "SH 4568",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 75,
+      "method": "printed-old-new-table",
+      "centres": [
+        874.0,
+        873.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6182",
+      "alias": "SH 4567",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 75,
+      "method": "printed-old-new-table",
+      "centres": [
+        387.5,
+        388.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6180",
+      "alias": "SH 4566",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 75,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.5,
+        268.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6290",
+      "alias": "SH 4569",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 75,
+      "method": "printed-old-new-table",
+      "centres": [
+        510.5,
+        511.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9520",
+      "alias": "SH 4573",
+      "source": "Shrif Ali Hassan/Curtain Wall Catalouge Shrif Ali Hassan.pdf",
+      "sha256": "1d5fc212ed530c2b40fc26b0c3dfd5ec45e11d3d2b7fd9e6b60fed6aeac5bace",
+      "page": 90,
+      "method": "printed-old-new-table",
+      "centres": [
+        306.75,
+        308.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1100",
+      "alias": "SH 4510",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 53,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.5,
+        267.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1130",
+      "alias": "SH 4511",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 53,
+      "method": "printed-old-new-table",
+      "centres": [
+        387.5,
+        388.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1131",
+      "alias": "SH 4513",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 53,
+      "method": "printed-old-new-table",
+      "centres": [
+        510.5,
+        509.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1132",
+      "alias": "SH 4511.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 54,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.5,
+        264.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1138",
+      "alias": "SH 4511.3",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 54,
+      "method": "printed-old-new-table",
+      "centres": [
+        385.5,
+        385.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1150",
+      "alias": "SH 4512",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 54,
+      "method": "printed-old-new-table",
+      "centres": [
+        507.0,
+        507.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1152",
+      "alias": "SH 4512.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 54,
+      "method": "printed-old-new-table",
+      "centres": [
+        628.0,
+        628.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1153",
+      "alias": "SH 4512.3",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 55,
+      "method": "printed-old-new-table",
+      "centres": [
+        268.0,
+        267.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1200",
+      "alias": "SH 4515",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 63,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.5,
+        264.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1230",
+      "alias": "SH 4516",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 63,
+      "method": "printed-old-new-table",
+      "centres": [
+        385.0,
+        385.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1420",
+      "alias": "SH 4514",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 56,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        264.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1520",
+      "alias": "SH 4518",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 56,
+      "method": "printed-old-new-table",
+      "centres": [
+        384.5,
+        385.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 2082",
+      "alias": "SH8045",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 57,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.0,
+        264.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 2102",
+      "alias": "SH8096",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 57,
+      "method": "printed-old-new-table",
+      "centres": [
+        384.5,
+        384.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 2122",
+      "alias": "SH8093",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 58,
+      "method": "printed-old-new-table",
+      "centres": [
+        268.0,
+        267.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4100",
+      "alias": "SH 4521",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 64,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        268.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4112",
+      "alias": "SH4522",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 64,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.5,
+        388.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4122",
+      "alias": "SH 4527",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 65,
+      "method": "printed-old-new-table",
+      "centres": [
+        385.5,
+        384.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4143",
+      "alias": "SH 4524",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 65,
+      "method": "printed-old-new-table",
+      "centres": [
+        507.0,
+        507.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4153",
+      "alias": "SH 4525",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 66,
+      "method": "printed-old-new-table",
+      "centres": [
+        260.0,
+        261.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4220",
+      "alias": "SH4529",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 67,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        265.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4320",
+      "alias": "SH 4547",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 68,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.5,
+        267.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4610",
+      "alias": "SH 4536",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 68,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.5,
+        389.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4620",
+      "alias": "SH 4535",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 68,
+      "method": "printed-old-new-table",
+      "centres": [
+        510.0,
+        511.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4810",
+      "alias": "SH 4539",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 70,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.5,
+        268.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5190",
+      "alias": "SH4586",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 73,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.0,
+        389.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5170",
+      "alias": "SH4585",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 73,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.0,
+        268.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5330",
+      "alias": "SH 4558",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 74,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.5,
+        264.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5340",
+      "alias": "SH 4559",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 74,
+      "method": "printed-old-new-table",
+      "centres": [
+        385.0,
+        385.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9210",
+      "alias": "SH 4579",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 76,
+      "method": "printed-old-new-table",
+      "centres": [
+        498.0,
+        498.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9240",
+      "alias": "SH 4589",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 76,
+      "method": "printed-old-new-table",
+      "centres": [
+        619.5,
+        620.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9410",
+      "alias": "SH 4544",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 56,
+      "method": "printed-old-new-table",
+      "centres": [
+        660.5,
+        661.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9420",
+      "alias": "SH 4545",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 56,
+      "method": "printed-old-new-table",
+      "centres": [
+        760.0,
+        761.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9430",
+      "alias": "SH4583",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 76,
+      "method": "printed-old-new-table",
+      "centres": [
+        739.5,
+        740.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9610",
+      "alias": "SH 4572",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 78,
+      "method": "printed-old-new-table",
+      "centres": [
+        336.5,
+        336.75
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9620",
+      "alias": "SH4578",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 78,
+      "method": "printed-old-new-table",
+      "centres": [
+        447.0,
+        446.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9810",
+      "alias": "SH 4582",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 78,
+      "method": "printed-old-new-table",
+      "centres": [
+        664.5,
+        665.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 1130",
+      "alias": "SH 4511.1",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 59,
+      "method": "printed-old-new-table",
+      "centres": [
+        276.5,
+        277.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 1150",
+      "alias": "SH 4512.1",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 79,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        266.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 1152",
+      "alias": "SH 4512.21",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 59,
+      "method": "printed-old-new-table",
+      "centres": [
+        477.0,
+        477.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 1420",
+      "alias": "SH 4514.1",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 79,
+      "method": "printed-old-new-table",
+      "centres": [
+        509.0,
+        510.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 1520",
+      "alias": "SH 4518.1",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 79,
+      "method": "printed-old-new-table",
+      "centres": [
+        631.0,
+        631.75
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 4112",
+      "alias": "SH4523",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 81,
+      "method": "printed-old-new-table",
+      "centres": [
+        389.0,
+        388.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 4122",
+      "alias": "SH 4528",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 81,
+      "method": "printed-old-new-table",
+      "centres": [
+        631.5,
+        632.0
+      ]
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 2062",
+      "alias": "TG6045",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 93,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.5,
+        388.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1020",
+      "alias": "J 1027",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 113,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        267.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1320",
+      "alias": "J1028",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 114,
+      "method": "printed-old-new-table",
+      "centres": [
+        262.0,
+        262.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1350",
+      "alias": "J1026",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 115,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        267.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1352",
+      "alias": "J1026.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 115,
+      "method": "printed-old-new-table",
+      "centres": [
+        386.0,
+        388.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1420",
+      "alias": "J1031",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 114,
+      "method": "printed-old-new-table",
+      "centres": [
+        380.5,
+        383.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1450",
+      "alias": "J1025",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 116,
+      "method": "printed-old-new-table",
+      "centres": [
+        262.5,
+        264.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1452",
+      "alias": "J1025.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 116,
+      "method": "printed-old-new-table",
+      "centres": [
+        382.5,
+        384.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2030",
+      "alias": "J1012",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 85,
+      "method": "printed-old-new-table",
+      "centres": [
+        353.0,
+        353.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2320",
+      "alias": "J1038",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 119,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        267.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2352",
+      "alias": "J1037.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 120,
+      "method": "printed-old-new-table",
+      "centres": [
+        262.5,
+        263.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2452",
+      "alias": "J1035.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 122,
+      "method": "printed-old-new-table",
+      "centres": [
+        386.5,
+        388.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2453",
+      "alias": "J1035.3",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 122,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.0,
+        266.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2520",
+      "alias": "J1029",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 123,
+      "method": "printed-old-new-table",
+      "centres": [
+        289.0,
+        291.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2820",
+      "alias": "J1039",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 124,
+      "method": "printed-old-new-table",
+      "centres": [
+        261.5,
+        263.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4110",
+      "alias": "J1040",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 93,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.0,
+        263.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4113",
+      "alias": "J1040.3",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 93,
+      "method": "printed-old-new-table",
+      "centres": [
+        363.0,
+        363.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4214",
+      "alias": "J1044",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 93,
+      "method": "printed-old-new-table",
+      "centres": [
+        565.0,
+        565.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4220",
+      "alias": "J1043",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 93,
+      "method": "printed-old-new-table",
+      "centres": [
+        666.0,
+        666.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4120",
+      "alias": "J1042",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 93,
+      "method": "printed-old-new-table",
+      "centres": [
+        464.0,
+        464.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4224",
+      "alias": "J1045",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 93,
+      "method": "printed-old-new-table",
+      "centres": [
+        765.5,
+        765.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4424",
+      "alias": "J1045.1",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 126,
+      "method": "printed-old-new-table",
+      "centres": [
+        383.0,
+        384.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4141",
+      "alias": "J1048",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 126,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.0,
+        263.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 5140",
+      "alias": "J1078",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 126,
+      "method": "printed-old-new-table",
+      "centres": [
+        506.0,
+        507.0
+      ]
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2337",
+      "alias": "T8432.7",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 133,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.0,
+        267.0
+      ]
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2357",
+      "alias": "T8433.7",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 100,
+      "method": "printed-old-new-table",
+      "centres": [
+        365.0,
+        365.0
+      ]
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2420",
+      "alias": "T8438",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 134,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        264.0
+      ]
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2437",
+      "alias": "T 8436.7",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 135,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        265.5
+      ]
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2457",
+      "alias": "T8435.7",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 136,
+      "method": "printed-old-new-table",
+      "centres": [
+        262.5,
+        263.5
+      ]
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2820",
+      "alias": "T8439",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 137,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        266.0
+      ]
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4217",
+      "alias": "T8440.7",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 138,
+      "method": "printed-old-new-table",
+      "centres": [
+        261.0,
+        261.5
+      ]
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4227",
+      "alias": "T8442.7",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 138,
+      "method": "printed-old-new-table",
+      "centres": [
+        382.5,
+        383.0
+      ]
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 9100",
+      "alias": "T8480",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 139,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.0,
+        267.5
+      ]
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 9210",
+      "alias": "T8491",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 139,
+      "method": "printed-old-new-table",
+      "centres": [
+        386.5,
+        388.5
+      ]
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 9517",
+      "alias": "T8450",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 139,
+      "method": "printed-old-new-table",
+      "centres": [
+        510.0,
+        510.0
+      ]
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 9610",
+      "alias": "T8495",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 139,
+      "method": "printed-old-new-table",
+      "centres": [
+        631.5,
+        632.5
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 2220",
+      "alias": "SH8020",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 143,
+      "method": "printed-old-new-table",
+      "centres": [
+        268.0,
+        267.0
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 2420",
+      "alias": "SH8022",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 143,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.0,
+        388.5
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 3220",
+      "alias": "SH8030",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 144,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        263.5
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 2620",
+      "alias": "SH 8023",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 143,
+      "method": "printed-old-new-table",
+      "centres": [
+        509.5,
+        510.0
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 3420",
+      "alias": "SH 8032",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 144,
+      "method": "printed-old-new-table",
+      "centres": [
+        385.0,
+        385.0
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 3620",
+      "alias": "SH 8033",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 144,
+      "method": "printed-old-new-table",
+      "centres": [
+        507.0,
+        506.0
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 9240",
+      "alias": "SH 8036",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 144,
+      "method": "printed-old-new-table",
+      "centres": [
+        628.0,
+        628.5
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 9610",
+      "alias": "SH 8088",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 144,
+      "method": "printed-old-new-table",
+      "centres": [
+        749.0,
+        749.5
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 4110",
+      "alias": "SH 8040",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 112,
+      "method": "printed-old-new-table",
+      "centres": [
+        258.0,
+        258.0
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 4310",
+      "alias": "SH 8050",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 112,
+      "method": "printed-old-new-table",
+      "centres": [
+        358.5,
+        358.5
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 4510",
+      "alias": "SH 8060",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 112,
+      "method": "printed-old-new-table",
+      "centres": [
+        459.0,
+        459.5
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 4420",
+      "alias": "SH 8052",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 112,
+      "method": "printed-old-new-table",
+      "centres": [
+        559.5,
+        560.0
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 4620",
+      "alias": "SH 8062",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 112,
+      "method": "printed-old-new-table",
+      "centres": [
+        660.0,
+        660.5
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 5220",
+      "alias": "SH 8072",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 112,
+      "method": "printed-old-new-table",
+      "centres": [
+        761.0,
+        761.0
+      ]
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 5210",
+      "alias": "SH 8070",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 112,
+      "method": "printed-old-new-table",
+      "centres": [
+        861.0,
+        861.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1020",
+      "alias": "TG6027",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 155,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.0,
+        267.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1130",
+      "alias": "TG 6013",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 155,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.5,
+        388.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1150",
+      "alias": "TG6015",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 155,
+      "method": "printed-old-new-table",
+      "centres": [
+        510.0,
+        510.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1320",
+      "alias": "TG6028",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 155,
+      "method": "printed-old-new-table",
+      "centres": [
+        632.5,
+        632.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1330",
+      "alias": "TG 6022",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 156,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.5,
+        263.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1350",
+      "alias": "TG 6026",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 156,
+      "method": "printed-old-new-table",
+      "centres": [
+        385.5,
+        384.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1420",
+      "alias": "TG6023",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 156,
+      "method": "printed-old-new-table",
+      "centres": [
+        507.0,
+        506.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1430",
+      "alias": "TG 6024",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 157,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.0,
+        267.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1432",
+      "alias": "TG6020",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 157,
+      "method": "printed-old-new-table",
+      "centres": [
+        389.0,
+        388.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1450",
+      "alias": "TG 6025",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 156,
+      "method": "printed-old-new-table",
+      "centres": [
+        628.0,
+        628.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1452",
+      "alias": "TG 6025.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 157,
+      "method": "printed-old-new-table",
+      "centres": [
+        510.0,
+        510.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1553",
+      "alias": "TG 6019.3",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 157,
+      "method": "printed-old-new-table",
+      "centres": [
+        632.5,
+        632.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1820",
+      "alias": "TG 6038",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 158,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        264.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1920",
+      "alias": "TG 6082",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 158,
+      "method": "printed-old-new-table",
+      "centres": [
+        384.0,
+        385.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1930",
+      "alias": "TG 6083",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 158,
+      "method": "printed-old-new-table",
+      "centres": [
+        507.0,
+        507.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2320",
+      "alias": "TG6031",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 159,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        267.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2352",
+      "alias": "TG 6033.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 160,
+      "method": "printed-old-new-table",
+      "centres": [
+        262.5,
+        262.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2353",
+      "alias": "TG 6033.3",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 122,
+      "method": "printed-old-new-table",
+      "centres": [
+        357.5,
+        357.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2410",
+      "alias": "TG6035",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 161,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.5,
+        267.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2432",
+      "alias": "TG 6036.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 162,
+      "method": "printed-old-new-table",
+      "centres": [
+        262.5,
+        262.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2452",
+      "alias": "TG 6037.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 161,
+      "method": "printed-old-new-table",
+      "centres": [
+        510.0,
+        510.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2453",
+      "alias": "TG6037.3",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 160,
+      "method": "printed-old-new-table",
+      "centres": [
+        384.0,
+        384.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2520",
+      "alias": "TG6029",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 162,
+      "method": "printed-old-new-table",
+      "centres": [
+        384.0,
+        384.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2820",
+      "alias": "TG6039",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 162,
+      "method": "printed-old-new-table",
+      "centres": [
+        505.5,
+        505.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4110",
+      "alias": "TG6040",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 163,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        264.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4113",
+      "alias": "TG 6040.3",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 163,
+      "method": "printed-old-new-table",
+      "centres": [
+        385.5,
+        384.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4220",
+      "alias": "TG 6042",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 163,
+      "method": "printed-old-new-table",
+      "centres": [
+        506.5,
+        506.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4420",
+      "alias": "TG 6042.1",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 164,
+      "method": "printed-old-new-table",
+      "centres": [
+        353.0,
+        353.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 5110",
+      "alias": "TG 6070",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 127,
+      "method": "printed-old-new-table",
+      "centres": [
+        359.0,
+        358.25
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 9210",
+      "alias": "TG6091",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 165,
+      "method": "printed-old-new-table",
+      "centres": [
+        256.5,
+        257.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 9510",
+      "alias": "TG6050",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 165,
+      "method": "printed-old-new-table",
+      "centres": [
+        358.5,
+        358.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 9610",
+      "alias": "TG 6095",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 165,
+      "method": "printed-old-new-table",
+      "centres": [
+        459.5,
+        459.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 9710",
+      "alias": "TG 6055",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 165,
+      "method": "printed-old-new-table",
+      "centres": [
+        560.0,
+        561.0
+      ]
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 1336",
+      "alias": "N5522.6",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 169,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.5,
+        268.5
+      ]
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 1456",
+      "alias": "N5526.6",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 170,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        264.5
+      ]
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 4216",
+      "alias": "N5540.6",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 172,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        263.5
+      ]
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 9510",
+      "alias": "N5550",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 172,
+      "method": "printed-old-new-table",
+      "centres": [
+        384.5,
+        384.5
+      ]
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 9610",
+      "alias": "N5595",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 172,
+      "method": "printed-old-new-table",
+      "centres": [
+        505.0,
+        506.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1206",
+      "alias": "CW6215",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 175,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.0,
+        267.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1207",
+      "alias": "CW6216",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 175,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.0,
+        388.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1209",
+      "alias": "CW6217",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 176,
+      "method": "printed-old-new-table",
+      "centres": [
+        262.5,
+        262.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1210",
+      "alias": "CW 6218",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 176,
+      "method": "printed-old-new-table",
+      "centres": [
+        384.0,
+        384.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1212",
+      "alias": "CW6219",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 177,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.5,
+        267.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1504",
+      "alias": "CW6234",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 178,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        263.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1506",
+      "alias": "CW6235",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 178,
+      "method": "printed-old-new-table",
+      "centres": [
+        384.0,
+        384.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1507",
+      "alias": "CW6236",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 178,
+      "method": "printed-old-new-table",
+      "centres": [
+        507.0,
+        507.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 4006",
+      "alias": "CW 6285",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 179,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.0,
+        268.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 4007",
+      "alias": "CW6286",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 179,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.5,
+        388.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 4009",
+      "alias": "CW6287",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 179,
+      "method": "printed-old-new-table",
+      "centres": [
+        510.0,
+        509.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 4010",
+      "alias": "CW6288",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 179,
+      "method": "printed-old-new-table",
+      "centres": [
+        632.0,
+        633.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 4012",
+      "alias": "CW6289",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 180,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.5,
+        264.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 5011",
+      "alias": "CW6221",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 181,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        266.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 5121",
+      "alias": "CW6222",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 144,
+      "method": "printed-old-new-table",
+      "centres": [
+        377.5,
+        376.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 5272",
+      "alias": "CW6224",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 181,
+      "method": "printed-old-new-table",
+      "centres": [
+        510.0,
+        509.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 5426",
+      "alias": "CW 6229",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 181,
+      "method": "printed-old-new-table",
+      "centres": [
+        631.5,
+        632.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6417",
+      "alias": "CW6243",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 182,
+      "method": "printed-old-new-table",
+      "centres": [
+        263.0,
+        262.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6419",
+      "alias": "CW6245",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 182,
+      "method": "printed-old-new-table",
+      "centres": [
+        383.5,
+        384.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6427",
+      "alias": "CW6244",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 182,
+      "method": "printed-old-new-table",
+      "centres": [
+        506.0,
+        505.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6429",
+      "alias": "CW6246",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 182,
+      "method": "printed-old-new-table",
+      "centres": [
+        627.5,
+        627.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6436",
+      "alias": "CW6253",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 183,
+      "method": "printed-old-new-table",
+      "centres": [
+        267.0,
+        267.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6447",
+      "alias": "CW6254",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 183,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.0,
+        389.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6488",
+      "alias": "CW 6256",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 183,
+      "method": "printed-old-new-table",
+      "centres": [
+        510.5,
+        510.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 4612",
+      "alias": "CW 6291",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 184,
+      "method": "printed-old-new-table",
+      "centres": [
+        261.5,
+        262.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 9703",
+      "alias": "CW 6271",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 184,
+      "method": "printed-old-new-table",
+      "centres": [
+        626.5,
+        627.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 9169",
+      "alias": "CW6276",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 184,
+      "method": "printed-old-new-table",
+      "centres": [
+        383.5,
+        384.0
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 9826",
+      "alias": "CW 6294",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 184,
+      "method": "printed-old-new-table",
+      "centres": [
+        748.0,
+        748.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 9246",
+      "alias": "CW6292",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 185,
+      "method": "printed-old-new-table",
+      "centres": [
+        266.5,
+        267.5
+      ]
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 9816",
+      "alias": "CW6293",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 185,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.5,
+        388.5
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 002 1200",
+      "alias": "SH 8087",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 239,
+      "method": "printed-old-new-table",
+      "centres": [
+        302.0,
+        301.0
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1300",
+      "alias": "SH 8083",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 239,
+      "method": "printed-old-new-table",
+      "centres": [
+        403.0,
+        402.75
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1302",
+      "alias": "SH 8083.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 239,
+      "method": "printed-old-new-table",
+      "centres": [
+        506.0,
+        505.0
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1303",
+      "alias": "SH 8083.3",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 239,
+      "method": "printed-old-new-table",
+      "centres": [
+        607.0,
+        606.5
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1304",
+      "alias": "SH 8083.4",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 239,
+      "method": "printed-old-new-table",
+      "centres": [
+        707.5,
+        707.0
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1305",
+      "alias": "SH8083.5",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 239,
+      "method": "printed-old-new-table",
+      "centres": [
+        810.0,
+        810.0
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1500",
+      "alias": "SH8085",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 240,
+      "method": "printed-old-new-table",
+      "centres": [
+        252.5,
+        253.5
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1503",
+      "alias": "SH 8085.3",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 240,
+      "method": "printed-old-new-table",
+      "centres": [
+        457.0,
+        456.5
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1504",
+      "alias": "SH 8085.4",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 240,
+      "method": "printed-old-new-table",
+      "centres": [
+        559.0,
+        558.5
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1505",
+      "alias": "SH 8085.5",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 240,
+      "method": "printed-old-new-table",
+      "centres": [
+        660.0,
+        660.0
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1700",
+      "alias": "SH 8086",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 240,
+      "method": "printed-old-new-table",
+      "centres": [
+        758.0,
+        758.5
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1703",
+      "alias": "SH 8086.3",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 196,
+      "method": "printed-old-new-table",
+      "centres": [
+        507.0,
+        507.0
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1705",
+      "alias": "SH 8086.5",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 196,
+      "method": "printed-old-new-table",
+      "centres": [
+        708.0,
+        708.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 9110",
+      "alias": "SH 4574",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 76,
+      "method": "printed-old-new-table",
+      "centres": [
+        256.0,
+        256.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 4121",
+      "alias": "SH 4549.1",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 81,
+      "method": "printed-old-new-table",
+      "centres": [
+        509.5,
+        509.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1130",
+      "alias": "J1013",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 113,
+      "method": "printed-old-new-table",
+      "centres": [
+        387.5,
+        388.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2420",
+      "alias": "J1032",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 119,
+      "method": "printed-old-new-table",
+      "centres": [
+        388.0,
+        388.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2432",
+      "alias": "J1033.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 120,
+      "method": "printed-old-new-table",
+      "centres": [
+        384.0,
+        385.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 6180",
+      "alias": "J1062",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 127,
+      "method": "printed-old-new-table",
+      "centres": [
+        351.0,
+        353.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 9210",
+      "alias": "J1091",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 127,
+      "method": "printed-old-new-table",
+      "centres": [
+        451.5,
+        453.25
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 6120",
+      "alias": "J1061",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 127,
+      "method": "printed-old-new-table",
+      "centres": [
+        250.0,
+        252.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 9510",
+      "alias": "J1050",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 127,
+      "method": "printed-old-new-table",
+      "centres": [
+        553.0,
+        555.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 9514",
+      "alias": "J1052",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 127,
+      "method": "printed-old-new-table",
+      "centres": [
+        653.5,
+        654.5
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 9610",
+      "alias": "J1095",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 127,
+      "method": "printed-old-new-table",
+      "centres": [
+        752.5,
+        755.0
+      ]
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 9910",
+      "alias": "J1090",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 127,
+      "method": "printed-old-new-table",
+      "centres": [
+        854.5,
+        856.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2420",
+      "alias": "TG 6035.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 161,
+      "method": "printed-old-new-table",
+      "centres": [
+        387.5,
+        388.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4310",
+      "alias": "TG 6040.1",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 164,
+      "method": "printed-old-new-table",
+      "centres": [
+        252.0,
+        252.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 9910",
+      "alias": "TG6090",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 165,
+      "method": "printed-old-new-table",
+      "centres": [
+        662.5,
+        662.5
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1100",
+      "alias": "SH 8081",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 239,
+      "method": "printed-old-new-table",
+      "centres": [
+        203.0,
+        203.25
+      ]
+    }
+  ],
+  "conflicts": [
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1218",
+      "alias": "CW5220",
+      "source": "Shrif Ali Hassan/Curtain Wall Catalouge Shrif Ali Hassan.pdf",
+      "sha256": "1d5fc212ed530c2b40fc26b0c3dfd5ec45e11d3d2b7fd9e6b60fed6aeac5bace",
+      "page": 63,
+      "method": "printed-old-new-table",
+      "centres": [
+        306.5,
+        307.0
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1121",
+      "alias": "CW5220.1",
+      "source": "Shrif Ali Hassan/Curtain Wall Catalouge Shrif Ali Hassan.pdf",
+      "sha256": "1d5fc212ed530c2b40fc26b0c3dfd5ec45e11d3d2b7fd9e6b60fed6aeac5bace",
+      "page": 63,
+      "method": "printed-old-new-table",
+      "centres": [
+        412.5,
+        412.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4010",
+      "alias": "SH 4548",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 46,
+      "method": "printed-old-new-table",
+      "centres": [
+        276.5,
+        277.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4121",
+      "alias": "SH 4549",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 46,
+      "method": "printed-old-new-table",
+      "centres": [
+        578.0,
+        578.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 4121",
+      "alias": "SH 4549",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 61,
+      "method": "printed-old-new-table",
+      "centres": [
+        357.0,
+        357.5
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 5220",
+      "alias": "TG6072",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 127,
+      "method": "printed-old-new-table",
+      "centres": [
+        459.5,
+        459.25
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1268",
+      "alias": "CW5220",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 159,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.5,
+        263.5
+      ]
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1171",
+      "alias": "CW5220.1",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 159,
+      "method": "printed-old-new-table",
+      "centres": [
+        365.0,
+        365.0
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1502",
+      "alias": "SH 8085.2",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 195,
+      "method": "printed-old-new-table",
+      "centres": [
+        411.0,
+        410.5
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 001 1702",
+      "alias": "SH 8086.2",
+      "source": "Shrif Ali Hassan/كتالوج المجمع 2022.pdf",
+      "sha256": "e420ffb1f58d487582c6e3996317ea66014e21e1d36396fefbdff1686bfe8d1f",
+      "page": 196,
+      "method": "printed-old-new-table",
+      "centres": [
+        406.5,
+        405.5
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4121",
+      "alias": "SH 4549",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 65,
+      "method": "printed-old-new-table",
+      "centres": [
+        264.0,
+        264.0
+      ]
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 4010",
+      "alias": "SH 4548",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 81,
+      "method": "printed-old-new-table",
+      "centres": [
+        268.0,
+        268.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 5110",
+      "alias": "TG6072",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 164,
+      "method": "printed-old-new-table",
+      "centres": [
+        454.5,
+        455.0
+      ]
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 5220",
+      "alias": "TG6072",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 164,
+      "method": "printed-old-new-table",
+      "centres": [
+        556.5,
+        556.0
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 002 1502",
+      "alias": "SH 8085.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 240,
+      "method": "printed-old-new-table",
+      "centres": [
+        355.0,
+        354.0
+      ]
+    },
+    {
+      "system": "Sherif shared profiles",
+      "code": "9 002 1702",
+      "alias": "SH 8086.2",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 240,
+      "method": "printed-old-new-table",
+      "centres": [
+        858.5,
+        857.5
+      ]
+    }
+  ]
+}

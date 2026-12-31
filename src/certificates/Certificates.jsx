@@ -1,3 +1,9 @@
+import {useCardOutput,collectCards,cardScope,customerChoices} from '../card-output.jsx'
+import {useCardView} from '../card-view.jsx'
+import {RecordCard,CardAction} from '../document-cards.jsx'
+import {useSectionBack} from '../workspace-trail.jsx'
+import {ArrowUpRight,FileCheck2,SlidersHorizontal,Files,Trash2,Pencil} from 'lucide-react'
+import {fetchOutput} from './CertificatePreview.jsx'
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BarChart3, ClipboardList, Plus, Settings2, WalletCards } from "lucide-react";
 import CertificateEditor from "./CertificateEditor.jsx";
@@ -14,7 +20,7 @@ function directCertificateId() {
   return /^[1-9]\d{0,12}$/.test(value || "") ? value : null;
 }
 
-export default function ProgressCertificates({ api, apiBase, session, access, uiLanguage, defaultReportLanguage, refreshKey, onAccessChanged, saveNativeReport, shareNativeReport }) {
+export default function ProgressCertificates({ destination,active=true,api, apiBase, session, access, uiLanguage, defaultReportLanguage, refreshKey, onAccessChanged, saveNativeReport, shareNativeReport }) {
   const request = useCertificateApi(api, session);
   const t = useCallback((ar, en) => uiLanguage === "en" ? en : ar, [uiLanguage]);
   const [tab, setTab] = useState("open");
@@ -22,7 +28,14 @@ export default function ProgressCertificates({ api, apiBase, session, access, ui
   const [editorBusy, setEditorBusy] = useState(false);
   const [listVersion, setListVersion] = useState(0);
   const [listProject, setListProject] = useState(null);
+  useEffect(()=>{if(destination){
+    setListProject(destination.project||null)
+    if(destination.certId&&!dirtyRef.current&&!editorBusy){if(editor.id!==destination.certId)open(destination.certId);return}
+    if(!dirtyRef.current&&!editorBusy&&editor.mounted&&!directCertificateId())resetEditor()
+    else if(!dirtyRef.current)setTab("open")
+  }},[destination])
   const dirtyRef = useRef(false);
+  const discardRef=useRef(null);
   const detailsRef = useRef(null);
   const searchRef = useRef(null);
   const can = (value) => access?.capabilities?.includes(value);
@@ -39,14 +52,15 @@ export default function ProgressCertificates({ api, apiBase, session, access, ui
     if (tab === "collections" && !access?.capabilities?.includes("view_collections")) setTab("open");
   }, [access?.capabilities, tab]);
 
-  function open(id) {
+  function open(id,action=null) {
     if (editorBusy) return;
     if (id && String(id) === String(editor.id)) {
       detailsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
       return;
     }
     if (dirtyRef.current && !window.confirm(t("توجد تعديلات غير محفوظة. هل تريد فتح سجل آخر؟", "There are unsaved changes. Open another record?"))) return;
-    setEditor((current) => ({ id: id || null, record: null, generation: current.generation + 1, mounted: true }));
+    if(dirtyRef.current)discardRef.current?.()
+    setEditor((current) => ({ id: id || null, action, record: null, generation: current.generation + 1, mounted: true }));
     if (!id) clearCertificateAddress();
     setTab(id ? "open" : "new");
     if (id) requestAnimationFrame(() => detailsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -60,6 +74,7 @@ export default function ProgressCertificates({ api, apiBase, session, access, ui
   }
 
   function resetEditor() {
+    discardRef.current?.()
     dirtyRef.current = false;
     setEditorBusy(false);
     setEditor((current) => ({ id: null, record: null, generation: current.generation + 1, mounted: false }));
@@ -75,19 +90,23 @@ export default function ProgressCertificates({ api, apiBase, session, access, ui
   }
 
   function select(next) {
+    if(next==="open"&&editor.mounted)return closeEditor()
     if (next === "new" && (!editor.mounted || editor.id)) return open(null);
     setTab(next);
   }
 
+  const showingEditor=editor.mounted&&tab===(editor.id?'open':'new')
+  const currentLabel=editor.record||certificate.data
+  useSectionBack(showingEditor?(editor.id?t('مستخلص','Certificate')+' '+(currentLabel?.certificate_number??currentLabel?.official_number??currentLabel?.legacy_number??t('مسودة','Draft')):t('مستخلص جديد','New certificate')):tab!=='open'?t(...(available.find(i=>i.id===tab)?.title||['',''])):null,()=>showingEditor?closeEditor():setTab('open'))
   return <div className="pc-workspace" dir={uiLanguage === "en" ? "ltr" : "rtl"}>
     <nav className="pc-tabs" aria-label={t("قسم المستخلصات والتحصيلات", "Progress Certificates & Collections")}>
       {available.map(({ id, title, Icon }) => <button key={id} type="button" aria-pressed={tab === id} disabled={id === "new" && editorBusy} onClick={() => select(id)}><Icon size={17} />{t(...title)}</button>)}
     </nav>
-    <div hidden={tab !== "open"}><CertificateList request={request} revision={`${refreshKey}/${listVersion}`} t={t} locale={uiLanguage} selectedId={editor.id} searchRef={searchRef} onOpen={open} project={listProject} setProject={setListProject} /></div>
+    <div hidden={tab !== "open"||showingEditor}><CertificateList can={can} canDelete={access?.can_delete_documents} customer={destination?.customer} key={String(destination?.customer?.id)+'/'+destination?.project?.id} active={active&&tab==='open'} customerId={destination?.customer?.id} request={request} revision={`${refreshKey}/${listVersion}`} t={t} locale={uiLanguage} selectedId={editor.id} searchRef={searchRef} onOpen={open} project={listProject} setProject={setListProject} /></div>
     {editor.mounted && <div ref={detailsRef} hidden={tab !== (editor.id ? "open" : "new")}>
       <Problem error={certificate.error} t={t} />
       {certificate.pending && <div className="pc-panel" role="status">{t("جارٍ تحميل المستخلص…", "Loading certificate…")}</div>}
-      {(editor.record || !editor.id || certificate.data) && <CertificateEditor key={editor.generation} initial={editor.record || certificate.data} request={request} apiBase={apiBase} session={session}
+      {(editor.record || !editor.id || certificate.data) && <CertificateEditor discardRef={discardRef} recoveryScope={[destination?.customer?.id,destination?.project?.id,destination?.certId].join(':')} initialAction={editor.action} key={editor.generation} initial={editor.record || certificate.data} request={request} apiBase={apiBase} session={session}
         access={access} t={t} locale={uiLanguage} defaultReportLanguage={defaultReportLanguage} dirtyRef={dirtyRef}
         onChange={(saved) => {
           setListVersion((version) => version + 1);
@@ -101,7 +120,7 @@ export default function ProgressCertificates({ api, apiBase, session, access, ui
           resetEditor();
           setListVersion((version) => version+1);
         }}
-        onBackToSearch={editor.id ? () => searchRef.current?.focus() : undefined} />}
+        onBackToSearch={editor.id ? closeEditor : undefined} />}
     </div>}
     {tab === "collections" && can("view_collections") && <Collections request={request} canEdit={can("manage_collections")} canDelete={access.can_delete_documents} locale={uiLanguage} t={t} onAccessChanged={onAccessChanged} />}
     {tab === "reports" && <Reports request={request} t={t} locale={uiLanguage} onOpen={(project) => { setListProject(project); setTab("open"); }} />}
@@ -109,31 +128,55 @@ export default function ProgressCertificates({ api, apiBase, session, access, ui
   </div>;
 }
 
-function CertificateList({ request, revision, t, locale, project, setProject, selectedId, searchRef, onOpen }) {
+function CertificateList({ can,canDelete,customer,active,customerId,request, revision, t, locale, project, setProject, selectedId, searchRef, onOpen }) {
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const view=useCardView('certificates',t,['newest','oldest','project','customer']);
   const [page, setPage] = useState(1);
   const query = useDebounce(search);
-  const results = useResource(request, `/${queryString({ project_id: project?.id, status, q: query, page, limit: pageSize })}`, revision);
+  const results = useResource(request, active?`/${queryString({ cards:1,customer_id:customerId,project_id: project?.id, card_sort:view.sort,status:view.filter, q: query, page, limit: pageSize })}`:null, revision);
   const items = results.data?.items || [];
+  const output=useCardOutput({t,kind:'certificate',enabled:can('export'),scope:cardScope(customer,project),choices:customerChoices(items),
+    all:(selected,signal)=>collectCards(page=>request('/'+queryString({customer_id:selected.id,project_id:project?.id,page,limit:pageSize})),signal),
+    async load(item,format,signal,{apiBase,session}){
+      const file=await fetchOutput({apiBase,session,certificate:item,resource:format==='pdf'?'preview':'xlsx',
+        variant:'customer',options:{saved:true},signal})
+      const suffix=item.status==='draft'||!item.certificate_number&&!item.official_number&&!item.legacy_number?' - '+item.id:''
+      return {...file,filename:file.filename.replace(/\.(pdf|xlsx)$/i,suffix+'.$1'),customerName:item.customer_name,projectName:item.project_name}
+    }})
   return <section className="pc-panel pc-stack">
     <h2>{t("عرض المستخلص", "Open Certificates")}</h2>
     <div className="pc-form">
       <Field label={t("بحث", "Search")}><input ref={searchRef} dir="auto" value={search} placeholder={t("العميل أو المشروع أو الرقم", "Customer, project, or number")} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></Field>
       <ProjectPicker request={request} t={t} value={project} onSelect={(value) => { setProject(value); setPage(1); }} />
-      <Field label={t("الحالة", "Status")}><select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="">{t("كل الحالات", "All statuses")}</option>{statuses.map((key) => <option value={key} key={key}>{t(...statusLabel(key))}</option>)}</select></Field>
     </div>
+    {view.tools(statuses.map(key=>[key,t(...statusLabel(key))]),()=>setPage(1))}
+    {output.controls}
     <Problem error={results.error} t={t} />
     {results.pending && <p className="pc-empty" role="status">{t("جارٍ تحميل المستخلصات…", "Loading certificates…")}</p>}
     {results.data && <>
-      <div className="pc-table-scroll"><table className="pc-table">
-        <thead><tr><th>{t("المستخلص", "Certificate")}</th><th>{t("العميل", "Customer")}</th><th>{t("المشروع", "Project")}</th><th>{t("تاريخ قطع الأعمال", "Work cutoff")}</th><th>{t("الحالة", "Status")}</th><th>{t("قيمة الأعمال", "Work value")}</th></tr></thead>
-        <tbody>{items.map((item) => <tr key={item.id}>
-          <th scope="row"><button type="button" className="pc-name" aria-current={String(selectedId) === String(item.id) ? "true" : undefined} onClick={() => onOpen(item.id)}><bdi>{item.certificate_number ?? item.official_number ?? item.legacy_number ?? t("مسودة", "Draft")}</bdi>{item.revision > 1 && <span className="pc-caption">{t("مراجعة", "Rev.")} <bdi>{item.revision}</bdi></span>}</button></th>
-          <td><bdi>{item.customer_name}</bdi></td><td><bdi>{item.project_name}</bdi></td><td><bdi>{item.work_to || "—"}</bdi></td><td><Status t={t} value={item.status} /></td>
-          <td><Money value={item.current} locale={locale} currency={item.header?.currency} /></td>
-        </tr>)}</tbody>
-      </table>{!items.length && <p className="pc-empty">{t("لا توجد مستخلصات تطابق البحث.", "No certificates match this search.")}</p>}</div>
+
+      <div className="ec-records" data-layout={view.layout}>{items.map(item=>{
+        const number=item.certificate_number??item.official_number??item.legacy_number??t('مسودة','Draft')
+        const edit=item.status==='draft'&&can('edit_draft')
+        return <RecordCard key={item.id} id={item.id} icon={FileCheck2}
+          number={t('مستخلص','Certificate')+' '+number+(item.revision>1?' · R'+item.revision:'')}
+          title={item.project_name} subtitle={item.customer_name} status={<Status t={t} value={item.status}/>}
+          onOpen={()=>output.enabled?output.preview(item):onOpen(item.id)} actions={<>
+            <CardAction primary icon={edit?Pencil:ArrowUpRight} label={edit?t('تعديل','Edit'):t('فتح','Open')} onClick={()=>onOpen(item.id)}/>
+            {can('export')&&<>
+              <CardAction icon={SlidersHorizontal} label={t('إعدادات الإخراج','Report settings')} onClick={()=>onOpen(item.id,'normal')}/>
+              <CardAction icon={Files} label="ISO-IPC" onClick={()=>onOpen(item.id,'iso')}/>
+              {output.actions(item)}
+            </>}
+            {canDelete&&<CardAction danger icon={Trash2} label={t('حذف المستخلص أو ملفاته','Delete certificate or its files')} onClick={()=>onOpen(item.id,'delete')}/>}
+          </>}>
+          <div className="ec-record-data"><span><small>{t('تاريخ قطع الأعمال','Work cutoff')}</small><bdi>{item.work_to||'—'}</bdi></span>
+            <span><small>{t('قيمة الأعمال','Work value')}</small><strong>{item.current!=null?<Money value={item.current} locale={locale} currency={item.header?.currency}/>:'—'}</strong></span></div>
+          {item.cumulative_payable!=null&&<div className="ec-record-data"><small>{t("إجمالي الرصيد المستحق للسداد","Total balance payable")}</small><strong><Money value={item.cumulative_payable} locale={locale} currency={item.header?.currency}/></strong></div>}
+
+        </RecordCard>
+      })}</div>
+      {!items.length&&<p className="pc-empty">{t("لا توجد مستخلصات تطابق البحث.", "No certificates match this search.")}</p>}
       <div className="pc-pagination"><button type="button" disabled={page <= 1} onClick={() => setPage((number) => number - 1)}>{t("السابق", "Previous")}</button>
         <bdi>{results.data.total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, results.data.total)} / {results.data.total}</bdi>
         <button type="button" disabled={page * pageSize >= results.data.total} onClick={() => setPage((number) => number + 1)}>{t("التالي", "Next")}</button></div>

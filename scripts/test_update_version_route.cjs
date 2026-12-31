@@ -26,32 +26,22 @@ function requestJson(port, route) {
 (async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'am-version-route-'));
   const originalFetch = global.fetch;
+  const config = require('../server/update-config.json');
+  config.url = 'https://updates.example.invalid/easy/';
+  const {feedUrl,validateWindows} = require('../server/cloudflare.cjs');
+  assert.throws(() => feedUrl('http://example.org'));
+  assert.throws(() => feedUrl('https://example.org/?token=123'));
+  const name = 'EasyCommercial-Setup-2.0.0.exe';
+  const sha512 = Buffer.alloc(64).toString('base64');
+  const info = {version:'2.0.0', path:name, sha512, files:[{url:name,size:123,sha512}]};
+  assert.throws(()=>validateWindows({...info,files:[{...info.files[0],url:'https://other.example/file.exe'}]}));
   global.fetch = async (url) => {
-    if (String(url).includes('api.github.com/repos/')) {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => [
-          { tag_name: 'v1.5.0', draft: false, prerelease: true, assets: [] },
-          { tag_name: 'v1.4.9', draft: true, prerelease: false, assets: [] },
-          {
-            tag_name: 'v2.0.0',
-            draft: false,
-            prerelease: false,
-            published_at: '2026-07-15T00:00:00Z',
-            html_url: 'https://github.com/Yasser-Diab/a_m_app/releases/tag/v2.0.0',
-            assets: [
-              {
-                name: 'EasyCommercial-Setup-2.0.0.exe',
-                browser_download_url: 'https://example.test/EasyCommercial-Setup-2.0.0.exe',
-              },
-            ],
-          },
-        ],
-        text: async () => '',
-      };
-    }
-    return originalFetch(url);
+    assert.equal(url.origin, 'https://updates.example.invalid');
+    if(url.pathname === '/easy/latest-android.json') return Response.json({
+      version:'2.0.0',versionCode:2000000,url:'EasyCommercial-Android-v2.0.0.apk',sha256:'a'.repeat(64)
+    });
+    assert.equal(url.pathname,'/easy/latest.yml');
+    return new Response(require('js-yaml').dump(info));
   };
 
   let api;
@@ -77,6 +67,14 @@ function requestJson(port, route) {
     assert.equal(oldDevice.data.updateAvailable, true);
     assert.equal(currentDevice.data.installedVersion, '2.0.0');
     assert.equal(currentDevice.data.updateAvailable, false);
+    assert.equal(oldDevice.data.downloadUrl,config.url+name);
+    const mobile = await requestJson(port,'/api/update/latest?platform=android&installed_version=1.9.0&version_code=1009000');
+    assert.equal(mobile.data.updateAvailable,true);
+    assert.equal(mobile.data.downloadUrl,config.url+'EasyCommercial-Android-v2.0.0.apk');
+    global.fetch = async()=>new Response('',{status:404});
+    const missing = await requestJson(port,'/api/update/latest?platform=win32');
+    assert.equal(missing.status,502);
+    assert.equal(missing.data.updateAvailable,false);
   } finally {
     await new Promise((resolve) => httpServer?.close(resolve) || resolve());
     await api?.close?.();

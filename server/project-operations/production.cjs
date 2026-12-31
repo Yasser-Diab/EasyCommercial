@@ -5,6 +5,7 @@ const {nextReference}=require("./references.cjs");
 const {configuration,approvalParts,loadingQuantities,frameQuantity,screenQuantity,number} = require("./specifications.cjs");
 const {openingDescription}=require('./customer-defaults.cjs');
 const {onSite,factory,mode:maintenanceMode}=require('./maintenance.cjs');
+const {isAccessory,applicable}=require('./operating-systems.cjs');
 
 const qcStages = ["survey","receipt","cutting","assembly","glazing","pre_shipment","installation","handover"];
 const qcChecks = ["measurements","profile","finish","glass","opening","accessories","fixing","packaging"];
@@ -16,6 +17,7 @@ function itemApprovals(db,item) {
 }
 
 function recordApprovals(db,item,body,user) {
+  if(isAccessory(item))fail(400,'Accessories require QC and installation, without manufacturing approvals');
   if (!item.active || Number(body.version)!==item.version) fail(409,"Reload this item before giving manufacturing approval");
   for (const part of approvalParts) {
     const value=body.parts?.[part];
@@ -45,11 +47,16 @@ function order(db,projectId,id) {
 function orderPage(db,projectId,query) {
   const {page,limit,offset}=pageOptions(query);
   const source=idOf(query.source_document_id),params=[projectId,source,source];
-  const items=db.all(`SELECT o.id,o.reference,o.status,o.kind,o.required_date,o.source_document_id,json_extract(o.service_data,'$.mode') AS maintenance_mode,
-    d.operation_no AS source_reference,d.document_type AS source_type,d.title AS source_title,json_extract(o.service_data,'$.completed_on') AS completed_on
-    FROM ops_orders o LEFT JOIN documents d ON d.id=o.source_document_id WHERE o.project_id=? AND (? IS NULL OR o.source_document_id=?)
-    ORDER BY o.id DESC LIMIT ? OFFSET ?`,[...params,limit,offset]);
-  return {items,total:db.get("SELECT COUNT(*) AS n FROM ops_orders WHERE project_id=? AND (? IS NULL OR source_document_id=?)",params).n,page,limit};
+  const filter=query.card_filter==='completed'?" AND json_extract(o.service_data,'$.completed_on') IS NOT NULL":
+    query.card_filter?" AND o.status=? AND json_extract(o.service_data,'$.completed_on') IS NULL":"";
+  if(query.card_filter && query.card_filter!=='completed')params.push(query.card_filter);
+  const order=query.card_sort==='oldest'?'o.id ASC':query.card_sort==='due'?"NULLIF(o.required_date,'') IS NULL, o.required_date, o.id DESC":query.card_sort==='reference'?'o.reference, o.id DESC':'o.id DESC';
+  const items=db.all(`SELECT o.id,o.parent_order_id,o.batch_type,o.reference,o.status,o.kind,o.required_date,o.source_document_id,json_extract(o.service_data,'$.mode') AS maintenance_mode,
+    d.operation_no AS source_reference,d.document_type AS source_type,d.title AS source_title,json_extract(o.service_data,'$.completed_on') AS completed_on,
+    EXISTS(SELECT 1 FROM ops_order_items oi WHERE oi.order_id=o.id) AND NOT EXISTS(SELECT 1 FROM ops_order_items oi WHERE oi.order_id=o.id AND json_extract(oi.specification,'$.category')<>'accessories') AS accessories_only
+    FROM ops_orders o LEFT JOIN documents d ON d.id=o.source_document_id WHERE o.parent_order_id IS NULL AND o.project_id=? AND (? IS NULL OR o.source_document_id=?)
+    ${filter} ORDER BY ${order} LIMIT ? OFFSET ?`,[...params,limit,offset]);
+  return {items,total:db.get("SELECT COUNT(*) AS n FROM ops_orders o WHERE parent_order_id IS NULL AND project_id=? AND (? IS NULL OR source_document_id=?)"+filter,params).n,page,limit};
 }
 
 function orderItems(db,id) {
@@ -75,7 +82,7 @@ function orderItems(db,id) {
     });
 }
 
-function addOrder(db,projectId,body,user) {
+function addOrder(db,projectId,body,user,options={}) {
   const commandKey=str(body.command_key,100)||null;
   const previous=commandKey&&db.get("SELECT * FROM ops_orders WHERE project_id=? AND command_key=?",[projectId,commandKey]);
   if (previous) return previous;
@@ -89,12 +96,12 @@ function addOrder(db,projectId,body,user) {
   if(!maintenance&&prepared.some(({item})=>item.category==='maintenance'))fail(400,'Create a maintenance order for maintenance work items');
   if(maintenance&&prepared.some(({item})=>item.category==='maintenance'&&maintenanceMode(item.technical)!==mode))fail(400,'Choose maintenance items with the same on-site or factory location');
   const sources=new Set(prepared.map(({item})=>item.source_document_id).filter(Boolean));
-  const source=idOf(body.source_document_id)||(sources.size===1?[...sources][0]:null);
-  if(body.source_document_id!=null&&(!source||sources.size!==1||!sources.has(source)))fail(400,'Choose openings from the selected invoice or quotation');
+  const source=idOf(options.parent?.source_document_id)||idOf(body.source_document_id)||(sources.size===1?[...sources][0]:null);
+  if(!options.parent&&body.source_document_id!=null&&(!source||sources.size!==1||!sources.has(source)))fail(400,'Choose openings from the selected invoice or quotation');
   if(source&&!db.get('SELECT 1 FROM ops_project_boqs WHERE project_id=? AND document_id=?',[projectId,source]))fail(400,'The source is not linked to this project');
   // Explicit source selection opens one order per source; older partial-order clients remain compatible.
-  if(!maintenance&&body.source_document_id!=null){
-    const existing=db.get("SELECT id,reference FROM ops_orders WHERE project_id=? AND source_document_id=? AND kind='manufacturing' ORDER BY id DESC LIMIT 1",[projectId,source]);
+  if(!maintenance&&!options.parent&&body.source_document_id!=null){
+    const existing=db.get("SELECT id,reference FROM ops_orders WHERE project_id=? AND source_document_id=? AND kind='manufacturing' AND parent_order_id IS NULL ORDER BY id DESC LIMIT 1",[projectId,source]);
     if(existing)fail(409,'This source already has a work order. Open it to update its openings',{existing_order:existing});
   }
   let sourceScope='selected';
@@ -117,15 +124,16 @@ function addOrder(db,projectId,body,user) {
   const used=new Set();
   for (const {entry,item} of prepared) {
     if (!item.active || ((!maintenance||workshop)&&!item.system) || used.has(item.id)) fail(400,"Select distinct eligible BOQ items");
-    const quantity=number(entry.quantity,maintenance?"maintenance quantity":"production quantity",{integer:true,positive:true});
+    const quantity=number(entry.quantity,maintenance?"maintenance quantity":"production quantity",{integer:!isAccessory(item),positive:true});
     if (!quantity) fail(400,"Enter the quantity for "+item.code);
-    if (!maintenance) {
+    if (!maintenance&&!options.correction) {
       const reserved=db.get(`SELECT COALESCE(SUM(oi.quantity),0) AS n FROM ops_order_items oi JOIN ops_orders o ON o.id=oi.order_id
         WHERE oi.item_id=? AND o.kind='manufacturing'`,[item.id]).n;
       if (!item.technical.quantity || reserved+quantity>item.technical.quantity)
         fail(400,"Production quantity exceeds the unassigned openings for " + item.code);
     }
     const system=item.system?configuration(db,item.category,item.system):null;
+    if(!maintenance&&(item.technical.product_kind||item.system?.startsWith('hd-route-')))require('../integrations/hendasa/products.cjs').validate(db,projectId,item.category,system,{...item.technical},true);
     const quantities=maintenance&&!workshop?{}:loadingQuantities(item.category,system,item.technical,quantity);
     db.run("INSERT INTO ops_order_items(order_id,item_id,quantity,quantities,specification) VALUES (?,?,?,?,?)",
       [id,item.id,quantity,encode(quantities),encode({...item,original:undefined,
@@ -139,7 +147,7 @@ function addOrder(db,projectId,body,user) {
 function availableItems(db,projectId,query={}){
   const result=itemPage(db,projectId,{...query,all:'1'}),maintenance=query.kind==='maintenance';
   const reserved=new Map(db.all(`SELECT oi.item_id,SUM(oi.quantity) AS quantity FROM ops_order_items oi JOIN ops_orders o ON o.id=oi.order_id
-    WHERE o.project_id=? AND o.kind='manufacturing' GROUP BY oi.item_id`,[projectId]).map(row=>[row.item_id,Number(row.quantity)]));
+    WHERE o.project_id=? AND o.kind='manufacturing' AND o.batch_type NOT IN ('vo','factory_correction') GROUP BY oi.item_id`,[projectId]).map(row=>[row.item_id,Number(row.quantity)]));
   const eligible=result.items.filter(item=>maintenance?(item.category!=='maintenance'||!query.maintenance_mode||maintenanceMode(item.technical)===query.maintenance_mode):item.category!=='maintenance');
   return {...result,total:eligible.length,items:eligible.map(item=>({...item,reserved_quantity:reserved.get(item.id)||0,
     available_quantity:maintenance?(Number(item.technical.quantity)||1):Math.max(0,(Number(item.technical.quantity)||0)-(reserved.get(item.id)||0))}))};
@@ -150,20 +158,21 @@ function orderCoverage(db,current,rows=orderItems(db,current.id)){
   const sources=new Set(current.source_document_id?[current.source_document_id]:rows.map(row=>row.specification.source_document_id).filter(Boolean));
   const candidates=availableItems(db,current.project_id).items.filter(item=>item.active&&sources.has(item.source_document_id));
   const remaining=candidates.filter(item=>item.system&&item.available_quantity>0);
-  const count=rows.reduce((sum,row)=>sum+row.quantity,0),sourceCount=candidates.reduce((sum,item)=>sum+(Number(item.technical.quantity)||0),0);
+  const count=rows.filter(row=>!isAccessory(row.specification)).reduce((sum,row)=>sum+row.quantity,0),sourceCount=candidates.filter(item=>!isAccessory(item)).reduce((sum,item)=>sum+(Number(item.technical.quantity)||0),0);
   const fingerprint=createHash('sha256').update(JSON.stringify({status:current.status,rows:rows.map(row=>[row.id,row.item_id,row.quantity,row.specification.version]),
     candidates:candidates.map(item=>[item.id,item.version,item.description_version,item.technical.quantity,item.available_quantity])})).digest('hex');
-  return {included_quantity:count,source_quantity:sourceCount||count,available_quantity:remaining.reduce((sum,item)=>sum+item.available_quantity,0),fingerprint,
+  return {included_quantity:count,source_quantity:sourceCount||count,accessory_items:rows.filter(row=>isAccessory(row.specification)).length,available_items_quantity:remaining.reduce((sum,item)=>sum+item.available_quantity,0),available_quantity:remaining.filter(item=>!isAccessory(item)).reduce((sum,item)=>sum+item.available_quantity,0),fingerprint,
     remaining_items:remaining.map(item=>({id:item.id,description:openingDescription(item),quantity:item.available_quantity,width_mm:item.technical.width_mm,height_mm:item.technical.height_mm})),
     unconfigured_quantity:candidates.filter(item=>!item.system).reduce((sum,item)=>sum+item.available_quantity,0)};
 }
 
 function includeRemaining(db,current,body,access){
+  if(current.kind!=='maintenance'&&(current.status!=='draft'||require('./order-batches.cjs').physicalStarted(db,current))){const coverage=orderCoverage(db,current);if(coverage.remaining_items.length)require('./order-batches.cjs').create(db,current,{type:'addition',items:coverage.remaining_items.map(r=>({item_id:r.id,quantity:r.quantity})),reason:'Additional invoice openings'},access.user);return orderDetails(db,current);}
   if(current.kind==='maintenance'||!['draft','released'].includes(current.status)||db.get('SELECT 1 FROM ops_loads WHERE order_id=?',[current.id]))
     fail(409,'Add remaining openings before loading begins');
   if(body.copy_approvals===true&&!access.capabilities.includes('ops_release'))fail(403,'Approval permission is required');
   const before=orderItems(db,current.id),coverage=orderCoverage(db,current,before);
-  if(!coverage.available_quantity)return orderDetails(db,current);
+    if(!coverage.available_items_quantity)return orderDetails(db,current);
   if(body.fingerprint!==coverage.fingerprint)fail(409,'The available openings changed. Reopen the remaining openings list');
   const approved=body.copy_approvals===true?stageApprovals(db,current).filter(stage=>stage.approved).map(stage=>stage.stage):[];
   const byItem=new Map(before.map(row=>[row.item_id,row])),affected=[];
@@ -199,18 +208,19 @@ function stageApprovals(db,current) {
   const reviews=db.all(`SELECT r.*,COALESCE(NULLIF(r.approver_name,''),u.display_name,u.username,'') name FROM ops_order_reviews r
     LEFT JOIN users u ON u.id=r.actor_id WHERE r.order_item_id IN(SELECT id FROM ops_order_items WHERE order_id=?)`,[current.id]);
   const reviewMap=new Map(reviews.map(review=>[review.order_item_id+':'+review.item_version+':'+review.stage,review]));
-  const prepared=rows.map(row=>{const item=getItem(db,current.project_id,row.item_id);return {row,item,stale:item.version!==row.specification.version,components:new Set(itemApprovals(db,item).map(({part})=>part))};});
+  const prepared=rows.map(row=>{const item=getItem(db,current.project_id,row.item_id);return {row,item,stale:current.status==='draft'&&item.version!==row.specification.version,components:new Set(itemApprovals(db,['released','shipped','closed'].includes(current.status)?{...item,version:row.specification.version}:item).map(({part})=>part))};});
   return orderStages.map(stage=>{
     const items=prepared.map(({row,item,stale,components})=>{
       const saved=reviewMap.get(row.id+':'+row.specification.version+':'+stage);let approved=false;
+      const required=applicable(row.specification.category,stage);
       if(approvalParts.includes(stage))approved=!stale&&components.has(stage);
       if(stage==='measurement')approved=approved&&latestInspection(inspectionsForOrder,row,'survey')?.release==='approved';
       if(stage==='pre_shipment')approved=!stale&&latestInspection(inspectionsForOrder,row,stage)?.release==='approved';
       if(stage==='manufacturing')approved=!stale&&['released','shipped','closed'].includes(current.status)&&saved?.approved!==0&&approvalParts.every(part=>components.has(part))&&latestInspection(inspectionsForOrder,row,'survey')?.release==='approved';
-      return {id:row.id,item_id:item.id,code:item.code,version:item.version,approved,stale,approver_name:saved?.name||'',approver_title:saved?.approver_title||'',approved_at:saved?.updated_at||null};
+      return {id:row.id,item_id:item.id,code:item.code,version:item.version,approved:required&&approved,applicable:required,stale,approver_name:saved?.name||'',approver_title:saved?.approver_title||'',approved_at:saved?.updated_at||null};
     });
     const people=[...new Map(items.filter(item=>item.approved&&item.approver_name).map(item=>[item.approver_name+':'+item.approver_title,{name:item.approver_name,title:item.approver_title,date:item.approved_at}])).values()];
-    return {stage,approved:items.length>0&&items.every(item=>item.approved),items,people};
+    const required=items.filter(item=>item.applicable);return {stage,applicable:required.length>0,approved:required.length===0||required.every(item=>item.approved),items,people};
   });
 }
 
@@ -230,11 +240,12 @@ function reviewStage(db,current,body,access) {
   const rows=orderItems(db,current.id).filter((row)=>body.order_item_id?row.id===idOf(body.order_item_id):!ids||ids.has(row.id));
   if(ids&&rows.length!==ids.size)fail(404,'Order item not found');
   if (!rows.length) fail(404,"Order item not found");
+  if(!rows.some(row=>applicable(row.specification.category,stage)))fail(400,'This approval stage does not apply to accessories');
   const approved=body.approved;
   const user=access.user;
   const approverName=str(body.approver_name,200)||user.display_name||user.username,approverTitle=str(body.approver_title,200);
-  for (const row of rows) {
-    const item=getItem(db,current.project_id,row.item_id);
+  for (const row of rows.filter(row=>applicable(row.specification.category,stage))) {
+    const item=current.status==='draft'?getItem(db,current.project_id,row.item_id):row.specification;
     if (approved&&item.version!==row.specification.version) fail(409,"Review the changed specifications before approving",{approval_required:true});
     if (approved&&stage==="manufacturing") {
       if(factory(current)&&item.category==='maintenance'&&maintenanceMode(item.technical)!=='factory')fail(409,'This item is now on-site maintenance. Review its work order route');
@@ -262,8 +273,15 @@ function reviewStage(db,current,body,access) {
   return stageApprovals(db,order(db,current.project_id,current.id));
 }
 
-function fitForManufacturing(db,item) {
+function fitForManufacturing(db,item,issued=false) {
   const specification=item.technical;
+  if(!issued&&(specification.product_kind||item.system?.startsWith('hd-route-')))require('../integrations/hendasa/products.cjs').validate(db,item.project_id,item.category,configuration(db,item.category,item.system),{...specification},true);
+  if(isAccessory(item)){if(!(specification.quantity>0))fail(409,'Enter the accessory quantity');return;}
+  if(item.category==='roller_shutters'){
+    if(!['Motorized','Manual','Motorized with manual override'].includes(specification.shutter_operation))fail(409,'Select the shutter operation');
+    if(specification.shutter_operation!=='Manual'&&!specification.motor_brand)fail(409,'Specify the motor brand for this shutter');
+    if(specification.shutter_operation!=='Motorized'&&!specification.manual_mechanism)fail(409,'Specify the manual shutter mechanism');
+  }
   if ((item.category!=="maintenance"||configuration(db,item.category,item.system)?.tags.includes("glass"))&&(!specification.quantity || !item.manufacturing_dimensions || !specification.width_mm || !specification.height_mm ||
       (item.category==="windows" || item.category==="doors") && specification.subframe &&
         Object.values(specification.subframe.sides).some(({width,depth})=>!width || !depth)))
@@ -288,6 +306,7 @@ function updateOrderStatus(db,current,body,user) {
       const item=getItem(db,current.project_id,row.item_id);
       if (!item.active || item.version!==row.specification.version) fail(409,"An item changed after planning. Update the draft order.");
       fitForManufacturing(db,item);
+      if(isAccessory(item))continue;
       const survey=latestInspection(qc,row,"survey");
       if (!survey || survey.release!=="approved") fail(409,"Approve the measurement survey for " + item.code);
       const drawing_ids=db.all("SELECT id FROM ops_attachments WHERE item_id=? AND item_version<=? AND removed_at IS NULL ORDER BY id",
@@ -325,6 +344,7 @@ function completeService(db,current,body,user) {
 
 function refreshDraftOrder(db,current,user) {
   require("../document-edit-window.cjs").check(db,"order",current.id,orderEditWindow(db,current).first_locked_at);
+  require('./order-batches.cjs').assertUnstarted(db,current);
   if (!["draft","released"].includes(current.status)||onSite(current)||
     db.get("SELECT 1 FROM ops_loads WHERE order_id=?",[current.id])) fail(409,"Refresh specifications before loading begins");
   const previous=orderItems(db,current.id);
@@ -339,6 +359,7 @@ function refreshDraftOrder(db,current,user) {
     db.run("UPDATE ops_order_items SET quantities=?,specification=? WHERE id=?",
       [encode(quantities),encode({...item,original:undefined,system_label:{ar:system.ar,en:system.en}}),row.id]);
   }
+  require('./shutter-accessories.cjs').validateState(db,current);
   if (current.status==="released") db.run("UPDATE ops_orders SET status='draft' WHERE id=?",[current.id]);
   record(db,user,current.project_id,"production_order_refreshed",current.id,{previous_status:current.status,previous});
   return orderDetails(db,order(db,current.project_id,current.id));
@@ -352,6 +373,7 @@ function inspect(db,current,body,access) {
   const stage=str(body.stage);
   const result=str(body.result);
   const release=str(body.release)||"pending";
+  if(isAccessory(item.specification)&&!['pre_shipment','installation','handover'].includes(stage))fail(400,'Accessories use QC and installation inspections, without manufacturing stages');
   if (!qcStages.includes(stage) || !qcResults.includes(result) || !["pending","approved","rejected"].includes(release))
     fail(400,"Select a stage, result and release decision");
   if (release!=="pending" && !access.capabilities.includes("ops_release")) fail(403,"Release permission is required");
@@ -385,23 +407,22 @@ function loadingBalances(db,orderId,cutoff=null) {
 }
 
 function loadingParts(db,current,cutoff=null){
-  return [...loadingBalances(db,current.id,cutoff).map(row=>({...row,part_id:row.order_item_id+':'+row.kind,unit:'Pcs'})),
-    ...require('./loading-parts.cjs').extraBalances(db,current,orderItems(db,current.id),cutoff)];
+  const items=orderItems(db,current.id),byId=new Map(items.map(item=>[item.id,item])),notes=parse(current.loading_settings,{}).item_notes||{};
+  return [...require('./shutter-accessories.cjs').compose(db,current,loadingBalances(db,current.id,cutoff).map(row=>({...row,part_id:row.order_item_id+':'+row.kind,unit:'Pcs'})),orderItems(db,current.id),cutoff),
+    ...require('./loading-parts.cjs').extraBalances(db,current,items,cutoff)].map(part=>{const tech=byId.get(part.order_item_id)?.specification?.technical||{};return {...part,tag:part.tag||tech.tag||'',width_mm:part.width_mm??tech.width_mm,height_mm:part.height_mm??tech.height_mm,location:part.location||tech.location||[...new Set([tech.building||tech.building_unit,tech.floor,tech.room||tech.floor_apartment].filter(Boolean))].join(' / '),notes:[...new Set([notes[part.order_item_id],part.notes].filter(Boolean))].join('\n')};});
 }
 
 function shipmentPreparation(db,current,user){
   if(onSite(current)||current.status!=='released')fail(409,'Release the manufacturing order before confirming a shipment');
   const loading=loadingOrder(db,current,user);
-  return {...orderDetails(db,current),loading_reference:loading.reference,loading_transport:loading};
+  return {...orderDetails(db,current),signatures:require("./shipment-signatures.cjs").current(db,current.project_id),loading_reference:loading.reference,loading_transport:loadingTransport(db,current,user,loading.reference)};
 }
-function confirmShipment(db,current,body,access){
+function confirmShipment(db,current,body,access,linked=false){
   if(!access.capabilities.includes('ops_load'))fail(403,'Loading permission is required to confirm shipped quantities');
   let result;
-  if((body.parts||[]).length)result=loadBatch(db,current,body,access.user);
+  if((body.parts||[]).length)result=loadBatch(db,current,body,access.user,linked);
   else {
-    if(loadingParts(db,current).some(part=>part.remaining>0))fail(400,'Select the parts loaded on this vehicle');
-    result=db.get('SELECT id,reference FROM ops_loads WHERE order_id=? ORDER BY id DESC LIMIT 1',[current.id]);
-    if(!result)fail(400,'Record actual loading quantities first');
+    fail(400,'Select the parts loaded on this vehicle');
   }
   if(loadingParts(db,current).every(part=>part.remaining<=0)&&current.status==='released')updateOrderStatus(db,current,{status:'shipped'},access.user);
   return {...result,status:order(db,current.project_id,current.id).status};
@@ -411,36 +432,34 @@ function verifyShipment(db,orderId,items) {
   const qc=inspections(db,orderId);
   for (const item of orderItems(db,orderId).filter(({id})=>items.includes(id))) {
     const current=getItem(db,item.specification.project_id,item.item_id);
-    if (current.version!==item.specification.version) fail(409,"An order item changed. Review the revised specifications before loading.",{approval_required:true});
-    fitForManufacturing(db,current);
+    if (db.get('SELECT status FROM ops_orders WHERE id=?',[orderId])?.status==='draft'&&current.version!==item.specification.version) fail(409,"An order item changed. Review the revised specifications before loading.",{approval_required:true});
+    fitForManufacturing(db,item.specification,true);
     const decision=db.get("SELECT approved FROM ops_order_reviews WHERE order_item_id=? AND item_version=? AND stage='manufacturing'",
       [item.id,item.specification.version]);
-    if (decision?.approved===0) fail(409,"Manufacturing approval has been withdrawn");
+    if (!isAccessory(current)&&decision?.approved===0) fail(409,"Manufacturing approval has been withdrawn");
     const beforeShipment=latestInspection(qc,item,"pre_shipment");
     if (beforeShipment?.release!=="approved") fail(409,"An approved pre-shipment inspection is required");
-    for (const stage of qcStages.slice(1,5)) {
+    for (const stage of isAccessory(current)?[]:qcStages.slice(1,5)) {
       const current=latestInspection(qc,item,stage);
       if (current && current.release!=="approved") fail(409,"Resolve outstanding production inspections");
     }
   }
 }
 
-function loadBatch(db,current,input,user) {
+function loadBatch(db,current,input,user,linked=false) {
   if (onSite(current)) fail(409,"Loading applies to manufacturing orders");
   const commandKey=str(input.command_key,100)||null;
   const prior=commandKey&&db.get("SELECT id,reference FROM ops_loads WHERE order_id=? AND command_key=?",[current.id,commandKey]);
   if (prior) return {...prior,balances:loadingBalances(db,current.id)};
-  const requested=str(input.reference,100);
-  const alias=requested&&db.get('SELECT reference,previous_reference FROM ops_loading_orders WHERE order_id=? AND (reference=? COLLATE NOCASE OR previous_reference=? COLLATE NOCASE)',[current.id,requested,requested]);
-  const reference=alias?.reference||requested||loadingOrder(db,current,user).reference;
+  const loading=loadingOrder(db,current,user);
+  // Planned loading sheets and actual vehicle receipts have separate identities.
+  // Every new vehicle gets a number at confirmation, never the plan's number.
+  const reference=nextReference(db,current.project_id,'LO');
   const loadedOn=date(input.loading_date,true)||today();
   const supplied=Array.isArray(input.parts)?input.parts.map(part=>({part_id:str(part.part_id),quantity:part.quantity})):input.lines;
   if (!Array.isArray(supplied) || !supplied.length) fail(400,"Enter actual loading quantities");
-  const previousReference=alias?.previous_reference||db.get('SELECT previous_reference FROM ops_loading_orders WHERE order_id=? AND reference=?',[current.id,reference])?.previous_reference;
-  const existing=db.get("SELECT id FROM ops_loads WHERE order_id=? AND (reference=? COLLATE NOCASE OR reference=? COLLATE NOCASE)",[current.id,reference,previousReference||reference]);
-  if (existing) fail(409,"This loading reference was already recorded");
   if (current.status!=="released") fail(409,"Release the order for manufacturing before recording loading");
-  const balances=new Map(loadingParts(db,current).map(row=>[row.part_id,row]));
+  const balances=new Map(require('./shipment-item-notes.cjs').applyParts(loadingParts(db,current),input.item_notes).map(row=>[row.part_id,row]));
   const assignments=people(db,current.project_id);
   const responsible={};
   for (const key of responsibilityKeys) {
@@ -449,6 +468,7 @@ function loadBatch(db,current,input,user) {
     const person=supplied ? assignments.find(({id})=>id===idOf(supplied))||
       (manual?{name:manual,position:"",side:key==="reviewer"?"client":"company"}:null):
       assignments.find(({responsibility})=>responsibility===key);
+    if(key==='loading'&&!supplied)fail(400,'Select the person responsible for loading');
     if (!supplied&&!person) continue;
     if (!person) fail(400,"Assign responsibility to project personnel");
     responsible[key]=person;
@@ -458,13 +478,15 @@ function loadBatch(db,current,input,user) {
   const lines=supplied.map((line)=>{
     const key=line.part_id||idOf(line.order_item_id)+":"+str(line.kind);
     const balance=balances.get(key);
-    const quantity=number(line.quantity,"loading quantity",{integer:!balance?.custom,positive:true});
+    const quantity=number(line.quantity,"loading quantity",{integer:balance?.integer??!balance?.custom,positive:true});
     if (!balance || seen.has(key) || !quantity || quantity>balance.remaining+1e-8) fail(409,"Confirm only the remaining quantities for each panel category");
     seen.add(key);
     return {...balance,quantity};
   });
-  const affected=[...new Set(lines.map(row=>row.order_item_id).filter(Boolean))];
+  const affected=[...new Set(lines.flatMap(row=>[row.order_item_id,...(row.related_order_item_ids||[]),row.accessory_order_item_id,...(row.assembled_accessories||[]).map(link=>link.source_id)]).filter(Boolean))];
   verifyShipment(db,current.id,affected);
+  const scans=require('../fabrication/scans.cjs');
+  const allocations=scans.verifyLoad(db,current,input,user,lines);
   const id=db.run(`INSERT INTO ops_loads(order_id,reference,loading_date,responsible,notes,recorded_by,command_key) VALUES(?,?,?,?,?,?,?)`,
     [current.id,reference,loadedOn,encode(responsible),str(input.notes,2000),user.id,commandKey]).lastInsertRowid;
   for (const row of lines) {
@@ -473,11 +495,13 @@ function loadBatch(db,current,input,user) {
   }
   const items=orderItems(db,current.id).filter(row=>affected.includes(row.id));
   for(const item of items)db.run('UPDATE ops_order_items SET quantities=? WHERE id=?',[encode(item.quantities),item.id]);
-  const savedTransport=db.get('SELECT * FROM ops_loading_orders WHERE order_id=? AND reference=?',[current.id,reference])||{};
-  const transport={vehicle_plate:str(input.vehicle_plate??savedTransport.vehicle_plate,100),driver_name:str(input.driver_name??savedTransport.driver_name,200)};
-  const snapshot={items,parts:[...balances.values()].filter(row=>affected.includes(row.order_item_id)||lines.some(line=>line.part_id===row.part_id)),lines,transport};
+  scans.commit(db,current,id,allocations,linked?null:reference,loadedOn);
+  const savedTransport=loading;
+  const transport=require('../company-library.cjs').rememberTransport(db,{...parse(savedTransport.transport_data,{}),...input,vehicle_plate_en:input.vehicle_plate_en,vehicle_plate:str(input.vehicle_plate??savedTransport.vehicle_plate,100),driver_name:str(input.driver_name??savedTransport.driver_name,200)},'work:'+id);
+  delete transport.scan_codes;delete transport.scan_session;delete transport.parts;delete transport.item_notes;delete transport.responsible;delete transport.command_key;
+  const snapshot={signatures:require("./shipment-signatures.cjs").remember(db,current.project_id,input.signatures??require("./shipment-signatures.cjs").current(db,current.project_id)),items,parts:[...balances.values()].filter(row=>affected.includes(row.order_item_id)||row.related_order_item_ids?.some(id=>affected.includes(id))||lines.some(line=>line.part_id===row.part_id)),lines,transport,loading_reference:loading.reference};
   db.run('UPDATE ops_loads SET shipment_data=? WHERE id=?',[encode(snapshot),id]);
-  db.run('UPDATE ops_loading_orders SET vehicle_plate=?,driver_name=?,version=version+1 WHERE order_id=? AND reference=?',[transport.vehicle_plate,transport.driver_name,current.id,reference]);
+  db.run('UPDATE ops_loading_orders SET vehicle_plate=?,driver_name=?,transport_data=?,version=version+1 WHERE order_id=? AND reference=?',[transport.vehicle_plate,transport.driver_name,encode(transport),current.id,loading.reference]);
   record(db,user,current.project_id,"loading_confirmed",id,{order_id:current.id,reference});
   return {id,reference,balances:loadingBalances(db,current.id)};
 }
@@ -489,18 +513,18 @@ function orderDetails(db,current) {
     JOIN ops_order_items oi ON oi.id=l.order_item_id JOIN ops_items i ON i.id=oi.item_id WHERE b.order_id=? ORDER BY l.load_id`,[current.id]))
     byBatch.get(row.load_id).lines.push(row);
   for(const row of db.all('SELECT p.*,p.part_id AS kind FROM ops_load_parts p JOIN ops_loads b ON b.id=p.load_id WHERE b.order_id=?',[current.id]))byBatch.get(row.load_id).lines.push(row);
-  const transport=db.get("SELECT reference,vehicle_plate,driver_name,version FROM ops_loading_orders WHERE order_id=? AND after_load_id=?",
+  const transport=db.get("SELECT reference,vehicle_plate,driver_name,transport_data,version FROM ops_loading_orders WHERE order_id=? AND after_load_id=?",
     [current.id,loads[0]?.id||0]);
   const loadingReference=transport?.reference;
   const items=orderItems(db,current.id);
   const service=parse(current.service_data,{});
-  const workflowStale=Boolean(service.workflow_versions&&db.all('SELECT i.id,i.version FROM ops_items i JOIN ops_order_items oi ON oi.item_id=i.id WHERE oi.order_id=?',[current.id])
+  const workflowStale=Boolean(service.workflow_versions&&db.all("SELECT oi.item_id id,json_extract(oi.specification,'$.version') version FROM ops_order_items oi WHERE oi.order_id=?",[current.id])
     .some(item=>service.workflow_versions[item.id]!==item.version));
   const source=current.source_document_id?db.get('SELECT id,operation_no,document_type,title,status FROM documents WHERE id=?',[current.source_document_id]):null;
-  return {...current,reference:require("../document-edit-window.cjs").info(db,"order",current.id).active_reference||current.reference,source,coverage:orderCoverage(db,current,items),loading_settings:parse(current.loading_settings,{enabled:false,rows:[]}),loading_reference:loadingReference||null,
-    loading_transport:transport||{reference:null,vehicle_plate:'',driver_name:'',version:0},service:{...service,workflow_stale:workflowStale},items,inspections:inspections(db,current.id),
+  return {...current,batches:require('./order-batches.cjs').list(db,current),physical_started:require('./order-batches.cjs').physicalStarted(db,current),reference:require("../document-edit-window.cjs").info(db,"order",current.id).active_reference||current.reference,source,coverage:orderCoverage(db,current,items),loading_settings:parse(current.loading_settings,{enabled:false,rows:[]}),loading_reference:loadingReference||null,
+    loading_transport:transport?{...transport,...parse(transport.transport_data,{})}:{reference:null,vehicle_plate:'',driver_name:'',version:0},service:{...service,workflow_stale:workflowStale},items,inspections:inspections(db,current.id),
     responsibilities:require("./lifecycle.cjs").assignments(db,current.id),edit_window:orderEditWindow(db,current),document_history:require("../document-edit-window.cjs").history(db,"order",current.id),
-    balances:loadingBalances(db,current.id),parts:loadingParts(db,current),loads:[...byBatch.values()],stage_approvals:onSite(current)?[]:stageApprovals(db,current)};
+    balances:loadingBalances(db,current.id),parts:loadingParts(db,current),loads:[...byBatch.values()],accessories_only:items.length>0&&items.every(item=>isAccessory(item.specification)),workflow_stages:onSite(current)?['maintenance']:items.length>0&&items.every(item=>isAccessory(item.specification))?['qc','loading','installation']:require('./lifecycle.cjs').stages,stage_approvals:onSite(current)?[]:stageApprovals(db,current)};
 }
 
 function saveLoadingSettings(db,current,body,user){
@@ -509,7 +533,9 @@ function saveLoadingSettings(db,current,body,user){
   if(typeof body.enabled!=='boolean'||!Array.isArray(body.rows))fail(400,'Enter loading rows with a label, unit and quantity');
   const rows=require('./loading-parts.cjs').cleanExtraRows(db,current,body.rows,orderItems(db,current.id));
   if(!body.enabled&&require('./loading-parts.cjs').extraBalances(db,current,orderItems(db,current.id)).some(row=>row.loaded>0))fail(409,'Keep confirmed additional loading parts visible');
-  const settings={enabled:body.enabled,rows},version=current.loading_settings_version+1;
+  const item_notes={...parse(current.loading_settings,{}).item_notes};
+  if(Object.hasOwn(body,'item_notes')){if(!body.item_notes||typeof body.item_notes!=='object'||Array.isArray(body.item_notes))fail(400,'Enter valid loading item notes');const ids=new Set(orderItems(db,current.id).map(item=>String(item.id)));for(const [id,value]of Object.entries(body.item_notes)){if(!ids.has(id))fail(400,'Choose an item from this work order');const note=str(value,2000);if(note)item_notes[id]=note;else delete item_notes[id];}}
+  const settings={...parse(current.loading_settings,{}),enabled:body.enabled,rows,item_notes},version=current.loading_settings_version+1;
   db.run('UPDATE ops_orders SET loading_settings=?,loading_settings_version=? WHERE id=?',[encode(settings),version,current.id]);
   record(db,user,current.project_id,'loading_settings_updated',current.id,{reference:current.reference,before:parse(current.loading_settings),after:settings,version});
   return {loading_settings:settings,loading_settings_version:version};
@@ -530,15 +556,15 @@ function loadingTransport(db,current,user,reference){
   if(onSite(current))fail(400,'Loading applies to manufacturing orders');
   const row=reference?db.get('SELECT * FROM ops_loading_orders WHERE order_id=? AND (reference=? OR previous_reference=?)',[current.id,reference,reference]):loadingOrder(db,current,user);
   if(!row)fail(404,'Loading order not found');
-  return {reference:row.reference,vehicle_plate:row.vehicle_plate,driver_name:row.driver_name,version:row.version};
+  return {...parse(row.transport_data,{}),reference:row.reference,vehicle_plate:row.vehicle_plate,driver_name:row.driver_name,version:row.version};
 }
 function saveLoadingTransport(db,current,body,user){
   const before=loadingTransport(db,current,user,body.document_ref);
   if(body.document_ref!==before.reference||Number(body.version)!==before.version)fail(409,'The loading order changed. Reopen its vehicle and driver details');
-  const next={vehicle_plate:str(body.vehicle_plate,100),driver_name:str(body.driver_name,200)};
-  if(next.vehicle_plate===before.vehicle_plate&&next.driver_name===before.driver_name)return before;
-  db.run('UPDATE ops_loading_orders SET vehicle_plate=?,driver_name=?,version=version+1 WHERE order_id=? AND reference=?',
-    [next.vehicle_plate,next.driver_name,current.id,before.reference]);
+  const next=require('../company-library.cjs').rememberTransport(db,{...before,...body,vehicle_plate_en:body.vehicle_plate_en,vehicle_plate:str(body.vehicle_plate,100),driver_name:str(body.driver_name,200)});
+  if(Object.entries(next).every(([key,value])=>value===before[key]))return before;
+  db.run('UPDATE ops_loading_orders SET vehicle_plate=?,driver_name=?,transport_data=?,version=version+1 WHERE order_id=? AND reference=?',
+    [next.vehicle_plate,next.driver_name,encode(next),current.id,before.reference]);
   record(db,user,current.project_id,'loading_transport_updated',current.id,{before,after:next,reference:before.reference});
   return {...before,...next,version:before.version+1};
 }
@@ -546,10 +572,12 @@ function saveLoadingTransport(db,current,body,user){
 function prepareOutput(db,current,options,user) {
   if (current.status==="draft"&&!onSite(current)&&orderItems(db,current.id).some((row)=>
     getItem(db,current.project_id,row.item_id).version!==row.specification.version)) {
+    if(options.card_output)fail(409,'The draft has changed. Review the work order before exporting.');
     refreshDraftOrder(db,current,user);
     current=order(db,current.project_id,current.id);
   }
   if (options.kind==="loading"&&!onSite(current)){
+    if(options.card_output&&!options.loading_reference)fail(400,'Choose an existing loading order');
     const loading=options.loading_reference?db.get('SELECT * FROM ops_loading_orders WHERE order_id=? AND (reference=? OR previous_reference=?)',[current.id,options.loading_reference,options.loading_reference]):loadingOrder(db,current,user);
     if(!loading)fail(404,'Loading order not found');
     current={...current,loading_reference:loading.reference,loading_previous_reference:loading.previous_reference,loading_after_load_id:loading.after_load_id};
@@ -576,5 +604,5 @@ function confirmQuantity(db,item,body,access) {
   return {id,reference};
 }
 
-module.exports = {qcStages,qcChecks,qcResults,checks,order,orderPage,orderDetails,addOrder,updateOrderStatus,refreshDraftOrder,prepareOutput,loadingOrder,
+module.exports = {qcStages,qcChecks,qcResults,checks,order,orderItems,orderPage,orderDetails,addOrder,updateOrderStatus,refreshDraftOrder,prepareOutput,loadingOrder,
   inspect,verifyShipment,loadBatch,loadingBalances,loadingParts,shipmentPreparation,confirmShipment,itemApprovals,recordApprovals,confirmQuantity,completeService,stageApprovals,reviewStage,orderStages,saveLoadingSettings,availableItems,orderCoverage,includeRemaining,loadingTransport,saveLoadingTransport};

@@ -9,7 +9,7 @@ function extraBalances(db,current,items,cutoff=null){
     const item=items.find(item=>item.id===Number(row.order_item_id)),tech=item?.specification.technical||{};
     const part_id='extra:'+(row.id||'legacy-'+index),required=Number(row.quantity)*(row.per_opening&&item?item.quantity:1),quantity=loaded.get(part_id)||0;
     return {part_id,kind:part_id,order_item_id:item?.id||null,description:item?require('./customer-defaults.cjs').openingDescription(item.specification):row.label,
-      width_mm:tech.width_mm,height_mm:tech.height_mm,label:row.label,unit:row.unit,required,loaded:quantity,remaining:Math.max(0,Math.round((required-quantity)*1e6)/1e6),custom:true};
+      width_mm:tech.width_mm,height_mm:tech.height_mm,label:row.label,notes:row.notes||'',unit:row.unit,required,loaded:quantity,remaining:Math.max(0,Math.round((required-quantity)*1e6)/1e6),custom:true};
   });
 }
 function cleanExtraRows(db,current,rows,items){
@@ -17,7 +17,7 @@ function cleanExtraRows(db,current,rows,items){
     const id=str(row.id,80)||'legacy-'+index,order_item_id=idOf(row.order_item_id),label=str(row.label,500),unit=str(row.unit,60),quantity=Number(row.quantity);
     if(!/^[a-zA-Z0-9_-]+$/.test(id)||seen.has(id)||!label||!unit||!Number.isFinite(quantity)||quantity<=0||quantity>1e9)fail(400,'Each loading row needs a unique identity, description, unit and positive quantity');
     if(order_item_id&&!items.some(item=>item.id===order_item_id))fail(400,'Choose an opening from this work order');
-    seen.add(id);return {id,label,unit,quantity,order_item_id,per_opening:Boolean(order_item_id&&row.per_opening)};
+    seen.add(id);return {id,label,unit,quantity,notes:str(row.notes,2000),order_item_id,per_opening:Boolean(order_item_id&&row.per_opening)};
   });
   const proposed=extraBalances(db,{...current,loading_settings:JSON.stringify({enabled:true,rows:result})},items);
   const before=extraBalances(db,{...current,loading_settings:JSON.stringify({...parse(current.loading_settings,{}),enabled:true})},items);

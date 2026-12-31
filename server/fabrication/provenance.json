@@ -1,0 +1,161 @@
+{
+  "version": "2.0.8",
+  "source_project": "D:/D-coding/EasyFab",
+  "resource_archive": "I:/Resources",
+  "source_chat": "01a22469-2317-7992-af86-709706973ca3",
+  "copied_at": "2026-11-29",
+  "integration": "SQL.js host adapter; original source and EasyFab database unchanged",
+  "files": [
+    {
+      "file": "domain/configuration.mjs",
+      "sha256": "c35981527f3efc8ef757e611719b09054d65101e07c017b1acb9fe62d652711c"
+    },
+    {
+      "file": "domain/dxf.mjs",
+      "sha256": "51a7fbf4863e9d2400e039f45295e4a8ac909338cf3f254010be4150d0a040be"
+    },
+    {
+      "file": "domain/formula.mjs",
+      "sha256": "430f83d23befd998552dfb095937697cbb7678edbb3bd58b207962d128f8eb0b"
+    },
+    {
+      "file": "domain/geometry.mjs",
+      "sha256": "2f3f83376867064ef0c819eae7fdb9466cb4f22ead0ff5af5621568d2c32db1c"
+    },
+    {
+      "file": "domain/handoff.mjs",
+      "sha256": "7d5a2a0658d4442638085bd6865f33424e03b2c48f7e9c0962147297b19bae30"
+    },
+    {
+      "file": "domain/jumbo-accessories.mjs",
+      "sha256": "4a829ffab95f793d0035b54eb1877badd5f52a8ea9b96be00d02cf8fab876acf"
+    },
+    {
+      "file": "domain/label-layout.mjs",
+      "sha256": "b0e45c285f986d1020d8ae2259dc637fded6f550594f7606937ba7ae15f747ab"
+    },
+    {
+      "file": "domain/locale.mjs",
+      "sha256": "23474aecd339b73a2f0c1483378c2347e328be7d6b58ebfe5f3919b2c9aa896c"
+    },
+    {
+      "file": "domain/manufacturing-elevation.mjs",
+      "sha256": "921cbb04be4dfbf9ead0b235e0f9cefee9874244abee6c573ebc7677d86122f8"
+    },
+    {
+      "file": "domain/nesting.mjs",
+      "sha256": "c88c93aefe1c57873e424285379a4218209420508116d46bee12657d27f8e2ae"
+    },
+    {
+      "file": "domain/openings.mjs",
+      "sha256": "f79ad66a87132c0284a3f742467901f371705fda1f391c987750e95174f9b0de"
+    },
+    {
+      "file": "domain/orders.mjs",
+      "sha256": "a8149f635d908c8585bd8559eb7fd57a0534bfa88d406dabc01b84c4ba3ed2e2"
+    },
+    {
+      "file": "domain/output-units.mjs",
+      "sha256": "7202f00d3d139d72ea7f60829330664861c53c5bbeda515b843951483aee3806"
+    },
+    {
+      "file": "domain/profile-options.mjs",
+      "sha256": "68114be40a1e9e9e9b50ba3142292d560c2413b94da091daf08d032cd78572c3"
+    },
+    {
+      "file": "domain/ps-profiles.mjs",
+      "sha256": "c97b70c3cbdfc2772f42b1fc0f61d7bdae8b414bf412dc32d276f2a3c62e550a"
+    },
+    {
+      "file": "domain/selection-defaults.mjs",
+      "sha256": "d82aa636b84d3a1a107957138fa658493908c971f1687b8dd71e3719a511f9f6"
+    },
+    {
+      "file": "domain/tango-accessories.mjs",
+      "sha256": "92f99157c629bfcd111da42458571f35a9ffcf69be8ca2e5ebeb1dc485b1bef5"
+    },
+    {
+      "file": "domain/tango-config.mjs",
+      "sha256": "c22782711dbee597880231ff83d8f54a29233cbb17ee43b591f730164cc508d8"
+    },
+    {
+      "file": "domain/tango-profiles.mjs",
+      "sha256": "b21215ebb982f91f81c1d1813958406258458768d8454900cbddd17459c89433"
+    },
+    {
+      "file": "domain/tickets.mjs",
+      "sha256": "1465bef7f8ccde8b7c96c764277b163c285c7ed49e9f3c6b363c55bfd46bd01d"
+    },
+    {
+      "file": "domain/validation.mjs",
+      "sha256": "5edcf777e311a9a2ad9b073ff1b69208d0ed4a1f8ecacde58fa45a5dc6de1a87"
+    },
+    {
+      "file": "domain/volcano-config.mjs",
+      "sha256": "7f852dd6467f55c7f72d2460943a2ca31d618ed4f38b98004903701afac1a9c7"
+    },
+    {
+      "file": "data/catalogue-index-profiles.json",
+      "sha256": "cdcec9fc622f17f9ad7ff75a5591a2af38618b118a2cb9e904c06573f0963848"
+    },
+    {
+      "file": "data/catalogue-register.json",
+      "sha256": "f88fdebc3619cd978e050ae3e0c29cb6d7937fc4854a85689cca8388eb6f612e"
+    },
+    {
+      "file": "data/catalogue-sources.json",
+      "sha256": "adc701049adcd8da7c2c7cd554cf3bd0f065bbbdd02c5523563fbb30b4aff9c6"
+    },
+    {
+      "file": "data/catalogue.json",
+      "sha256": "39332c50ea60ee80df05e1244718bd1f3b219cca0d719d29e741c96dc6faeec5"
+    },
+    {
+      "file": "data/colleague-catalogue-profiles.json",
+      "sha256": "712871c7919aa89a44eb2aa0cb20ad043653b4c0efa8f258f8e0363691619e89"
+    },
+    {
+      "file": "data/profile-classifications.json",
+      "sha256": "7abb25c5903f6f7047b68046a1b47041c6b13c91db1e69d16cfc3cee5cbf88f7"
+    }
+  ],
+  "workshop_import": {
+    "date": "2026-11-30",
+    "consolidated_workbook_sha256": "9112d33f20ea7444f3fd288f82619729f886c0665e8b0c5e9bca4ae771db09bc",
+    "verified_workbook_presets": 175,
+    "independent_checks": 12,
+    "archive_samples": [
+      {
+        "sha256": "f15f0785f60a09ccab155eac8244b93868fcb41aa298e23e2982061de0b9cb68",
+        "recipe": "LH-PSM-2-2-S"
+      },
+      {
+        "sha256": "976a563e981d189cc216705d8fe444d7671806316237a71a138e59a3da2ac988",
+        "recipe": "LH-PSM-WINDOW-1-P"
+      }
+    ],
+    "profile_export_sources": [
+      {
+        "file": "sliding_all_sectors_export_2026-11-24.json",
+        "sha256": "d245157a34de9608fd2365cb0a1ba4ef072ff750212d4686491f02489c754cbe"
+      },
+      {
+        "file": "hinged_all_sectors_export_2026-11-24.json",
+        "sha256": "98a525fbf755ddb05995a42eed1eb0c04b6d5d929519b854796b82c239ce35b1"
+      }
+    ],
+    "profile_systems": 58,
+    "profile_records": 1242,
+    "source_deduction_presets": 67
+  },
+  "active_profile_library": {
+    "version": 2,
+    "source": "RightCatalouges PDF catalogues only",
+    "file": "data/approved-catalogue-profiles.json",
+    "pdf_files": 67,
+    "verified_codes": 2961,
+    "codes_awaiting_review": 769,
+    "excel_profile_imports": 0,
+    "legacy_profile_exports_retired": true
+  }
+}

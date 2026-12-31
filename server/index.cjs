@@ -10,7 +10,7 @@ const electronRuntime = require("electron");
 const ExcelJS = require("exceljs");
 const QRCodeSvg = require("qrcode-svg");
 const { AppDatabase } = require("./db.cjs");
-const {rowBuildingName, rowUnitName} = require("./document-locations.cjs");
+const {rowBuildingName, rowUnitName, statementProjectLabel, statementBillLabels} = require("./document-locations.cjs");
 const {
   initializeCertificates, registerCertificateRoutes, issueCertificateSession,
   revokeCertificateSession, canChangeUsers, resumeCertificateRenders,
@@ -83,8 +83,7 @@ const MINIMUM_APP_VERSION = "1.4.2";
 const RELEASE_DATA_DIR =
   process.env.AM_RELEASE_DATA_DIR ||
   path.join("D:\\releases", `AccountingManagement_V${APP_VERSION}`, "price_offer", "data");
-const UPDATE_REPOSITORY =
-  process.env.AM_UPDATE_REPOSITORY || "Yasser-Diab/a_m_app";
+const cloudflare = require("./cloudflare.cjs");
 const APP_NAME = "Easy Commercial";
 const TRIAL_DAYS = 7;
 const SUBSCRIPTION_REMINDER_HOURS = 8;
@@ -163,24 +162,8 @@ const DEFAULT_MANAGER_SETTINGS = Object.freeze({
   supportEmail: "",
   supportPhone: "",
   headline: `Subscribe to ${APP_NAME}`,
-  tagline:
-    "Choose a plan, pay online, and your subscription is activated after payment confirmation.",
-  paymentMethods: [
-    {
-      id: "paypal",
-      label: "PayPal",
-      type: "paypal",
-      enabled: true,
-      instructions: "Pay with PayPal. Card checkout is available when enabled by the PayPal account.",
-    },
-    {
-      id: "card",
-      label: "Credit / Debit Card through PayPal",
-      type: "paypal",
-      enabled: true,
-      instructions: "Card payments are handled by PayPal checkout when the account supports them.",
-    },
-  ],
+  tagline: "Contact the owner for activation after payment.",
+  paymentMethods: [],
 });
 
 const ENTRY_COLUMNS = [
@@ -830,95 +813,6 @@ function extractVersion(value) {
   return match ? match[1] : text.replace(/^v/i, "");
 }
 
-function releaseVersion(release) {
-  const candidates = [
-    release?.tag_name,
-    release?.name,
-    ...(Array.isArray(release?.assets)
-      ? release.assets.map((asset) => asset.name)
-      : []),
-  ];
-  let best = "";
-  for (const candidate of candidates) {
-    const version = extractVersion(candidate);
-    if (
-      /^\d+\.\d+\.\d+/.test(version) &&
-      (!best || compareVersions(version, best) > 0)
-    ) {
-      best = version;
-    }
-  }
-  return (
-    best ||
-    extractVersion(release?.tag_name || release?.name || APP_VERSION) ||
-    APP_VERSION
-  );
-}
-
-function chooseReleaseAsset(release, platform = "") {
-  const assets = Array.isArray(release?.assets) ? release.assets : [];
-  const normalized = String(platform || "").toLowerCase();
-  const rules = normalized.includes("android")
-    ? [/\.apk$/i]
-    : normalized.includes("win")
-      ? [/setup.*\.exe$/i, /\.exe$/i, /\.zip$/i]
-      : [/\.apk$/i, /\.exe$/i, /\.zip$/i];
-  for (const rule of rules) {
-    const asset = assets.find((item) => rule.test(item.name || ""));
-    if (asset) return asset;
-  }
-  return assets[0] || null;
-}
-
-function chooseReleaseManifestAsset(release) {
-  const assets = Array.isArray(release?.assets) ? release.assets : [];
-  return (
-    assets.find((item) => /easy-commercial-update\.json$/i.test(item.name || "")) ||
-    assets.find((item) => /update.*\.json$/i.test(item.name || "")) ||
-    null
-  );
-}
-
-async function readReleaseManifest(release) {
-  const asset = chooseReleaseManifestAsset(release);
-  if (!asset?.browser_download_url) return null;
-  const response = await fetch(asset.browser_download_url, {
-    headers: {
-      Accept: "application/json",
-      "User-Agent": `Easy-Commercial/${APP_VERSION}`,
-    },
-  });
-  if (!response.ok) return null;
-  return response.json();
-}
-
-function chooseBestRelease(releases, platform = "") {
-  const sorted = (Array.isArray(releases) ? releases : [])
-    .filter(
-      (release) =>
-        release &&
-        !release.draft &&
-        !release.prerelease &&
-        /^\d+\.\d+\.\d+/.test(releaseVersion(release)),
-    )
-    .sort((left, right) => {
-      const versionDiff = compareVersions(
-        releaseVersion(right),
-        releaseVersion(left),
-      );
-      if (versionDiff !== 0) return versionDiff;
-      return (
-        Date.parse(right.published_at || right.created_at || 0) -
-        Date.parse(left.published_at || left.created_at || 0)
-      );
-    });
-  return (
-    sorted.find((release) => chooseReleaseAsset(release, platform)) ||
-    sorted[0] ||
-    null
-  );
-}
-
 function uniqueStrings(values) {
   return [
     ...new Set(
@@ -1514,7 +1408,7 @@ function getOrCreateParty(database, input) {
       normalizeText(existing.base_name) !== normalizeText(baseName) ||
       normalizeText(existing.display_name) !== normalizeText(displayName) ||
       normalizeText(existing.search_name) !== normalizeText(searchName);
-    if (shouldUpdate) {
+    if (shouldUpdate && !database.cloudRuntime) {
       database.run(
         `UPDATE parties
          SET category = ?, base_name = ?, display_name = ?, search_name = ?,
@@ -1937,6 +1831,8 @@ function getDocumentByIdentity(database, value) {
   );
 }
 
+// Only internal callers with a resolved primary key may bypass the legacy serial search.
+const resolvedStudioId = Symbol('report studio document');
 function whereFromQuery(query, options = {}) {
   const clauses = ["wi.deleted_at IS NULL"];
   const params = [];
@@ -2005,7 +1901,10 @@ function whereFromQuery(query, options = {}) {
     clauses.push("wi.work_type = ?");
     params.push(query.work_type);
   }
-  if (query.document_id) {
+  if (query[resolvedStudioId]) {
+    clauses.push("wi.document_id = ?");
+    params.push(query[resolvedStudioId]);
+  } else if (query.document_id) {
     addWorkItemDocumentIdentity(clauses, params, query.document_id);
   }
   if (query.serial) {
@@ -2230,8 +2129,8 @@ function dimensionText(row, unit = "cm", locale = "ar") {
   const PDI = "\u2069";
   const unitText = dimensionUnitLabel(unit, locale);
   if (!width && !height) return "";
-  const w = width ? (unit === "m" ? money(width / 100) : money(width)) : "";
-  const h = height ? (unit === "m" ? money(height / 100) : money(height)) : "";
+  const w = width ? (money(unit === "m" ? width/100 : unit === "mm" ? width*10 : width)) : "";
+  const h = height ? (money(unit === "m" ? height/100 : unit === "mm" ? height*10 : height)) : "";
   if (w && h) {
     const start=locale==='ar'?'\u2067':'\u2066';
     return `${start}\u2066${w}${PDI} \u00d7 \u2066${h}${PDI} ${FSI}${unitText}${PDI}${PDI}`;
@@ -2341,7 +2240,7 @@ function accountStatementData(database, query, type, certificateAccess) {
   const aliasFilter = aliases.length
     ? ` OR d.project COLLATE NOCASE IN (${aliasPlaceholders}) OR wi.project COLLATE NOCASE IN (${aliasPlaceholders})` : "";
   const projectSql = effectiveProject
-    ? `AND (d.project = ? OR d.project LIKE ? OR wi.project = ? OR wi.project LIKE ? OR d.building_unit = ? OR d.building_unit LIKE ? OR wi.building_unit = ? OR wi.building_unit LIKE ? OR (NULLIF(d.project, '') IS NOT NULL AND ? LIKE '%' || d.project || '%') OR (NULLIF(wi.project, '') IS NOT NULL AND ? LIKE '%' || wi.project || '%') OR (NULLIF(d.building_unit, '') IS NOT NULL AND ? LIKE '%' || d.building_unit || '%') OR (NULLIF(wi.building_unit, '') IS NOT NULL AND ? LIKE '%' || wi.building_unit || '%')${aliasFilter})`
+    ? `AND (d.project = ? OR d.project LIKE ? OR wi.project = ? OR wi.project LIKE ? OR d.building_unit = ? OR d.building_unit LIKE ? OR wi.building_unit = ? OR wi.building_unit LIKE ? OR (NULLIF(d.project, '') IS NOT NULL AND instr(lower(?),lower(d.project))>0) OR (NULLIF(wi.project, '') IS NOT NULL AND instr(lower(?),lower(wi.project))>0) OR (NULLIF(d.building_unit, '') IS NOT NULL AND instr(lower(?),lower(d.building_unit))>0) OR (NULLIF(wi.building_unit, '') IS NOT NULL AND instr(lower(?),lower(wi.building_unit))>0)${aliasFilter})`
     : "";
   if (effectiveProject)
     params.push(
@@ -2408,6 +2307,7 @@ function accountStatementData(database, query, type, certificateAccess) {
     params,
   );
   const ledgerRows = [];
+  const billLabels = statementBillLabels(database, rawRows);
   for (const row of rawRows) {
     const isPayment = row.document_type === "payment";
     const docNo = row.operation_no || row.document_no || "";
@@ -2432,7 +2332,7 @@ function accountStatementData(database, query, type, certificateAccess) {
         is_payment: 0,
         entry_date: row.entry_date || "",
         description: `${statementDocumentTypeLabel(row.document_type, statementReportLanguage)} - ${docNo}`,
-        project_label: row.project || "",
+        project_label: billLabels.get(row.document_id),
         details: row.work_types || "",
       });
     }
@@ -2456,7 +2356,7 @@ function accountStatementData(database, query, type, certificateAccess) {
         entry_date: row.payment_entry_date || row.entry_date || "",
         description: row.is_ops_adjustment ? `${statementReportLanguage==="ar"?"تسوية فاتورة":"Invoice adjustment"} - ${docNo}`
           : `${statementPaymentLabel(statementReportLanguage)} - ${docNo}`,
-        project_label: row.project || "",
+        project_label: billLabels.get(row.document_id),
         details:
           statementReportLanguage === "en" && normalizeText(row.collection_notes) === "تحصيل"
             ? "Payment"
@@ -2527,7 +2427,7 @@ function accountStatementData(database, query, type, certificateAccess) {
   }
   if (effectiveProject) {
     paymentClauses.push(
-      `(wi.project = ? OR wi.project LIKE ? OR d.project = ? OR d.project LIKE ? OR wi.building_unit = ? OR wi.building_unit LIKE ? OR d.building_unit = ? OR d.building_unit LIKE ? OR (NULLIF(wi.project, '') IS NOT NULL AND ? LIKE '%' || wi.project || '%') OR (NULLIF(d.project, '') IS NOT NULL AND ? LIKE '%' || d.project || '%') OR (NULLIF(wi.building_unit, '') IS NOT NULL AND ? LIKE '%' || wi.building_unit || '%') OR (NULLIF(d.building_unit, '') IS NOT NULL AND ? LIKE '%' || d.building_unit || '%')${aliasFilter})`,
+      `(wi.project = ? OR wi.project LIKE ? OR d.project = ? OR d.project LIKE ? OR wi.building_unit = ? OR wi.building_unit LIKE ? OR d.building_unit = ? OR d.building_unit LIKE ? OR (NULLIF(wi.project, '') IS NOT NULL AND instr(lower(?),lower(wi.project))>0) OR (NULLIF(d.project, '') IS NOT NULL AND instr(lower(?),lower(d.project))>0) OR (NULLIF(wi.building_unit, '') IS NOT NULL AND instr(lower(?),lower(wi.building_unit))>0) OR (NULLIF(d.building_unit, '') IS NOT NULL AND instr(lower(?),lower(d.building_unit))>0)${aliasFilter})`,
     );
     paymentParams.push(
       effectiveProject,
@@ -2555,7 +2455,8 @@ function accountStatementData(database, query, type, certificateAccess) {
             wi.entry_date AS payment_entry_date,
             COALESCE(d.customer_name, wi.customer_display_name, wi.customer_name, '') AS customer_name,
             COALESCE(NULLIF(wi.project, ''), NULLIF(d.project, ''), '') AS project,
-            COALESCE(NULLIF(wi.building_unit, ''), NULLIF(d.building_unit, ''), '') AS building_unit,
+            COALESCE(NULLIF(wi.building_unit, ''), CASE WHEN d.document_type='payment' THEN d.building_unit END, '') AS building_unit,
+            wi.floor_apartment,
             COALESCE(NULLIF(wi.collection_note, ''), NULLIF(wi.work_type, ''), 'تحصيل') AS collection_notes,
             ROUND(${paymentAmountSql}, 2) AS credit
      FROM work_items wi
@@ -2586,7 +2487,7 @@ function accountStatementData(database, query, type, certificateAccess) {
       is_payment: 1,
       entry_date: row.payment_entry_date || row.entry_date || "",
       description: `${statementPaymentLabel(statementReportLanguage)} - ${docNo}`,
-      project_label: row.project || "",
+      project_label: statementProjectLabel(row),
       details:
         statementReportLanguage === "en" && normalizeText(row.collection_notes) === "تحصيل"
           ? "Payment"
@@ -2615,7 +2516,8 @@ function accountStatementData(database, query, type, certificateAccess) {
         });
         const label = statementReportLanguage === "en" ? "Certificate No." : "مستخلص رقم";
         ledgerRows.push({document_id:`certificate-${revision.id}`, document_type:"progress_certificate", document_no:number,
-          entry_date:model.header?.work_to || revision.work_to || "", customer_name:project.customer_name, project:project.name, project_label:project.name,
+          entry_date:model.header?.work_to || revision.work_to || "", customer_name:project.customer_name, project:project.name,
+          project_label:statementProjectLabel({project:project.name,building_unit:model.header?.location}, (model.lines || []).filter(line=>!line.carried_forward)),
           building_unit:model.header?.location || "", description:`${label} ${number}`, is_payment:0, credit:0, debit:accrual,
           gross_total: numberOrZero(model.totals?.current), real_gross_total:numberOrZero(model.totals?.current), real_debit:accrual,
           completion_percent:progress.length ? roundMoney(progress.reduce((sum, value) => sum + value, 0) / progress.length) : 100});
@@ -2626,7 +2528,7 @@ function accountStatementData(database, query, type, certificateAccess) {
       const label = row.kind === "advance" ? (statementReportLanguage === "en" ? "Advance payment" : "دفعة مقدمة") :
         row.kind === "reversal" ? (statementReportLanguage === "en" ? "Payment reversal" : "عكس دفعة") : statementPaymentLabel(statementReportLanguage);
       ledgerRows.push({...row, document_no:row.document_no, is_payment:1, debit:0, credit:row.collection_amount,
-        description:row.collection_note ? `${label} - ${row.collection_note}` : label, project_label:row.project});
+        description:row.collection_note ? `${label} - ${row.collection_note}` : label, project_label:statementProjectLabel(row)});
     }
   }
   ledgerRows.sort(
@@ -2709,9 +2611,8 @@ function accountStatementData(database, query, type, certificateAccess) {
       (statementProjects.length > 1
         ? reportText(reportLanguage, "allProjects")
         : statementProjects[0] || ""),
-    building_unit: query.project
-      ? first.building_unit || query.building_unit || ""
-      : "",
+    // Keep each bill's location in its row, not in the whole statement heading.
+    building_unit: query.building_unit || "",
     operation_no: query.operation_no || "",
     serial: query.serial || "",
     entry_date: first.entry_date || query.entry_date || "",
@@ -3323,22 +3224,7 @@ function subscriptionPlans(database) {
 
 function normalizeManagerSettings(input = {}) {
   const merged = { ...DEFAULT_MANAGER_SETTINGS, ...(input || {}) };
-  const paymentMethods = (
-    Array.isArray(merged.paymentMethods)
-      ? merged.paymentMethods
-      : DEFAULT_MANAGER_SETTINGS.paymentMethods
-  )
-    .map((method, index) => ({
-      id: normalizeText(method.id) || `method-${index + 1}`,
-      label: normalizeText(method.label) || `Payment method ${index + 1}`,
-      type: "paypal",
-      enabled: normalizeBool(method.enabled ?? true),
-      instructions: normalizeText(method.instructions) || "",
-    }))
-    .filter((method) =>
-      ["paypal", "card"].includes(method.id) ||
-      /paypal|card|credit|debit/i.test(`${method.label} ${method.instructions}`),
-    );
+  const paymentMethods=[];
   return {
     publicUrl: normalizeText(merged.publicUrl) || DEFAULT_MANAGER_SETTINGS.publicUrl,
     businessName:
@@ -3396,6 +3282,7 @@ function requestPassword(source = {}) {
 }
 
 function localAdminPasswordAuthorized(database, source = {}) {
+  if (database.cloudRuntime) return false;
   const password = requestPassword(source);
   if (!password) return false;
   if (password === normalizeText(adminPassword(database))) return true;
@@ -3463,203 +3350,6 @@ function priceForPlan(plan, billingCycle = "monthly") {
     amount: roundMoney(Number(plan[cycle] || plan.monthly || 0)),
     currency: "USD",
   };
-}
-
-const PAYPAL_MASK_SECRET = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
-const PAYPAL_MASK_PASSWORD = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
-
-function paymentEncryptionKey() {
-  return crypto
-    .createHash("sha256")
-    .update(
-      process.env.AM_PAYMENT_SECRET_KEY ||
-        `AccountingManagement:${os.hostname()}:${ROOT_DIR}`,
-    )
-    .digest();
-}
-
-function encryptPaymentSecret(value) {
-  const clean = String(value || "");
-  if (!clean) return "";
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", paymentEncryptionKey(), iv);
-  const encrypted = Buffer.concat([cipher.update(clean, "utf8"), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return [
-    "v1",
-    iv.toString("base64"),
-    tag.toString("base64"),
-    encrypted.toString("base64"),
-  ].join(":");
-}
-
-function decryptPaymentSecret(value) {
-  const stored = String(value || "");
-  if (!stored) return "";
-  try {
-    const [version, iv64, tag64, encrypted64] = stored.split(":");
-    if (version !== "v1" || !iv64 || !tag64 || !encrypted64) return "";
-    const decipher = crypto.createDecipheriv(
-      "aes-256-gcm",
-      paymentEncryptionKey(),
-      Buffer.from(iv64, "base64"),
-    );
-    decipher.setAuthTag(Buffer.from(tag64, "base64"));
-    return Buffer.concat([
-      decipher.update(Buffer.from(encrypted64, "base64")),
-      decipher.final(),
-    ]).toString("utf8");
-  } catch {
-    return "";
-  }
-}
-
-function normalizePayPalMode(value) {
-  return String(value || "").trim().toLowerCase() === "live" ? "live" : "sandbox";
-}
-
-function paypalApiBase(mode) {
-  return normalizePayPalMode(mode) === "live"
-    ? "https://api-m.paypal.com"
-    : "https://api-m.sandbox.paypal.com";
-}
-
-function paypalCheckoutHost(mode) {
-  return normalizePayPalMode(mode) === "live"
-    ? "https://www.paypal.com"
-    : "https://www.sandbox.paypal.com";
-}
-
-function publicPaymentSettings(row) {
-  return {
-    mode: normalizePayPalMode(row?.mode),
-    currency: "USD",
-    paypal: {
-      client_id: normalizeText(row?.paypal_client_id),
-      secret_masked: row?.paypal_secret_encrypted ? PAYPAL_MASK_SECRET : "",
-      username: normalizeText(row?.paypal_username),
-      password_masked: row?.paypal_password_encrypted ? PAYPAL_MASK_PASSWORD : "",
-    },
-  };
-}
-
-function activePaymentSettings(database, includeSecrets = false) {
-  const row =
-    database.get("SELECT * FROM payment_settings WHERE id = 1") ||
-    database.get("SELECT * FROM payment_settings ORDER BY id LIMIT 1");
-  if (!includeSecrets) return publicPaymentSettings(row);
-  return {
-    ...publicPaymentSettings(row),
-    paypal: {
-      ...publicPaymentSettings(row).paypal,
-      secret: decryptPaymentSecret(row?.paypal_secret_encrypted),
-      password: decryptPaymentSecret(row?.paypal_password_encrypted),
-    },
-  };
-}
-
-async function paypalAccessToken(settings) {
-  const clientId = normalizeText(settings?.paypal?.client_id);
-  const secret = String(settings?.paypal?.secret || "");
-  if (!clientId || !secret) throw new Error("PayPal Client ID and Secret are required.");
-  const response = await fetch(`${paypalApiBase(settings.mode)}/v1/oauth2/token`, {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${clientId}:${secret}`).toString("base64")}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: "grant_type=client_credentials",
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.access_token) {
-    throw new Error(data.error_description || data.error || "PayPal credentials are invalid.");
-  }
-  return data.access_token;
-}
-
-async function createPaypalOrder(settings, payment, returnBase = "") {
-  const accessToken = await paypalAccessToken(settings);
-  const cleanReturnBase =
-    cleanServerBase(returnBase) ||
-    normalizeText(process.env.AM_PUBLIC_RETURN_URL) ||
-    "https://manager.yasserdiab.site/main";
-  const returnUrl = cleanReturnBase.includes("/main")
-    ? cleanReturnBase
-    : `${cleanReturnBase}/main`;
-  const response = await fetch(`${paypalApiBase(settings.mode)}/v2/checkout/orders`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-      Prefer: "return=representation",
-    },
-    body: JSON.stringify({
-      intent: "CAPTURE",
-      purchase_units: [
-        {
-          reference_id: payment.id,
-          amount: {
-            currency_code: "USD",
-            value: Number(payment.amount || 0).toFixed(2),
-          },
-          description: `${payment.plan_id || "subscription"} ${payment.billing_cycle || "monthly"} subscription`,
-        },
-      ],
-      application_context: {
-        brand_name: APP_NAME,
-        shipping_preference: "NO_SHIPPING",
-        user_action: "PAY_NOW",
-        return_url: `${returnUrl}?payment_id=${encodeURIComponent(payment.id)}`,
-        cancel_url: `${returnUrl}?payment_id=${encodeURIComponent(payment.id)}&payment_status=cancelled`,
-      },
-    }),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.id) {
-    throw new Error(data.message || data.name || "Could not create PayPal order.");
-  }
-  const checkoutUrl =
-    (data.links || []).find((link) => link.rel === "approve")?.href ||
-    `${paypalCheckoutHost(settings.mode)}/checkoutnow?token=${encodeURIComponent(data.id)}`;
-  return { order: data, checkoutUrl };
-}
-
-async function capturePaypalOrder(settings, orderId) {
-  const accessToken = await paypalAccessToken(settings);
-  const response = await fetch(
-    `${paypalApiBase(settings.mode)}/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-        Prefer: "return=representation",
-      },
-    },
-  );
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data.message || data.name || "Could not capture PayPal payment.");
-  }
-  return data;
-}
-
-function paypalCaptureAmount(captureResponse = {}) {
-  const capture =
-    captureResponse.purchase_units
-      ?.flatMap((unit) => unit.payments?.captures || [])
-      ?.find((item) => item.status === "COMPLETED") ||
-    captureResponse.purchase_units?.[0]?.payments?.captures?.[0];
-  return {
-    captureId: normalizeText(capture?.id),
-    status: normalizeText(capture?.status),
-    amount: roundMoney(capture?.amount?.value),
-    currency: normalizeText(capture?.amount?.currency_code),
-  };
-}
-
-function paymentId() {
-  return `pay_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
 }
 
 function subscriptionConflict(database, input = {}) {
@@ -4013,12 +3703,8 @@ function subscriptionAccessBypass(req) {
     return true;
   }
   if (apiPath === "/company-account" && method === "DELETE") return true;
-  if (apiPath.startsWith("/paypal/")) return true;
   if (apiPath.startsWith("/events/")) return true;
   if (apiPath.startsWith("/manager/events/")) return true;
-  if (apiPath === "/payments/create-checkout") return true;
-  if (apiPath === "/payments/paypal/capture") return true;
-  if (apiPath.startsWith("/payments/status/")) return true;
   return false;
 }
 
@@ -4040,6 +3726,15 @@ function resetLocalCompanyAccount(database, { dataDir, dbPath, chatUploadDir } =
     BEGIN TRANSACTION;
     DELETE FROM cert_pdf_artifacts;
     DELETE FROM cert_audit;
+    DELETE FROM report_signer_profiles;
+    DELETE FROM company_call_members;
+    DELETE FROM company_calls;
+    DELETE FROM company_transport_usage;
+    DELETE FROM company_library_items;
+    DELETE FROM company_library_categories;
+    DELETE FROM company_vehicles;
+    DELETE FROM company_drivers;
+    DELETE FROM company_vehicle_models;
     DELETE FROM report_logo_profiles;
     DELETE FROM inspection_attachments;
     DELETE FROM inspection_artifacts;
@@ -4111,6 +3806,7 @@ function resetLocalCompanyAccount(database, { dataDir, dbPath, chatUploadDir } =
     DELETE FROM app_settings;
     DELETE FROM sqlite_sequence
       WHERE name IN (
+        'company_library_items','company_vehicles','company_drivers','company_vehicle_models',
         'chat_message_reads',
         'chat_messages',
         'work_items',
@@ -4135,6 +3831,7 @@ function resetLocalCompanyAccount(database, { dataDir, dbPath, chatUploadDir } =
   ensureRichTerms(database);
   ensureControllerTables(database);
   initializeCertificates(database);
+  require("./company-library.cjs").initialize(database);
   ensureCommercialSettings(database);
   const neutralProfile = {
     company_name: APP_NAME,
@@ -4273,10 +3970,6 @@ function ensureControllerTables(database) {
     id INTEGER PRIMARY KEY,
     mode TEXT NOT NULL DEFAULT 'sandbox',
     currency TEXT NOT NULL DEFAULT 'USD',
-    paypal_client_id TEXT,
-    paypal_secret_encrypted TEXT,
-    paypal_username TEXT,
-    paypal_password_encrypted TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_by TEXT
@@ -4290,9 +3983,7 @@ function ensureControllerTables(database) {
     billing_cycle TEXT NOT NULL DEFAULT 'monthly',
     amount REAL NOT NULL DEFAULT 0,
     currency TEXT NOT NULL DEFAULT 'USD',
-    provider TEXT NOT NULL DEFAULT 'paypal',
-    paypal_order_id TEXT,
-    paypal_capture_id TEXT,
+    provider TEXT NOT NULL DEFAULT 'manual',
     status TEXT NOT NULL DEFAULT 'pending',
     checkout_url TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -4658,8 +4349,8 @@ function ensureCommercialSettings(database) {
   }
   database.run(
     `INSERT OR IGNORE INTO payment_settings
-      (id, mode, currency, paypal_client_id, paypal_username, created_at, updated_at)
-     VALUES (1, 'sandbox', 'USD', '', '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+      (id, mode, currency, created_at, updated_at)
+     VALUES (1, 'manual', 'USD', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
   );
 }
 
@@ -5056,22 +4747,31 @@ function reportUnitLabel(unitCode, locale = "ar") {
 }
 
 function dimensionUnitLabel(unit = "cm", locale = "ar") {
-  if (reportLocaleFrom(locale) === "en") return unit === "m" ? "m" : "cm";
-  return unit === "m" ? "\u0645" : "\u0633\u0645";
+  if (reportLocaleFrom(locale) === "en") return ["mm","m"].includes(unit) ? unit : "cm";
+  return unit === "mm" ? "مم" : unit === "m" ? "\u0645" : "\u0633\u0645";
 }
 
-function termsForDocument(database, first, type, rows = [], locale = "ar") {
+// Legacy editable templates may contain a literal pricing sentence instead
+// of the VAT placeholder. Match only standalone inclusive/exclusive terms.
+function vatPricingSentence(line) {
+  const text=String(line).trim().replace(/^\*\*\s*/, "").replace(/[.،。\s]+$/, "").replace(/\s+/g, " ");
+  return /^(?:prices? (?:are |is )?)?(?:inclusive of|exclusive of|includes?|excludes?) (?:\d+(?:\.\d+)?\s*% )?(?:value[- ]added tax(?: \(VAT\))?|VAT)(?: (?:at )?\d+(?:\.\d+)?\s*%)?$/i.test(text)
+    || /^(?:الأسعار |الاسعار |السعر )?(?:غير شامل[ةه]?|شامل[ةه]?|لا تشمل|تشمل) (?:ضريبة القيمة المضافة|ضريبة)(?: (?:بنسبة )?[\d٠-٩]+\s*[%٪])?$/.test(text);
+}
+
+function termsForDocument(database, first, type, rows, locale, vatAmount) {
   if (!["offer", "price_offer"].includes(type)) return [];
   const reportLocale = reportLocaleFrom(locale || first?.report_language);
   const baseKey = termsSettingKeyForParty(first?.party_category);
   const key = reportLocale === "en" ? `${baseKey}_en` : baseKey;
+  const chargedVat = roundMoney(vatAmount) > 0;
   const pricesIncludeVat = (rows || []).some(
     (row) =>
       normalizeBool(row.vat_enabled) ||
       normalizeBool(row.vat_terms_only) ||
       numberOrZero(row.vat_amount),
   );
-  const vatLine =
+  const vatLine = chargedVat ? "" :
     reportLocale === "en"
       ? pricesIncludeVat
         ? "Prices are inclusive of 14% Value Added Tax (VAT)."
@@ -5085,12 +4785,19 @@ function termsForDocument(database, first, type, rows = [], locale = "ar") {
         database.get("SELECT value FROM app_settings WHERE key = ?", [key])
           ?.value || '{"sections":[]}',
       ).sections || [];
-    return sections.map((section) => ({
-      ...section,
-      lines: (section.lines || []).map((line) =>
-        String(line).replace("__VAT_LINE__", vatLine),
-      ),
-    }));
+    return sections.flatMap((section) => {
+      const lines = (section.lines || []).flatMap((line) => {
+        const text = String(line).replaceAll("__VAT_LINE__", vatLine);
+        if (chargedVat && (!text.replace(/[\s*.:،-]/g, "") || vatPricingSentence(text))) return [];
+        return [text];
+      });
+      if (!chargedVat) return [{ ...section, lines }];
+      if (!lines.length) return [];
+      let title = section.title;
+      if (title === "VAT and Exclusions") title = "Exclusions";
+      if (title === "ضريبة القيمة المضافة والاستثناءات") title = "الاستثناءات";
+      return [{ ...section, title, lines }];
+    });
   } catch {
     return [];
   }
@@ -5201,9 +4908,9 @@ function getReportRows(database, query, type) {
   if (isCumulativeContractor)
     rows = contractorRowsUpToCertificate(fullContractorRows, query.certificate_no);
   rows = enrichCompletionRows(rows, type);
-  const document = query.document_id
-    ? getDocumentByIdentity(database, query.document_id)
-    : null;
+  const document = query[resolvedStudioId]
+    ? database.get("SELECT * FROM documents WHERE id=? AND deleted_at IS NULL",[query[resolvedStudioId]])
+    : query.document_id ? getDocumentByIdentity(database, query.document_id) : null;
   return { rows, document, isLatestCertificate };
 }
 
@@ -5528,7 +5235,7 @@ function renderReportXmlV2(data) {
   const statementColumns = [
     ["entry_date", "التاريخ"],
     ["description", "المستند"],
-    ["project", "المشروع"],
+    ["project_label", "المشروع"],
     ["building_unit", "الوحدة"],
     ["discount_amount", "خصم"],
     ["statement_total", "الإجمالي"],
@@ -5538,12 +5245,17 @@ function renderReportXmlV2(data) {
   const columns = statementRows.length ? statementColumns : detailColumns;
   const detailTable = `
     <Table>
+      ${statementRows.length ? '<Column ss:Index="3" ss:Width="192"/>' : ""}
       <Row>${columns.map(([, label]) => cell(label)).join("")}</Row>
       ${rows
         .map(
           (row) =>
             `<Row>${columns
               .map(([key]) => {
+                if (key === "project_label") {
+                  const label = xmlEscape(row.project_label || row.project || "").replace(/\n/g, "&#10;");
+                  return '<Cell ss:StyleID="Project"><Data ss:Type="String">' + label + '</Data></Cell>';
+                }
                 const value =
                   key === "__dimension"
                     ? dimensionText(row, dimensionUnit) || ""
@@ -5583,6 +5295,7 @@ function renderReportXmlV2(data) {
     <Author>${APP_NAME}</Author>
     <Created>${new Date(data.generated_at).toISOString()}</Created>
   </DocumentProperties>
+  ${statementRows.length ? '<Styles><Style ss:ID="Project"><Alignment ss:WrapText="1" ss:Vertical="Center"/></Style></Styles>' : ""}
   <Worksheet ss:Name="التقرير">
     ${detailTable}
   </Worksheet>
@@ -6977,7 +6690,7 @@ function renderReportHtmlV2(data) {
         <tr class="${row.is_payment ? "payment-row" : ""}">
           <td class="nowrap date-cell">${escapeHtml(reportDateCell(row.entry_date))}</td>
           <td class="statement-doc nowrap id-cell">${escapeHtml(row.description || "")}</td>
-          <td class="project-column">${escapeHtml(row.project_label || row.project || "")}</td>
+          <td class="project-column">${(row.project_label || row.project || "").split("\n").map(line=>'<bdi>'+escapeHtml(line)+'</bdi>').join("<br>")}</td>
           <td class="details-column">${escapeHtml(row.details || "")}</td>
           <td class="number-cell">${row.is_payment ? "" : displayNumber(row.quantity, true)}</td>
           <td class="work-rate-cell">${row.is_payment ? "" : escapeHtml(formatCompletion(row) || "")}</td>
@@ -7052,6 +6765,7 @@ function renderReportHtmlV2(data) {
     .statement-table th,.statement-table td{max-width:0;overflow:hidden;padding:4px 3px}
     .statement-table .date-cell,.statement-table .id-cell,.statement-table .number-cell,.statement-table .work-rate-cell{width:auto;min-width:0}
     .statement-table .statement-doc,.statement-table .project-column,.statement-table .details-column{white-space:normal;word-break:normal;overflow-wrap:anywhere;line-height:1.35}
+    .statement-table .project-column bdi:not(:first-child){font-size:9px;font-weight:600}
     .statement-table .number-cell,.statement-table .work-rate-cell{font-size:8.9px}
     .line-items .desc{width:auto;min-width:0;max-width:none}
     .line-items .number-cell,.line-items .unit-cell,.line-items .dimension-cell,.line-items .work-rate-cell{width:auto;min-width:0;text-align:center;vertical-align:middle}
@@ -7306,6 +7020,7 @@ async function writeXlsx(data, outputPath) {
       if (typeof cell.value === "number") cell.numFmt = "#,##0.00";
     });
   });
+  if (outputPath === null) return workbook.xlsx.writeBuffer();
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   await workbook.xlsx.writeFile(outputPath);
 }
@@ -7693,6 +7408,7 @@ async function writeCleanXlsx(data, outputPath) {
     });
   });
   sheet.getColumn(1).alignment = { vertical: "top", wrapText: true };
+  if (outputPath === null) return workbook.xlsx.writeBuffer();
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   await workbook.xlsx.writeFile(outputPath);
 }
@@ -7700,6 +7416,10 @@ async function writeCleanXlsx(data, outputPath) {
 function buildReportData(database, query, type, certificateAccess) {
   if (["statement", "taxStatement", "nonTaxStatement"].includes(type))
     return accountStatementData(database, query, type, certificateAccess);
+  // Card actions already know the primary key. Do not also match a different
+  // document whose printed serial happens to be that number.
+  if (query.exact_id === '1' && /^[1-9]\d*$/.test(String(query.document_id)) && ['offer','invoice'].includes(type))
+    query = {...query,[resolvedStudioId]:Number(query.document_id)};
   const { rows, document, isLatestCertificate } = getReportRows(database, query, type);
   const summaryRows = groupedReport(database, type, query);
   const first = rows[0] || {};
@@ -7738,7 +7458,7 @@ function buildReportData(database, query, type, certificateAccess) {
     type === "contractor"
       ? getReportPaymentRows(database, paymentQuery, type, {document, rows})
       : [];
-  const dimensionUnit = query.dimension_unit === "m" ? "m" : "cm";
+  const dimensionUnit = ["m","mm"].includes(query.dimension_unit) ? query.dimension_unit : "cm";
   const totals = totalsForRows(rows, document);
   const reportLanguage = reportLocaleFrom(
     query.report_language || document?.report_language || first.report_language,
@@ -7770,7 +7490,7 @@ function buildReportData(database, query, type, certificateAccess) {
     filters: query,
     selected_projects: selectedProjects,
     project_selection_count: selectedProjects.length,
-    signatures: (()=>{if(!['price_offer','invoice'].includes(type))return [];const kind=type==='invoice'?'invoice':'quotation';const projectSignatures=database.get("SELECT o.details FROM ops_projects o JOIN cert_projects p ON p.id=o.project_id WHERE p.customer_id=? AND p.name=?",[document?.party_id||first.party_id,document?.project||first.project]);return JSON.parse(projectSignatures?.details||'{}').report_signatures?.[kind]??require('./signature-directory.cjs').defaults(database,kind);})(),
+    signatures: require('./report-signers.cjs').report(database,document,type,query),
     report_logo_set:type==="offer"?require("./report-logos.cjs").report(database,certificateAccess,document,query):null,
     branding: reportBranding(database),
     show_dimensions: hasReportDimensions(rows),
@@ -7805,7 +7525,7 @@ function buildReportData(database, query, type, certificateAccess) {
     ),
     vat_terms_only: rows.some((row) => normalizeBool(row.vat_terms_only)),
     discount_label: discountLabel(document, totals, reportLanguage),
-    terms: termsForDocument(database, first, type, rows, reportLanguage),
+    terms: termsForDocument(database, first, type, rows, reportLanguage, totals.vat_amount),
     summaryRows,
     rows,
     paymentRows,
@@ -8013,10 +7733,6 @@ function writePdf(html, outputPath, data = {}) {
   const pageSetup=require("./report-page-setup.cjs").current();
   require("./report-page-setup.cjs").publish(pageSetup||require("./report-page-setup.cjs").inferred(html,Boolean(data.landscape)));
   if(!data.inspection_layout)html=require("./report-page-setup.cjs").html(html,pageSetup);
-  const tmpDir = path.join(path.dirname(outputPath), ".tmp");
-  fs.mkdirSync(tmpDir, { recursive: true });
-  const htmlPath = path.join(tmpDir, `report_${Date.now()}.html`);
-  fs.writeFileSync(htmlPath, html, "utf8");
   const branding = {
     ...reportBrandingFallback(),
     ...(data.branding || {}),
@@ -8025,6 +7741,12 @@ function writePdf(html, outputPath, data = {}) {
   const footerCenterContact = branding.website || footerContact;
   const locale = reportLocaleFrom(data.report_language);
   const footerMeta = {...footerMetadata(data,branding,APP_VERSION),footerContact:footerCenterContact,landscape:Boolean(data.landscape),inspectionLayout:data.inspection_layout===true,pageSetup};
+  if (data.cloudPrint) return data.cloudPrint(html,{legacy:true,inspection:!!footerMeta.inspectionLayout,
+    landscape:!!data.landscape,setup:pageSetup,footer:pdfFooter(footerMeta)}).then(result=>result.buffer);
+  const tmpDir = path.join(path.dirname(outputPath), ".tmp");
+  fs.mkdirSync(tmpDir, { recursive: true });
+  const htmlPath = path.join(tmpDir, `report_${Date.now()}.html`);
+  fs.writeFileSync(htmlPath, html, "utf8");
   if (
     electronRuntime &&
     typeof electronRuntime === "object" &&
@@ -8040,8 +7762,11 @@ function writePdf(html, outputPath, data = {}) {
       try {
         await win.loadFile(htmlPath);
         await new Promise((resolve) => setTimeout(resolve, 450));
+        await require('./report-signature-layout.cjs').prepareReportSignatures(win.webContents,footerMeta.inspectionLayout);
         const {prepareOperationsPrint}=require('./project-operations/print-layout.cjs');
         await win.webContents.executeJavaScript(`(${prepareOperationsPrint.toString()})()`);
+        const {prepareFabricationLabelsPrint}=require('./fabrication/print-layout.cjs');
+        const labelError=await win.webContents.executeJavaScript(`(()=>{try{(${prepareFabricationLabelsPrint.toString()})();return '';}catch(e){return e.message;}})()`);if(labelError)throw Object.assign(new Error(labelError),{status:422});
         if(footerMeta.inspectionLayout){const {prepareInspectionPrint}=require('./inspections/print-layout.cjs');await win.webContents.executeJavaScript(`(${prepareInspectionPrint.toString()})()`);}
         const pdf = await win.webContents.printToPDF({
           landscape: Boolean(data.landscape),
@@ -8091,6 +7816,7 @@ function writePdf(html, outputPath, data = {}) {
       ACTIVE_REPORT_CHILDREN.delete(child);
       fs.rmSync(htmlPath, { force: true });
       if (code === 0 && fs.existsSync(outputPath)) resolve(outputPath);
+      else if(stderr.includes('Ticket content does not fit.'))reject(Object.assign(new Error('Ticket content does not fit. Choose a larger ticket size or shorten its opening description.'),{status:422}));
       else reject(new Error(stderr || `PDF renderer exited with code ${code}`));
     });
     child.on("error", (error) => {
@@ -8414,6 +8140,7 @@ async function writeProductiveQuantitiesXlsx(data, outputPath) {
       };
     });
   });
+  if (outputPath === null) return workbook.xlsx.writeBuffer();
   await workbook.xlsx.writeFile(outputPath);
 }
 
@@ -8557,10 +8284,12 @@ async function createServer(options = {}) {
   let activePort = Number.isFinite(Number(options.port))
     ? Number(options.port)
     : DEFAULT_PORT;
-  const database = new AppDatabase(
+  const cloud = options.cloudRuntime;
+  const database = cloud?.database || new AppDatabase(
     dbPath,
     path.join(ROOT_DIR, "server", "schema.sql"),
   );
+  if (!cloud) {
   await database.open();
   database.transaction(() => {
     ensureRuntimeMigrations(database);
@@ -8576,11 +8305,14 @@ async function createServer(options = {}) {
     initializeCertificates(database);
     initializeOperations(database);
     require("./report-logos.cjs").initialize(database);
+    require("./report-signers.cjs").initialize(database);
+    require("./report-studio.cjs").initialize(database);
     database.exec(`PRAGMA user_version = ${DATABASE_SCHEMA_VERSION}`);
     ensureChatColumns(database);
   });
   fs.mkdirSync(chatUploadDir, { recursive: true });
   fs.mkdirSync(attachmentVaultDir, { recursive: true });
+  }
 
   const app = express();
   app.use((req, res, next) => {
@@ -8594,12 +8326,13 @@ async function createServer(options = {}) {
   }));
   app.use(express.json({ limit: "32mb" }));
   app.use(require("./report-page-setup.cjs").middleware);
+  app.use(require("./report-export-context.cjs").middleware(database));
 
   const managerGatewayOptions = {
     appVersion: APP_VERSION,
     defaultPort: () => activePort || DEFAULT_PORT,
   };
-  registerManagerGatewayRoutes(app, database, managerGatewayOptions);
+  if (!cloud) registerManagerGatewayRoutes(app, database, managerGatewayOptions);
 
   let managerSyncTimer = null;
   let managerSyncPromise = null;
@@ -8615,6 +8348,7 @@ async function createServer(options = {}) {
     Number(process.env.AM_MANAGER_SUBSCRIPTION_REFRESH_MS || 60_000),
   );
   function scheduleManagerSync(reason = "account update") {
+    if (cloud) return;
     clearTimeout(managerSyncTimer);
     managerSyncTimer = setTimeout(() => {
       const now = Date.now();
@@ -8640,6 +8374,7 @@ async function createServer(options = {}) {
   }
 
   function refreshManagerSubscriptionCache(options = {}) {
+    if (cloud) return Promise.resolve(null);
     const now = Date.now();
     if (
       !options.force &&
@@ -8684,95 +8419,12 @@ async function createServer(options = {}) {
     const installedVersion =
       extractVersion(req.query.installed_version) || APP_VERSION;
     const installedVersionCode = Number(req.query.version_code || req.query.versionCode || 0);
-    const repo = process.env.AM_UPDATE_REPOSITORY || UPDATE_REPOSITORY;
-    const releasesUrl = `https://api.github.com/repos/${repo}/releases?per_page=20`;
-    const latestUrl = `https://api.github.com/repos/${repo}/releases/latest`;
     try {
-      let response = await fetch(releasesUrl, {
-        headers: {
-          Accept: "application/vnd.github+json",
-          "User-Agent": `Accounting-Management/${APP_VERSION}`,
-        },
-      });
-      if (response.status === 404) {
-        response = await fetch(latestUrl, {
-          headers: {
-            Accept: "application/vnd.github+json",
-            "User-Agent": `Accounting-Management/${APP_VERSION}`,
-          },
-        });
-      }
-      if (!response.ok) {
-        const body = await response.text().catch(() => "");
-        return res.status(response.status).json({
-          error: `تعذر فحص التحديثات من GitHub (${response.status})`,
-          details: body.slice(0, 240),
-          currentVersion: installedVersion,
-          installedVersion,
-          updateAvailable: false,
-        });
-      }
-      const payload = await response.json();
-      const releases = Array.isArray(payload) ? payload : [payload];
-      const release = chooseBestRelease(releases, platform);
-      if (!release) {
-        return res.status(404).json({
-          error: "No published stable release with matching update assets was found.",
-          currentVersion: installedVersion,
-          installedVersion,
-          latestVersion: "",
-          updateAvailable: false,
-          releaseName: "",
-          releaseUrl: `https://github.com/${repo}/releases`,
-          downloadUrl: `https://github.com/${repo}/releases`,
-          assetName: "",
-          publishedAt: "",
-          repository: repo,
-        });
-      }
-      const manifest = await readReleaseManifest(release).catch(() => null);
-      const isAndroid = String(platform || "").toLowerCase().includes("android");
-      const latestVersion = isAndroid
-        ? manifest?.android?.versionName || releaseVersion(release)
-        : manifest?.windows?.version || manifest?.version || releaseVersion(release);
-      const latestVersionCode = Number(manifest?.android?.versionCode || 0);
-      const asset = chooseReleaseAsset(release, platform);
-      const manifestDownloadValue = isAndroid
-        ? manifest?.android?.downloadUrl || ""
-        : manifest?.windows?.downloadUrl || "";
-      const manifestDownloadAsset = manifestDownloadValue
-        ? (Array.isArray(release.assets) ? release.assets : []).find(
-            (item) => String(item?.name || "") === String(manifestDownloadValue),
-          )
-        : null;
-      const platformDownloadUrl = /^https?:\/\//i.test(String(manifestDownloadValue))
-        ? manifestDownloadValue
-        : manifestDownloadAsset?.browser_download_url || "";
-      const updateAvailable =
-        isAndroid && latestVersionCode && installedVersionCode
-          ? latestVersionCode > installedVersionCode
-          : compareVersions(latestVersion, installedVersion) > 0;
-      res.json({
-        currentVersion: installedVersion,
-        installedVersion,
-        installedVersionCode: installedVersionCode || null,
-        latestVersion,
-        latestVersionCode: latestVersionCode || null,
-        updateAvailable,
-        releaseName: release.name || release.tag_name || "",
-        releaseUrl: release.html_url || `https://github.com/${repo}/releases`,
-        downloadUrl:
-          platformDownloadUrl ||
-          asset?.browser_download_url ||
-          release.html_url ||
-          `https://github.com/${repo}/releases`,
-        sha256: isAndroid ? manifest?.android?.sha256 || "" : manifest?.windows?.sha256 || "",
-        size: isAndroid ? manifest?.android?.size || asset?.size || 0 : manifest?.windows?.size || asset?.size || 0,
-        assetName: asset?.name || "",
-        publishedAt: release.published_at || "",
-        repository: repo,
-        manifest: manifest ? { version: manifest.version || "", channel: manifest.channel || "stable" } : null,
-      });
+      const managed=req.query.device_id && certificateSessionUser(database,req);
+      const policy=managed ? app.locals.ecPolicy(String(req.query.device_id),installedVersion) : {channel:"stable",eligible:true};
+      if(!policy.eligible)return res.json({installedVersion,updateAvailable:false,status:"deferred"});
+      const info=await cloudflare.latest(platform,installedVersion,installedVersionCode,compareVersions,policy.channel,req.query.android_track);
+      res.json({...info,mandatory:info.mandatory||policy.mandatory,compatible:!info.minimumServerVersion||compareVersions(APP_VERSION,info.minimumServerVersion)>=0});
     } catch (error) {
       res.status(502).json({
         error: `تعذر فحص التحديثات: ${error.message}`,
@@ -8784,7 +8436,7 @@ async function createServer(options = {}) {
   });
 
   app.use("/api", (req, res, next) => {
-    if (subscriptionAccessBypass(req)) {
+    if (cloud || subscriptionAccessBypass(req)) {
       next();
       return;
     }
@@ -8800,7 +8452,9 @@ async function createServer(options = {}) {
     next();
   });
 
+  require("./update-center.cjs").register(app,database,dataDir,APP_VERSION);
   const renderOperationsPdf=async(html,options)=>{
+    if(cloud)return writePdf(html,null,{...options,branding:reportBranding(database),cloudPrint:database.cloudPrint});
     const directory=await fs.promises.mkdtemp(path.join(os.tmpdir(),"easycommercial-operations-"));
     try {
       const output=await writePdf(html,path.join(directory,"report.pdf"),{...options,branding:reportBranding(database)});
@@ -8814,7 +8468,7 @@ async function createServer(options = {}) {
     const number=nextAvailableDocumentNo(database);
     return {number,reference:formatOperationNo(number)};
   }});
-  void resumeCertificateRenders(database).catch((error) =>
+  if (!cloud) void resumeCertificateRenders(database).catch((error) =>
     console.warn("Could not resume certificate renders:", error.message));
 
   app.get("/api/events", (req, res) => {
@@ -8996,16 +8650,17 @@ async function createServer(options = {}) {
       docs,
       byStatus,
       company: readJsonSetting(database, "company_profile", {}),
-      dataDir,
-      dbPath,
-      lanIps: getLanIps(),
-      port: options.port || DEFAULT_PORT,
+      dataDir: cloud ? '' : dataDir,
+      dbPath: cloud ? '' : dbPath,
+      lanIps: cloud ? [] : getLanIps(),
+      port: cloud ? null : options.port || DEFAULT_PORT,
     });
   });
 
-  app.get('/api/entry-suggestions',(req,res)=>{const field=String(req.query.field||'');if(!['project','description','glass_spec','profile_spec','color','building_unit','floor_apartment','work_type'].includes(field))return res.status(400).json({error:'Unknown suggestion field'});const q='%'+normalizeText(req.query.q)+'%',party=numberOrNull(req.query.party_id);let values=database.all(`SELECT ${field} value,MAX(id) last_id FROM active_work_items WHERE ${field} IS NOT NULL AND ${field}<>'' AND ${field} LIKE ? AND (? IS NULL OR party_id=?) GROUP BY ${field} ORDER BY last_id DESC LIMIT 100`,[q,party,party]);if(!values.length&&party)values=database.all(`SELECT ${field} value,MAX(id) last_id FROM active_work_items WHERE ${field} IS NOT NULL AND ${field}<>'' AND ${field} LIKE ? GROUP BY ${field} ORDER BY last_id DESC LIMIT 100`,[q]);res.json({values:values.map(row=>row.value)});});
+  app.get('/api/entry-suggestions',(req,res)=>{const field=String(req.query.field||'');if(!['project','description','glass_spec','profile_spec','color','building_unit','floor_apartment','work_type'].includes(field))return res.status(400).json({error:'Unknown suggestion field'});const q='%'+normalizeText(req.query.q)+'%',party=numberOrNull(req.query.party_id);let values=database.all(`SELECT ${field} value,MAX(id) last_id FROM active_work_items WHERE ${field} IS NOT NULL AND ${field}<>'' AND ${field} LIKE ? AND (? IS NULL OR party_id=?) GROUP BY ${field} ORDER BY last_id DESC LIMIT 100`,[q,party,party]);if(!values.length&&party)values=database.all(`SELECT ${field} value,MAX(id) last_id FROM active_work_items WHERE ${field} IS NOT NULL AND ${field}<>'' AND ${field} LIKE ? GROUP BY ${field} ORDER BY last_id DESC LIMIT 100`,[q]);if(field==='glass_spec'){const products=database.all("SELECT CASE WHEN ?='ar' THEN COALESCE(json_extract(data,'$.label_ar'),label) ELSE label END value FROM company_library_items WHERE category_id='glass' AND archived=0 AND (label LIKE ? OR data LIKE ?) ORDER BY label LIMIT 100",[req.query.locale==='ar'?'ar':'en',q,q]);values=[...values,...products];}res.json({values:[...new Set(values.map(row=>row.value))].slice(0,100)});});
+  require("./desktop-search.cjs").register(app,database);
   app.get("/api/lookups", (req, res) => {
-    const lookup = (column, limit = 300) =>
+    const lookup = cloud ? database.lookups() : (column, limit = 300) =>
       database.all(
         `SELECT ${column} AS value, COUNT(*) AS count FROM active_work_items
        WHERE ${column} IS NOT NULL AND ${column} <> ''
@@ -9323,16 +8978,19 @@ async function createServer(options = {}) {
   app.post("/api/users/:id/presence", (req, res) => {
     const id = Number(req.params.id);
     if (!id) return res.status(400).json({ error: "User id is required" });
-    database.run(
-      `UPDATE users
-       SET last_seen_at = CURRENT_TIMESTAMP,
-           current_session_started_at = COALESCE(current_session_started_at, CURRENT_TIMESTAMP),
-           current_session_ended_at = NULL
-       WHERE id = ? AND is_active = 1`,
-      [id],
-    );
-    const user = currentPublicUser(database, id);
-    trackClientDevice(database, req, user || { id });
+    const user = database.transaction(() => {
+      database.run(
+        `UPDATE users
+         SET last_seen_at = CURRENT_TIMESTAMP,
+             current_session_started_at = COALESCE(current_session_started_at, CURRENT_TIMESTAMP),
+             current_session_ended_at = NULL
+         WHERE id = ? AND is_active = 1`,
+        [id],
+      );
+      const user = currentPublicUser(database, id);
+      if (!cloud) trackClientDevice(database, req, user || { id });
+      return user;
+    });
     res.json({ ok: true, user });
   });
 
@@ -9349,7 +9007,7 @@ async function createServer(options = {}) {
       : "user";
     if (!canChangeUsers(database, req, { role }))
       return res.status(403).json({ error: "Sign in as a manager to modify privileged users" });
-    if (!username || !displayName || !password)
+    if (!username || !displayName || (!cloud&&!password))
       return res
         .status(400)
         .json({ error: "User name, display name and password are required" });
@@ -9365,7 +9023,7 @@ async function createServer(options = {}) {
           username,
           displayName,
           role,
-          hashPassword(password),
+          cloud?null:hashPassword(password),
           role === "admin" || role === "manager" ? 1 : normalizeBool(req.body.can_create_invoices),
           role === "admin" || role === "manager" ? 1 : normalizeBool(req.body.can_create_payments),
           role === "admin" || role === "manager" ? 1 : normalizeBool(req.body.can_change_status),
@@ -9737,6 +9395,7 @@ async function createServer(options = {}) {
   });
 
   require("./report-logos.cjs").register(app,database);
+  require("./report-signers.cjs").register(app,database);
   app.get("/api/commercial-projects", (req, res) => {
     const partyId = Number(req.query.party_id);
     const customer = normalizeText(req.query.customer);
@@ -9927,6 +9586,20 @@ async function createServer(options = {}) {
       clauses.push("d.party_id = ?");
       params.push(Number(req.query.party_id));
     }
+    if(req.query.workspace_project){
+      const name=String(req.query.workspace_project).trim()
+      clauses.push("(TRIM(d.project)=? OR EXISTS(SELECT 1 FROM work_items wi WHERE wi.document_id=d.id AND wi.deleted_at IS NULL AND TRIM(wi.project)=?))")
+      params.push(name,name)
+    }
+    const cards=req.query.cards==='1' && ['price_offer','invoice'].includes(requestedType);
+    const sort=cards?req.query.card_sort:null;
+    const cardOrder=sort==='oldest'?'d.created_at ASC,d.id ASC':sort==='newest'?'d.created_at DESC,d.id DESC':
+      sort==='customer'?'p.display_name COLLATE NOCASE,d.id DESC':sort==='project'?'d.project COLLATE NOCASE,d.id DESC':
+      sort==='reference'?'d.document_no ASC,d.id ASC':'d.document_no DESC,d.id DESC';
+    if(cards && ['project','unassigned'].includes(req.query.card_filter)){
+      const withProject="(TRIM(COALESCE(d.project,''))<>'' OR EXISTS(SELECT 1 FROM work_items wi WHERE wi.document_id=d.id AND wi.deleted_at IS NULL AND TRIM(COALESCE(wi.project,''))<>''))";
+      clauses.push((req.query.card_filter==='unassigned'?'NOT ':'')+withProject);
+    }
     const rawQ = normalizeText(req.query.q);
     const q = sqlLikeNormalized(rawQ);
     if (q) {
@@ -9944,13 +9617,39 @@ async function createServer(options = {}) {
         `%${compactQ || rawQ}%`,
       );
     }
-    const rows = database.all(
+    if(cards && q){
+      const match=clauses.pop();
+      clauses.push(`(${match} OR EXISTS(SELECT 1 FROM work_items wi WHERE wi.document_id=d.id AND wi.deleted_at IS NULL
+        AND (wi.project LIKE ? OR wi.building_unit LIKE ? OR wi.floor_apartment LIKE ?)))`);
+      params.push(...Array(3).fill(`%${rawQ}%`));
+    }
+    const offset=Math.max(0,Math.trunc(Number(req.query.offset)||0));
+    const rows=database.all(
       `SELECT d.*, p.display_name, p.base_name FROM documents d
        LEFT JOIN parties p ON p.id = d.party_id
        WHERE ${clauses.join(" AND ")}
-       ORDER BY d.document_no DESC LIMIT 500`,
-      params,
+       ORDER BY ${cardOrder} LIMIT ${cards?'25 OFFSET ?':'500'}`,
+      cards?[...params,offset]:params,
     );
+    if(cards){
+      const docs=rows.slice(0,24), items=new Map(docs.map(d=>[d.id,[]]));
+      const type=requestedType==='invoice'?'invoice':'offer';
+      const filter=whereFromQuery({},documentOptions(type));
+      if(docs.length){
+        const lines=database.all(`SELECT wi.document_id,wi.project,wi.building_unit,wi.floor_apartment,
+          wi.item_count,wi.quantity,wi.completion_ratio,wi.net_total FROM work_items wi WHERE ${filter.where}
+          AND wi.document_id IN (${docs.map(()=>'?').join(',')})
+          ORDER BY COALESCE(wi.entry_date,''),wi.serial,wi.id`,[...filter.params,...items.keys()]);
+        for(const line of lines) items.get(line.document_id).push(line);
+      }
+      return res.json({hasMore:rows.length>24,items:docs.map(doc=>{
+        const lines=items.get(doc.id);
+        const totals=totalsForRows(enrichCompletionRows(lines,type),doc);
+        const locations=new Set(lines.map(r=>[r.building_unit||doc.building_unit,r.floor_apartment].map(normalizeText).filter(Boolean).join(' – ')).filter(Boolean));
+        return {...doc,card:{projects:uniqueRowValues(lines,'project').slice(0,4),locations:[...locations].slice(0,3),
+          locationCount:locations.size,quantity:lines.reduce((sum,r)=>sum+numberOrZero(r.item_count),0),total:lines.length?roundMoney(totals.net_total):null}};
+      })});
+    }
     res.json(rows);
   });
 
@@ -10134,7 +9833,7 @@ async function createServer(options = {}) {
         customer_name: basePartyName,
         customer_display_name: "",
       });
-      if (party.searchName) {
+      if (party.searchName && !database.cloudRuntime) {
         database.run(
           `UPDATE parties
            SET category = ?, base_name = ?, display_name = ?, search_name = ?,
@@ -10309,6 +10008,7 @@ async function createServer(options = {}) {
     try {
       const data = buildProductiveQuantitiesData(database, req.query);
       const fileName = productiveQuantitiesFileName(data, "xlsx");
+      if (cloud) return res.attachment(fileName).type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").send(await writeProductiveQuantitiesXlsx(data,null));
       const outputPath = tempProductiveQuantitiesPath(dataDir, data, "xlsx");
       await writeProductiveQuantitiesXlsx(data, outputPath);
       downloadAndCleanup(res, outputPath, fileName);
@@ -10321,6 +10021,7 @@ async function createServer(options = {}) {
     try {
       const data = buildProductiveQuantitiesData(database, req.query);
       const fileName = productiveQuantitiesFileName(data, "pdf");
+      if (cloud) return res.attachment(fileName).type("application/pdf").send(await writePdf(renderProductiveQuantitiesHtml(data),null,{...data,cloudPrint:database.cloudPrint}));
       const outputPath = tempProductiveQuantitiesPath(dataDir, data, "pdf");
       await writePdf(renderProductiveQuantitiesHtml(data), outputPath, data);
       downloadAndCleanup(res, outputPath, fileName);
@@ -10514,6 +10215,12 @@ async function createServer(options = {}) {
             client_row_id: normalizeText(source?.client_row_id),
           });
         }
+        if (database.cloudRuntime && savedRows.length && !Number(req.body.document_id) &&
+            sourceRows.every(row => !Number(row.existing_id) && !Number(row.data?.document_id))) {
+          const actor=database.principal(req);
+          if (!actor?.id) throw new Error("Missing employee");
+          database.run("INSERT INTO ec_document_owners(document,employee) VALUES(?,?)",[Number(documentId),actor.id]);
+        }
         return { savedRows, documentId, operationNo, serial };
       });
       res.json({
@@ -10700,7 +10407,6 @@ async function createServer(options = {}) {
       return res.status(403).json({ error: "Wrong password" });
     res.json({
       settings: managerSettings(database, true),
-      paymentSettings: activePaymentSettings(database, false),
       plans: subscriptionPlans(database),
       subscribers: database.all(
         `SELECT * FROM subscription_accounts
@@ -10723,357 +10429,6 @@ async function createServer(options = {}) {
     const settings = normalizeManagerSettings(req.body.settings || req.body);
     writeJsonSetting(database, "manager_settings", settings);
     res.json({ settings });
-  });
-
-  app.get("/api/manager/payment-settings", (req, res) => {
-    if (!managerRequestAuthorized(database, req.query))
-      return res.status(403).json({ error: "Wrong password" });
-    res.json(activePaymentSettings(database, false));
-  });
-
-  app.put("/api/manager/payment-settings", (req, res) => {
-    if (!managerRequestAuthorized(database, req.body))
-      return res.status(403).json({ error: "Wrong password" });
-    const existing =
-      database.get("SELECT * FROM payment_settings WHERE id = 1") || {};
-    const paypal = req.body.paypal || {};
-    const submittedSecret = String(paypal.secret || "").trim();
-    const submittedPassword = String(paypal.password || "").trim();
-    const shouldReplaceSecret =
-      submittedSecret && !/^\u2022+$/.test(submittedSecret);
-    const shouldReplacePassword =
-      submittedPassword && !/^\u2022+$/.test(submittedPassword);
-    const secretEncrypted = shouldReplaceSecret
-      ? encryptPaymentSecret(submittedSecret)
-      : existing.paypal_secret_encrypted || "";
-    const passwordEncrypted = shouldReplacePassword
-      ? encryptPaymentSecret(submittedPassword)
-      : existing.paypal_password_encrypted || "";
-    database.run(
-      `INSERT INTO payment_settings
-        (id, mode, currency, paypal_client_id, paypal_secret_encrypted,
-         paypal_username, paypal_password_encrypted, created_at, updated_at, updated_by)
-       VALUES (1, ?, 'USD', ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         mode = excluded.mode,
-         currency = 'USD',
-         paypal_client_id = excluded.paypal_client_id,
-         paypal_secret_encrypted = excluded.paypal_secret_encrypted,
-         paypal_username = excluded.paypal_username,
-         paypal_password_encrypted = excluded.paypal_password_encrypted,
-         updated_at = CURRENT_TIMESTAMP,
-         updated_by = excluded.updated_by`,
-      [
-        normalizePayPalMode(req.body.mode),
-        normalizeText(paypal.client_id),
-        secretEncrypted,
-        normalizeText(paypal.username),
-        passwordEncrypted,
-        normalizeText(req.body.login || req.body.ownerLogin || req.body.name),
-      ],
-    );
-    res.json(activePaymentSettings(database, false));
-  });
-
-  app.post("/api/manager/payment-settings/paypal/test", async (req, res) => {
-    if (!managerRequestAuthorized(database, req.body))
-      return res.status(403).json({ success: false, message: "Wrong password" });
-    try {
-      const settings = activePaymentSettings(database, true);
-      settings.mode = normalizePayPalMode(req.body.mode || settings.mode);
-      await paypalAccessToken(settings);
-      res.json({
-        success: true,
-        message: `PayPal ${settings.mode} connection successful.`,
-      });
-    } catch (error) {
-      res.status(400).json({
-        success: false,
-        message: error.message || "PayPal credentials are invalid.",
-      });
-    }
-  });
-
-  app.post("/api/payments/create-checkout", async (req, res) => {
-    const requestedUsers = Math.max(
-      1,
-      Math.floor(numberOrZero(req.body.requested_users) || 1),
-    );
-    const billingCycle =
-      req.body.billing_cycle === "annually" ? "annually" : "monthly";
-    const plan = planForRequest(
-      subscriptionPlans(database),
-      normalizeText(req.body.plan_id || req.body.selected_plan_id),
-      requestedUsers,
-    );
-    if (!plan) return res.status(400).json({ error: "No active plan is available" });
-    const price = priceForPlan(plan, billingCycle);
-    if (price.currency !== "USD")
-      return res.status(400).json({ error: "Only USD PayPal payments are supported" });
-    const id = paymentId();
-    const companyName = normalizeText(req.body.company_name) || "Pending company";
-    const companyProfile = readJsonSetting(database, "company_profile", {});
-    const accountLookupValues = [
-      companyName,
-      normalizeText(req.body.email),
-      normalizeText(req.body.phone),
-      normalizeText(req.body.manager_user_name || req.body.user_name || req.body.username),
-      normalizeText(companyProfile.company_name),
-    ].filter(Boolean);
-    const existingAccount = accountLookupValues.length
-      ? database.get(
-          `SELECT * FROM subscription_accounts
-           WHERE LOWER(company_name) IN (${accountLookupValues.map(() => "LOWER(?)").join(",")})
-              OR LOWER(email) IN (${accountLookupValues.map(() => "LOWER(?)").join(",")})
-              OR LOWER(phone) IN (${accountLookupValues.map(() => "LOWER(?)").join(",")})
-              OR LOWER(manager_user_name) IN (${accountLookupValues.map(() => "LOWER(?)").join(",")})
-           ORDER BY id LIMIT 1`,
-          [
-            ...accountLookupValues,
-            ...accountLookupValues,
-            ...accountLookupValues,
-            ...accountLookupValues,
-          ],
-        )
-      : null;
-    let subscriptionId = existingAccount?.id || null;
-    const accountParams = [
-      companyName,
-      normalizeText(req.body.contact_name) ||
-        normalizeText(companyProfile.contact_name),
-      normalizeText(req.body.manager_user_name || req.body.user_name || req.body.username),
-      normalizeText(req.body.email) || normalizeText(companyProfile.email),
-      normalizeText(req.body.phone) || normalizeText(companyProfile.phone),
-      normalizeText(req.body.company_website) || normalizeText(companyProfile.website),
-      normalizeText(req.body.company_address) || normalizeText(companyProfile.address),
-      normalizeText(req.body.region),
-      normalizeText(req.body.country),
-      normalizeText(req.body.city),
-      Math.max(requestedUsers, Number(plan.users || 1)),
-      billingCycle,
-      plan.id,
-      normalizeText(req.body.local_host),
-      normalizeText(req.body.tunnel_provider),
-      normalizeText(req.body.tunnel_url),
-      normalizeText(req.body.notes),
-    ];
-    if (subscriptionId) {
-      database.run(
-        `UPDATE subscription_accounts
-         SET company_name = COALESCE(NULLIF(?, ''), company_name),
-             contact_name = COALESCE(NULLIF(?, ''), contact_name),
-             manager_user_name = COALESCE(NULLIF(?, ''), manager_user_name),
-             email = COALESCE(NULLIF(?, ''), email),
-             phone = COALESCE(NULLIF(?, ''), phone),
-             company_website = COALESCE(NULLIF(?, ''), company_website),
-             company_address = COALESCE(NULLIF(?, ''), company_address),
-             region = COALESCE(NULLIF(?, ''), region),
-             country = COALESCE(NULLIF(?, ''), country),
-             city = COALESCE(NULLIF(?, ''), city),
-             requested_users = ?,
-             billing_cycle = ?,
-             selected_plan_id = ?,
-             local_host = COALESCE(NULLIF(?, ''), local_host),
-             tunnel_provider = COALESCE(NULLIF(?, ''), tunnel_provider),
-             tunnel_url = COALESCE(NULLIF(?, ''), tunnel_url),
-             payment_status = 'pending',
-             notes = COALESCE(NULLIF(?, ''), notes),
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`,
-        [...accountParams, subscriptionId],
-      );
-    } else {
-      const subscriptionResult = database.run(
-        `INSERT INTO subscription_accounts
-          (company_name, contact_name, manager_user_name, email, phone, company_website, company_address,
-           region, country, city, requested_users,
-           billing_cycle, selected_plan_id, local_host, tunnel_provider, tunnel_url,
-           payment_status, subscription_status, notes, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'lead', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-        accountParams,
-      );
-      subscriptionId = subscriptionResult.lastInsertRowid;
-    }
-    const subscriptionPaymentResult = database.run(
-      `INSERT INTO subscription_payments
-        (subscription_id, reference, provider, method, plan_id, billing_cycle,
-         requested_users, amount, currency, status, raw_payload,
-         created_at, updated_at)
-       VALUES (?, ?, 'paypal', 'paypal', ?, ?, ?, ?, 'USD', 'pending', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-      [
-        subscriptionId,
-        id,
-        plan.id,
-        billingCycle,
-        Math.max(requestedUsers, Number(plan.users || 1)),
-        price.amount,
-        JSON.stringify({ source: "paypal_create_checkout" }),
-      ],
-    );
-    database.run(
-      `INSERT INTO payments
-        (id, user_id, subscription_id, subscription_payment_id, plan_id,
-         billing_cycle, amount, currency, provider, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'USD', 'paypal', 'pending', CURRENT_TIMESTAMP)`,
-      [
-        id,
-        Number(req.body.user_id || 0) || null,
-        subscriptionId,
-        subscriptionPaymentResult.lastInsertRowid,
-        plan.id,
-        billingCycle,
-        price.amount,
-      ],
-    );
-    try {
-      const settings = activePaymentSettings(database, true);
-      const { order, checkoutUrl } = await createPaypalOrder(settings, {
-        id,
-        plan_id: plan.id,
-        billing_cycle: billingCycle,
-        amount: price.amount,
-      }, req.headers.origin || defaultServerUrl(activePort));
-      database.run(
-        `UPDATE payments
-         SET paypal_order_id = ?, checkout_url = ?, raw_provider_response = ?
-         WHERE id = ?`,
-        [order.id, checkoutUrl, JSON.stringify(order), id],
-      );
-      database.run(
-        `UPDATE subscription_payments
-         SET checkout_url = ?, external_payment_id = ?, raw_payload = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`,
-        [checkoutUrl, order.id, JSON.stringify(order), subscriptionPaymentResult.lastInsertRowid],
-      );
-      res.status(201).json({
-        payment_id: id,
-        paypal_order_id: order.id,
-        checkout_url: checkoutUrl,
-      });
-    } catch (error) {
-      database.run(
-        "UPDATE payments SET status = 'failed', failed_at = CURRENT_TIMESTAMP, raw_provider_response = ? WHERE id = ?",
-        [JSON.stringify({ error: error.message }), id],
-      );
-      database.run(
-        "UPDATE subscription_payments SET status = 'failed', raw_payload = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-        [JSON.stringify({ error: error.message }), subscriptionPaymentResult.lastInsertRowid],
-      );
-      res.status(400).json({ error: error.message });
-    }
-  });
-
-  app.post("/api/payments/paypal/capture", async (req, res) => {
-    const payment = database.get(
-      "SELECT * FROM payments WHERE id = ? OR paypal_order_id = ?",
-      [normalizeText(req.body.payment_id), normalizeText(req.body.paypal_order_id)],
-    );
-    if (!payment) return res.status(404).json({ error: "Payment not found" });
-    const orderId = normalizeText(req.body.paypal_order_id || payment.paypal_order_id);
-    if (!orderId || orderId !== payment.paypal_order_id)
-      return res.status(400).json({ error: "PayPal order does not match the payment" });
-    if (payment.status === "paid") {
-      return res.json({ ok: true, status: "paid", payment });
-    }
-    try {
-      const captureResponse = await capturePaypalOrder(
-        activePaymentSettings(database, true),
-        orderId,
-      );
-      const capture = paypalCaptureAmount(captureResponse);
-      if (capture.status !== "COMPLETED")
-        throw new Error(`PayPal capture status is ${capture.status || "unknown"}`);
-      if (capture.currency !== "USD")
-        throw new Error("Captured currency is not USD");
-      if (roundMoney(capture.amount) !== roundMoney(payment.amount))
-        throw new Error("Captured amount does not match the selected plan price");
-      const paidAt = new Date().toISOString();
-      database.run(
-        `UPDATE payments
-         SET status = 'paid', paypal_capture_id = ?, paid_at = ?,
-             raw_provider_response = ?
-         WHERE id = ?`,
-        [capture.captureId, paidAt, JSON.stringify(captureResponse), payment.id],
-      );
-      const subscriptionPayment = database.get(
-        "SELECT * FROM subscription_payments WHERE id = ?",
-        [payment.subscription_payment_id],
-      );
-      if (subscriptionPayment) {
-        activateSubscriptionFromPayment(database, subscriptionPayment, captureResponse);
-      }
-      const expiresAt = subscriptionUntilFromCycle(payment.billing_cycle, paidAt);
-      const existingSubscription = database.get(
-        "SELECT * FROM subscriptions WHERE subscription_account_id = ? LIMIT 1",
-        [payment.subscription_id],
-      );
-      if (existingSubscription) {
-        database.run(
-          `UPDATE subscriptions
-           SET plan_id = ?, status = 'active', billing_cycle = ?,
-               starts_at = COALESCE(starts_at, ?), expires_at = ?,
-               last_payment_id = ?, updated_at = CURRENT_TIMESTAMP
-           WHERE id = ?`,
-          [
-            payment.plan_id,
-            payment.billing_cycle,
-            paidAt,
-            expiresAt,
-            payment.id,
-            existingSubscription.id,
-          ],
-        );
-      } else {
-        database.run(
-          `INSERT INTO subscriptions
-            (id, user_id, subscription_account_id, plan_id, status, billing_cycle,
-             starts_at, expires_at, last_payment_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-          [
-            `sub_${crypto.randomBytes(8).toString("hex")}`,
-            payment.user_id || null,
-            payment.subscription_id,
-            payment.plan_id,
-            payment.billing_cycle,
-            paidAt,
-            expiresAt,
-            payment.id,
-          ],
-        );
-      }
-      res.json({
-        ok: true,
-        status: "paid",
-        payment: database.get("SELECT * FROM payments WHERE id = ?", [payment.id]),
-        subscription: database.get(
-          "SELECT * FROM subscriptions WHERE last_payment_id = ?",
-          [payment.id],
-        ),
-      });
-    } catch (error) {
-      database.run(
-        "UPDATE payments SET status = 'failed', failed_at = CURRENT_TIMESTAMP, raw_provider_response = ? WHERE id = ?",
-        [JSON.stringify({ error: error.message }), payment.id],
-      );
-      res.status(400).json({ error: error.message });
-    }
-  });
-
-  app.get("/api/payments/status/:payment_id", (req, res) => {
-    const payment = database.get("SELECT * FROM payments WHERE id = ?", [
-      normalizeText(req.params.payment_id),
-    ]);
-    if (!payment) return res.status(404).json({ error: "Payment not found" });
-    res.json({
-      payment_id: payment.id,
-      status: payment.status,
-      amount: payment.amount,
-      currency: payment.currency,
-      checkout_url: payment.checkout_url,
-      paypal_order_id: payment.paypal_order_id,
-      paid_at: payment.paid_at,
-      failed_at: payment.failed_at,
-    });
   });
 
   app.post("/api/subscriptions/register", (req, res) => {
@@ -11172,9 +10527,16 @@ async function createServer(options = {}) {
     res.json({ ok: true });
   });
 
+  // An opaque per-process revision keeps idle polls off the database. A restart
+  // always invalidates clients, including after a backup is restored.
+  const chatEpoch = crypto.randomUUID();
+  let chatRevision = 0;
   app.get("/api/chat/messages", (req, res) => {
+    res.set("Cache-Control","private, no-store");
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 300);
     const currentUserId = normalizeText(req.query.user_id) || "";
+    const revision = [chatEpoch,chatRevision,limit,encodeURIComponent(currentUserId)].join(".");
+    if (req.query.since === revision) return res.json({revision, unchanged:true});
     const rows = database
       .all(
         "SELECT * FROM chat_messages WHERE deleted_at IS NULL ORDER BY id DESC LIMIT ?",
@@ -11221,6 +10583,7 @@ async function createServer(options = {}) {
     );
     const attachmentsByMessage = attachmentsForMessages(database, ids);
     res.json({
+      revision,
       rows: rows.map((row) =>
         chatPublicRow({
           ...row,
@@ -11243,6 +10606,7 @@ async function createServer(options = {}) {
     let attachmentName = "";
     let attachmentMime = "";
     let attachmentPath = "";
+    let attachmentBytes = null;
     const attachment = req.body.attachment || null;
     if (attachment?.dataUrl) {
       const match = String(attachment.dataUrl).match(
@@ -11256,17 +10620,20 @@ async function createServer(options = {}) {
       attachmentName = sanitizeUploadName(attachment.name || "attachment");
       const uniqueName = `${Date.now()}-${crypto.randomBytes(5).toString("hex")}-${attachmentName}`;
       attachmentPath = path.join(chatUploadDir, uniqueName);
-      fs.writeFileSync(attachmentPath, bytes);
+      attachmentBytes = bytes;
     }
     if (!message && !attachmentPath && !attachmentIds.length)
       return res.status(400).json({ error: "Message is empty" });
     if (attachmentIds.length) {
       const placeholders = attachmentIds.map(() => "?").join(",");
       const available = database.all(
-        `SELECT id, status FROM message_attachments
+        `SELECT id, status, total_size, attachment_type, folder_count FROM message_attachments
          WHERE id IN (${placeholders}) AND deleted_at IS NULL`,
         attachmentIds,
       );
+      if(available.reduce((sum,row)=>sum+Number(row.total_size||0),attachmentBytes?.length||0)>require("./chat-limits.cjs").MAX_ATTACHMENT_BYTES)return res.status(413).json({error:"Attachments are limited to 1.5 GB per send"});
+      if (available.some(row => row.attachment_type === "folder" || row.folder_count > 0))
+        return res.status(400).json({error:"Sending folders is disabled. Select files instead."});
       const availableIds = new Set(
         available
           .filter((row) => row.status === "available")
@@ -11278,29 +10645,36 @@ async function createServer(options = {}) {
           .json({ error: "One or more attachments are not ready." });
       }
     }
-    const info = database.run(
-      `INSERT INTO chat_messages
-       (sender, message, reply_to_id, attachment_name, attachment_mime, attachment_path, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        sender,
-        message,
-        replyToId,
-        attachmentName,
-        attachmentMime,
-        attachmentPath,
-        new Date().toISOString(),
-      ],
-    );
-    const row = database.get("SELECT * FROM chat_messages WHERE id = ?", [
-      info.lastInsertRowid,
-    ]);
-    for (const attachmentIdValue of attachmentIds) {
-      database.run(
-        "UPDATE message_attachments SET message_id = ? WHERE id = ?",
-        [info.lastInsertRowid, attachmentIdValue],
+    if(attachmentBytes)fs.writeFileSync(attachmentPath,attachmentBytes);
+    const info = database.transaction(() => {
+      const info = database.run(
+        `INSERT INTO chat_messages
+         (sender, message, reply_to_id, attachment_name, attachment_mime, attachment_path, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          sender,
+          message,
+          replyToId,
+          attachmentName,
+          attachmentMime,
+          attachmentPath,
+          new Date().toISOString(),
+        ],
       );
-    }
+      const row = database.get("SELECT * FROM chat_messages WHERE id = ?", [
+        info.lastInsertRowid,
+      ]);
+      if(database.cloudRuntime)database.run('INSERT INTO ec_senders VALUES(?,?)',[info.lastInsertRowid,database.principal(req).id]);
+      for (const attachmentIdValue of attachmentIds) {
+        database.run(
+          "UPDATE message_attachments SET message_id = ? WHERE id = ? AND message_id IS NULL",
+          [info.lastInsertRowid, attachmentIdValue],
+        );
+      }
+      return {lastInsertRowid:info.lastInsertRowid,row};
+    });
+    chatRevision++;
+    const row=info.row;
     const attachmentsByMessage = attachmentsForMessages(database, [
       info.lastInsertRowid,
     ]);
@@ -11339,6 +10713,7 @@ async function createServer(options = {}) {
         [messageId, userId, emoji, new Date().toISOString()],
       );
     }
+    chatRevision++;
     const summaries = reactionSummariesForMessages(database, [messageId], userId);
     res.json({ ok: true, reactions: summaries.get(messageId) || [] });
   });
@@ -11347,6 +10722,7 @@ async function createServer(options = {}) {
     const attachmentType = normalizeAttachmentType(req.body.attachment_type);
     const createdBy = normalizeText(req.body.created_by) || "User";
     const rawEntries = Array.isArray(req.body.entries) ? req.body.entries : [];
+    if (rawEntries.some(entry=>!entry || typeof entry!=="object")) return res.status(400).json({error:"Invalid file entry"});
     const entries = rawEntries
       .map((entry) => {
         const relativePath = safeAttachmentRelativePath(
@@ -11358,7 +10734,7 @@ async function createServer(options = {}) {
           display_name: safeAttachmentDisplayName(
             entry.display_name || path.basename(relativePath) || "file",
           ),
-          size_bytes: Math.max(0, Number(entry.size_bytes || entry.size || 0)),
+          size_bytes: Number(entry.size_bytes ?? entry.size ?? 0),
           mime_type: normalizeText(entry.mime_type || entry.type) || "application/octet-stream",
           sha256: normalizeText(entry.sha256 || ""),
         };
@@ -11367,7 +10743,12 @@ async function createServer(options = {}) {
     if (!entries.length) {
       return res.status(400).json({ error: "No attachment entries were supplied" });
     }
-    const totalSize = entries.reduce((sum, entry) => sum + entry.size_bytes, 0);
+    const sizeCheck=require("./chat-limits.cjs").declaredSize(entries);
+    if(sizeCheck.error)return res.status(sizeCheck.status).json({error:sizeCheck.error});
+    if (attachmentType === "folder" || rawEntries.some(entry => entry.entry_type === "folder" ||
+        entry.type === "folder" || [entry.relative_path,entry.display_name,entry.name].some(value=>/[\\/]/.test(value||""))))
+      return res.status(400).json({error:"Sending folders is disabled. Select files instead."});
+    const totalSize = sizeCheck.total;
     try {
       if (typeof fs.statfsSync === "function") {
         const stats = fs.statfsSync(attachmentVaultDir);
@@ -11392,85 +10773,55 @@ async function createServer(options = {}) {
       normalizeText(req.body.display_name) ||
       (attachmentType === "file" && entries.length === 1
         ? entries[0].display_name
-        : attachmentType === "folder"
-          ? path.basename(entries[0].relative_path.split("/")[0] || "Folder")
-          : `${entries.length} files`);
-    const parentByPath = new Map();
+        : `${entries.length} files`);
     const createdEntries = [];
-    database.run(
-      `INSERT INTO message_attachments
-       (id, created_by, attachment_type, display_name, storage_key, total_size,
-        uploaded_size, file_count, folder_count, mime_type, sha256, status,
-        created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, 'uploading', ?)`,
-      [
-        id,
-        createdBy,
-        attachmentType,
-        displayName,
-        storageKey,
-        totalSize,
-        entries.length,
-        entries.length === 1 ? entries[0].mime_type : "",
-        normalizeText(req.body.sha256 || ""),
-        new Date().toISOString(),
-      ],
-    );
-    for (const entry of entries) {
-      const pathParts = entry.relative_path.split("/").filter(Boolean);
-      let parentId = null;
-      let prefix = "";
-      for (const folderName of pathParts.slice(0, -1)) {
-        prefix = prefix ? `${prefix}/${folderName}` : folderName;
-        if (!parentByPath.has(prefix)) {
-          const folderId = attachmentId();
-          parentByPath.set(prefix, folderId);
-          database.run(
-            `INSERT INTO attachment_entries
-             (id, attachment_id, parent_entry_id, entry_type, relative_path,
-              display_name, size_bytes, uploaded_bytes, mime_type, created_at)
-             VALUES (?, ?, ?, 'folder', ?, ?, 0, 0, '', ?)`,
-            [
-              folderId,
-              id,
-              parentId,
-              prefix,
-              folderName,
-              new Date().toISOString(),
-            ],
-          );
-        }
-        parentId = parentByPath.get(prefix);
-      }
-      const entryId = attachmentId();
-      const storageName = `${entryId}-${sanitizeUploadName(entry.display_name)}`;
-      const storageKeyForEntry = `files/${storageName}`;
+    database.transaction(() => {
       database.run(
-        `INSERT INTO attachment_entries
-         (id, attachment_id, parent_entry_id, entry_type, relative_path,
-          display_name, storage_key, size_bytes, uploaded_bytes, mime_type,
-          sha256, created_at)
-         VALUES (?, ?, ?, 'file', ?, ?, ?, ?, 0, ?, ?, ?)`,
+        `INSERT INTO message_attachments
+         (id, created_by, attachment_type, display_name, storage_key, total_size,
+          uploaded_size, file_count, folder_count, mime_type, sha256, status,
+          created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, 'uploading', ?)`,
         [
-          entryId,
           id,
-          parentId,
-          entry.relative_path,
-          entry.display_name,
-          storageKeyForEntry,
-          entry.size_bytes,
-          entry.mime_type,
-          entry.sha256,
+          createdBy,
+          attachmentType,
+          displayName,
+          storageKey,
+          totalSize,
+          entries.length,
+          entries.length === 1 ? entries[0].mime_type : "",
+          normalizeText(req.body.sha256 || ""),
           new Date().toISOString(),
         ],
       );
-      fs.closeSync(fs.openSync(safeVaultPath(rootDir, storageKeyForEntry), "a"));
-      createdEntries.push({ ...entry, id: entryId, uploaded_bytes: 0 });
-    }
-    database.run(
-      "UPDATE message_attachments SET folder_count = ? WHERE id = ?",
-      [parentByPath.size, id],
-    );
+      for (const entry of entries) {
+        const entryId = attachmentId();
+        const storageName = `${entryId}-${sanitizeUploadName(entry.display_name)}`;
+        const storageKeyForEntry = `files/${storageName}`;
+        database.run(
+          `INSERT INTO attachment_entries
+           (id, attachment_id, parent_entry_id, entry_type, relative_path,
+            display_name, storage_key, size_bytes, uploaded_bytes, mime_type,
+            sha256, created_at)
+           VALUES (?, ?, ?, 'file', ?, ?, ?, ?, 0, ?, ?, ?)`,
+          [
+            entryId,
+            id,
+            null,
+            entry.relative_path,
+            entry.display_name,
+            storageKeyForEntry,
+            entry.size_bytes,
+            entry.mime_type,
+            entry.sha256,
+            new Date().toISOString(),
+          ],
+        );
+        fs.closeSync(fs.openSync(safeVaultPath(rootDir, storageKeyForEntry), "a"));
+        createdEntries.push({ ...entry, id: entryId, uploaded_bytes: 0 });
+      }
+    });
     res.json({
       ok: true,
       attachment: attachmentPublicRow({
@@ -11481,7 +10832,7 @@ async function createServer(options = {}) {
         total_size: totalSize,
         uploaded_size: 0,
         file_count: entries.length,
-        folder_count: parentByPath.size,
+        folder_count: 0,
         mime_type: entries.length === 1 ? entries[0].mime_type : "",
         status: "uploading",
         created_at: new Date().toISOString(),
@@ -11496,6 +10847,8 @@ async function createServer(options = {}) {
       [normalizeText(req.params.id)],
     );
     if (!attachment) return res.status(404).json({ error: "Attachment not found" });
+    if (attachment.attachment_type === "folder" || attachment.folder_count > 0)
+      return res.status(400).json({error:"Folder uploads are disabled"});
     const entry = database.get(
       "SELECT * FROM attachment_entries WHERE id = ? AND attachment_id = ? AND entry_type = 'file'",
       [normalizeText(req.params.entryId), attachment.id],
@@ -11526,25 +10879,40 @@ async function createServer(options = {}) {
     const rootDir = safeVaultPath(attachmentVaultDir, attachment.storage_key);
     const filePath = safeVaultPath(rootDir, entry.storage_key);
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    if(attachment.status!=="uploading")return res.status(409).json({error:"This upload is no longer active"});
+    if(currentOffset+bytes.length>Number(entry.size_bytes)||Number(attachment.uploaded_size)+bytes.length>require("./chat-limits.cjs").MAX_ATTACHMENT_BYTES)return res.status(413).json({error:"Chunk exceeds the declared file size or 1.5 GB upload limit"});
     fs.appendFileSync(filePath, bytes);
     const nextEntryUploaded = currentOffset + bytes.length;
-    database.run(
-      "UPDATE attachment_entries SET uploaded_bytes = ? WHERE id = ?",
-      [nextEntryUploaded, entry.id],
-    );
-    database.run(
-      "UPDATE message_attachments SET uploaded_size = uploaded_size + ? WHERE id = ?",
-      [bytes.length, attachment.id],
-    );
+    database.transaction(() => {
+      database.run(
+        "UPDATE attachment_entries SET uploaded_bytes = ? WHERE id = ?",
+        [nextEntryUploaded, entry.id],
+      );
+      database.run(
+        "UPDATE message_attachments SET uploaded_size = uploaded_size + ? WHERE id = ?",
+        [bytes.length, attachment.id],
+      );
+    });
     res.json({ ok: true, uploaded_bytes: nextEntryUploaded });
   });
 
+  app.post("/api/chat/attachments/:id/cancel",(req,res)=>{
+    const actor=certificateSessionUser(database,req);if(!actor)return res.status(401).json({error:"Sign in to cancel an upload"});
+    const attachment=database.get("SELECT * FROM message_attachments WHERE id=? AND deleted_at IS NULL",[req.params.id]);
+    if(!attachment||String(attachment.created_by)!==String(actor.id))return res.status(404).json({error:"Upload not found"});
+    if(attachment.status!=="uploading")return res.status(409).json({error:"Only unfinished uploads can be cancelled"});
+    const root=path.resolve(safeVaultPath(attachmentVaultDir,attachment.storage_key)),base=path.resolve(attachmentVaultDir)+path.sep;
+    if(!root.startsWith(base))return res.status(400).json({error:"Invalid upload path"});
+    fs.rmSync(root,{recursive:true,force:true});database.run("UPDATE message_attachments SET deleted_at=CURRENT_TIMESTAMP WHERE id=?",[attachment.id]);res.json({ok:true});
+  });
   app.post("/api/chat/attachments/:id/complete", async (req, res) => {
     const attachment = database.get(
       "SELECT * FROM message_attachments WHERE id = ? AND deleted_at IS NULL",
       [normalizeText(req.params.id)],
     );
     if (!attachment) return res.status(404).json({ error: "Attachment not found" });
+    if (attachment.attachment_type === "folder" || attachment.folder_count > 0)
+      return res.status(400).json({error:"Folder uploads are disabled"});
     const entries = database.all(
       "SELECT * FROM attachment_entries WHERE attachment_id = ? AND entry_type = 'file'",
       [attachment.id],
@@ -11706,13 +11074,16 @@ async function createServer(options = {}) {
       : [];
     if (!userName || !ids.length) return res.json({ ok: true, count: 0 });
     const seenAt = new Date().toISOString();
-    for (const id of ids) {
-      database.run(
-        `INSERT OR IGNORE INTO chat_message_reads (message_id, user_name, seen_at)
-         VALUES (?, ?, ?)`,
-        [id, userName, seenAt],
-      );
-    }
+    database.transaction(() => {
+      for (const id of new Set(ids)) {
+        database.run(
+          `INSERT OR IGNORE INTO chat_message_reads (message_id, user_name, seen_at)
+           VALUES (?, ?, ?)`,
+          [id, userName, seenAt],
+        );
+      }
+    });
+    chatRevision++;
     res.json({ ok: true, count: ids.length });
   });
 
@@ -11737,6 +11108,7 @@ async function createServer(options = {}) {
       "UPDATE chat_messages SET deleted_at = ? WHERE id = ?",
       [new Date().toISOString(), id],
     );
+    chatRevision++;
     res.json({ ok: true });
   });
 
@@ -11865,6 +11237,12 @@ async function createServer(options = {}) {
     });
   });
 
+  require('./report-studio.cjs').register(app,database,{
+    buildReportData:(db,query,kind,access)=>buildReportData(db,{...query,[resolvedStudioId]:Number(query.document_id)},kind,access),
+    branding:()=>reportBranding(database),companyDefaults:DEFAULT_REPORT_BRANDING,
+    reportFileName,rateAfterVat,version:APP_VERSION,logo:()=>imageDataUri(REPORT_LOGO_PATH),
+    email:()=>readJsonSetting(database,'company_profile',{}).email||readJsonSetting(database,'report_branding',{}).companyEmail||'',
+  });
   app.get("/api/documents/:type", (req, res) => {
     const type = req.params.type.replace(/-([a-z])/g, (_, letter) =>
       letter.toUpperCase(),
@@ -11891,6 +11269,7 @@ async function createServer(options = {}) {
       );
       const data = buildReportData(database, req.query, type, commercialAccess(database, req));
       const fileName = reportFileName(data, "xlsx");
+      if (cloud) return res.attachment(fileName).type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").send(await writeCleanXlsx(data,null));
       const outputPath = tempReportPath(dataDir, data, "xlsx");
       await writeCleanXlsx(data, outputPath);
       downloadAndCleanup(res, outputPath, fileName);
@@ -11924,6 +11303,7 @@ async function createServer(options = {}) {
       );
       const data = buildReportData(database, req.query, type, commercialAccess(database, req));
       const fileName = reportFileName(data, "pdf");
+      if (cloud) return res.attachment(fileName).type("application/pdf").send(await writePdf(renderReportHtmlV2(data),null,{...data,cloudPrint:database.cloudPrint}));
       const outputPath = tempReportPath(dataDir, data, "pdf");
       await writePdf(renderReportHtmlV2(data), outputPath, data);
       downloadAndCleanup(res, outputPath, fileName);
@@ -11976,11 +11356,12 @@ async function createServer(options = {}) {
   });
 
   app.use("/api", (error, req, res, next) => {
-    console.error(error);
+    if (!cloud) console.error(error);
     if (res.headersSent) return next(error);
     res.status(500).json({ error: error.message || "Internal server error" });
   });
 
+  if (cloud) return {app, database, publicUser};
   const distDir = path.join(ROOT_DIR, "dist");
   if (fs.existsSync(distDir)) {
     const webAppRoutes = [

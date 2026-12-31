@@ -48,7 +48,7 @@ async function main() {
   assert.deepEqual(simple.columns.map((column) => column.key), ['work_item', 'description', 'agreed_amount', 'previous_progress', 'current_progress', 'cumulative_progress', 'previous', 'current', 'cumulative']);
   assert.equal(simple.lines[0].previous_progress,30);
   assert.equal(simple.lines[0].current_progress,25);
-  assert.equal(simple.watermark,'UNAPPROVED');
+  assert.equal(simple.watermark,'Draft - for review');
   assert.match(simple.qr,/^data:image\/svg\+xml;base64,/);
   assert.equal(simple.fieldGroups.flat().some((field) => field.key === 'tax_no'), false);
   const progressModel=buildCertificateDocument(fixture('en',[
@@ -59,7 +59,31 @@ async function main() {
   assert.deepEqual(progressModel.summarySections[0].rows[0].rates,[{rate:100,unit:'Pcs'},{rate:200,unit:'Pcs'}]);
   assert.deepEqual(progressModel.lines.map(row=>row.cumulative_progress),[50,25]);
   assert.ok(progressModel.columns.some(column=>column.key==='cumulative_progress'));
-  assert.ok(buildCertificateHtml(progressModel).includes('30%'));
+  assert.ok(buildCertificateHtml(progressModel).includes('30.00%'));
+  const totalsFixture=buildCertificateDocument(fixture('ar',
+    [8300,4200,4200].map((rate,i)=>({id:'price'+i,mode:'direct',description:'توريد وتركيب أبواب ألومنيوم',
+      building_unit:i?'الشؤون الإدارية':'مبنى ١',work_type:'أبواب',quantity:2,unit:'م²',rate,
+      cumulative:rate*2,previous:0,current:rate*2,cumulative_progress:100})),
+    {current:33400,cumulative:33400,current_payable:33400,cumulative_payable:33400},
+    {header:{locale:'ar',group_by:'building',show_building_subtotals:true,show_detail_quantities:true}}));
+  const totalsHtml=buildCertificateHtml(totalsFixture);
+  const totalRows=totalsHtml.match(/<tr [^>]*class="subtotal"[^>]*>[\s\S]*?<\/tr>/g)||[];
+  assert.ok(totalRows.length>=3,'Test group subtotals as well as the final total');
+  for(const row of totalRows)assert.doesNotMatch(row,/data-number="rate"|8,300\.00|4,200\.00/);
+  assert.match(totalsHtml,/data-number="rate"><bdi dir="ltr">8,300\.00/);
+  assert.match(totalRows.join(' '),/33,400\.00/);
+  const bookTotals=new ExcelJS.Workbook();await bookTotals.xlsx.load(await writeCertificateXlsx(totalsFixture));
+  const detailSheet=bookTotals.getWorksheet(totalsFixture.labels.detail);
+  const priceColumn=detailSheet.getRow(1).values.indexOf(totalsFixture.columns.find(col=>col.key==='rate').label);
+  assert.ok(priceColumn>0);
+  const lineRates=[];
+  detailSheet.eachRow((row,index)=>{const value=row.getCell(priceColumn).value;if(index>1&&typeof value==='number')lineRates.push(value)});
+  assert.deepEqual(lineRates.sort(),[4200,4200,8300]);
+  assert.equal(detailSheet.lastRow.getCell(priceColumn).value,null);
+  if(process.env.CERTIFICATE_TEST_ARTIFACTS){
+    await fs.mkdir(process.env.CERTIFICATE_TEST_ARTIFACTS,{recursive:true});
+    await fs.writeFile(path.join(process.env.CERTIFICATE_TEST_ARTIFACTS,'totals-ar.pdf'),(await renderCertificatePdf(totalsFixture)).buffer);
+  }
   const progressWorkbook=new ExcelJS.Workbook();await progressWorkbook.xlsx.load(await writeCertificateXlsx(progressModel));
   const summarySheet=progressWorkbook.getWorksheet(progressModel.summarySections[0].title),progressColumn=summarySheet.getRow(1).values.indexOf('Cumulative progress %');
   assert.equal(summarySheet.getRow(2).getCell(progressColumn).value,30);
@@ -68,7 +92,7 @@ async function main() {
   assert.equal(historical.watermark, 'UNAPPROVED');
   assert.equal(historical.officialNumber, '2017-24');
   assert.deepEqual(historical.moneyKeys, ['previous','current','cumulative']);
-  assert.equal(historical.financeRows.find((row) => row.key === 'current_payable').current,25000);
+  assert.equal(historical.bridge.find((row) => row.key === 'current_payable').value,25000);
   assert.equal(historical.fieldGroups.flat().some((field) => ['source_name', 'revision'].includes(field.key)), false);
   await verifyPdf(historical, { pageCount: 1, detailPages: 1, hasCover: false });
   const english = await verifyPdf(simple, { pageCount: 1, detailPages: 1, hasCover: false });
@@ -112,7 +136,7 @@ async function main() {
     ['Pcs','kg','l.m']);
   assert.equal(arabicModel.direction, 'rtl');
   assert.equal(arabicModel.lines[0].current_progress, 100);
-  assert.equal(arabicModel.watermark,'APPROVED');
+  assert.equal(arabicModel.watermark,'Internally Approved');
   assert.equal(buildCertificateDocument({...issued,show_status_watermark:false}).watermark,'');
   assert.equal(arabicModel.issuer.name, 'Example Contracting');
   assert.equal(arabicModel.signatures[0].name, 'Prepared Person');
@@ -151,7 +175,8 @@ async function main() {
   assert.equal(measurements.views[0].rightToLeft, true);
   const amountIndex = measurements.getRow(1).values.indexOf(arabicModel.labels.current);
   assert.equal(measurements.getRow(2).getCell(1).value, 'المبنى 1');
-  assert.equal(measurements.getRow(2).getCell(1).border.right.style,'thin');
+  assert.equal(measurements.getRow(2).getCell(1).border?.right,undefined);
+  assert.equal(measurements.getRow(1).getCell(amountIndex).alignment.horizontal,'center');
   assert.equal(measurements.getRows(2,3).find((row) => row.getCell(amountIndex).value === 100).getCell(amountIndex).value,100);
 
   const buildingRows = [1,2,3].map((id) => ({...lump,id,building_unit:id === 2 ? 'Tower B' : 'Tower A',
@@ -169,7 +194,12 @@ async function main() {
   const columnIndex = works.getRow(1).values.indexOf(unitModel.labels.current);
   assert.equal(works.getRow(2).getCell(1).value,'Tower A');
   assert.equal(works.getRow(3).getCell(1).value,'Apartment 1');
-  assert.equal(works.getRow(3).getCell(1).border.left.style,'thin');
+  assert.equal(works.getRow(3).getCell(1).border?.left,undefined);
+  assert.equal(works.getRow(4).getCell(2).value,'BLD-10');
+  assert.equal(works.getRow(4).getCell(2).fill.fgColor.argb,'FFF3F8FB');
+  assert.equal(works.getRow(5).getCell(columnIndex).fill.fgColor.argb,'FFF3F8FB');
+  assert.equal(works.getRow(4).getCell(columnIndex).alignment.horizontal,'center');
+  assert.ok(works.getColumn(columnIndex).values.some((_,i)=>i>1&&works.getRow(i).getCell(columnIndex).fill?.fgColor?.argb==='FFE5F2F0'));
   assert.equal(works.getRow(6).getCell(columnIndex).value,400);
   byUnit.header.group_by = 'building';
   assert.deepEqual(buildCertificateDocument(byUnit).coverRows.map(({name}) => name),['Tower A / Building works','Tower B / Building works']);
@@ -201,6 +231,8 @@ async function main() {
   }
   byUnit.header.group_by = 'work_type';
   byUnit.header.show_group_subtotals = false;
+  assert.equal(buildCertificateDocument(byUnit).detailBands.filter(row=>row.kind==='subtotal'&&row.path.at(-1).kind==='unit').length,2);
+  byUnit.header.show_unit_subtotals=false;
   const noGroupsSubtotal = buildCertificateDocument(byUnit);
   assert.equal(noGroupsSubtotal.detailGroups[0].name,'Building works');
   assert.equal(noGroupsSubtotal.showGroupSubtotals,false);

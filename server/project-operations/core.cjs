@@ -37,6 +37,7 @@ function sourceProjects(db,documentId=null,customerId=null) {
 function projectChoices(db,access,query) {
   const scope=scopeSql(access,"cp.id");
   const {page,limit,offset}=pageOptions(query);
+  const customer=idOf(query.customer_id);
   const typed=str(query.q,160);
   const key=lookup(typed);
   const numeric=key.replace(/^0+(?=\d)/,"");
@@ -44,7 +45,7 @@ function projectChoices(db,access,query) {
   const choices=db.all(`SELECT cp.id,cp.name,cp.alternate_name,cp.code,cp.created_at,cp.customer_id, p.display_name AS customer,
     json_extract(cp.raw_json,'$.name_history') AS name_history,json_extract(cp.raw_json,'$.customer_project_code') AS customer_project_code, op.boq_id IS NOT NULL AS configured,
     op.award_reference FROM cert_projects cp JOIN parties p ON p.id=cp.customer_id
-    LEFT JOIN ops_projects op ON op.project_id=cp.id WHERE ${scope.clause}`,scope.params);
+    LEFT JOIN ops_projects op ON op.project_id=cp.id WHERE ${scope.clause} AND (? IS NULL OR cp.customer_id=?)`,[...scope.params,customer,customer]);
   const matchesByName=new Map();
   for (const choice of choices) {
     choice.sources=[];
@@ -55,7 +56,7 @@ function projectChoices(db,access,query) {
       matchesByName.set(mapKey,projects);
     }
   }
-  for (const source of sourceProjects(db)) {
+  for (const source of sourceProjects(db,null,customer)) {
     const mapKey=source.customer_id+":"+lookup(source.name);
     let matches=matchesByName.get(mapKey);
     if (!matches && access.all_projects && access.capabilities.includes("ops_edit")) {
@@ -68,18 +69,23 @@ function projectChoices(db,access,query) {
       if (!result.sources.some(({id})=>id===source.id)) result.sources.push(source);
     }
   }
+  const orders=require("../desktop-search.cjs").orderMatches(db,access,typed,customer);
   const found=choices.flatMap((choice)=>{
     const {sources,...entry}=choice;
     const documentMatch=numberSearch? sources.find((doc)=>[doc.operation_no,doc.document_no]
       .some((number)=>lookup(number).replace(/^0+(?=\d)/,"")===numeric)):
       (key?sources.find((doc)=>lookup(doc.operation_no).includes(key)):null);
     const nameMatch=!key||[choice.customer,choice.customer_project_code,choice.award_reference,...projectLookupKeys(choice)].some((value)=>lookup(value).includes(key));
-    if (!nameMatch&&!documentMatch) return [];
-    return [{...entry,matched_document:documentMatch||null,source_document:documentMatch||sources.find(({status})=>status==="approved")||sources[0],
+    const matched_order=orders.get(choice.id);
+    if (!nameMatch&&!documentMatch&&!matched_order) return [];
+    return [{...entry,matched_order,matched_document:documentMatch||null,source_document:documentMatch||sources.find(({status})=>status==="approved")||sources[0],
       has_approved_source:sources.some(({status})=>status==="approved")}];
-  }).sort((a,b)=>Number(Boolean(b.matched_document))-Number(Boolean(a.matched_document))||
+  }).sort((a,b)=>(b.matched_order?.rank||0)-(a.matched_order?.rank||0)||Number(Boolean(b.matched_document))-Number(Boolean(a.matched_document))||
     String(b.created_at||"").localeCompare(String(a.created_at||""))||Number(b.id||0)-Number(a.id||0));
-  return {items:found.slice(offset,offset+limit),total:found.length,page,limit};
+  const visible = found.filter(row=>!query.card_filter||query.card_filter===(row.configured?'open':row.has_approved_source?'ready':'waiting'));
+  if(query.card_sort==='oldest') visible.sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))||Number(a.id)-Number(b.id));
+  if(['name','customer'].includes(query.card_sort)) visible.sort((a,b)=>String(a[query.card_sort]||'').localeCompare(b[query.card_sort],undefined,{numeric:true}));
+  return {items:visible.slice(offset,offset+limit),total:visible.length,page,limit};
 }
 
 function resolveProject(db,access,body) {
@@ -129,6 +135,7 @@ function saveReportSignatures(db,state,body,user) {
   const report_signatures={...state.details.report_signatures,...cleanReportSignatures({[kind]:body.signatures})};
   const details={...state.details,report_signatures};
   db.run("UPDATE ops_projects SET details=?,version=version+1 WHERE project_id=?",[encode(details),state.project_id]);
+  if(['loading','delivery'].includes(kind))require('./shipment-signatures.cjs').remember(db,state.project_id,body.signatures);
   record(db,user,state.project_id,"report_signatures_updated",state.project_id,{kind,before:state.details.report_signatures?.[kind],after:report_signatures[kind]});
   return operation(db,state.project_id);
 }
@@ -155,6 +162,7 @@ const {openingFields,reusableTechnical,typeDefault,sourceDefaults,projectDefault
 const descriptionKey=(description)=>String(description||"");
 
 function rememberSpecification(db,customerId,item) {
+  if(item.technical?.hd_selection||item.system?.startsWith('hd-route-'))return false;
   const description=descriptionKey(item.commercial.description);
   if (!description.trim() || !item.system) return false;
   db.run(`INSERT INTO ops_customer_specs(customer_id,description,category,system,technical) VALUES (?,?,?,?,?)
@@ -238,7 +246,7 @@ function itemPage(db,projectId,query) {
   const category=str(query.category);
   const source=idOf(query.boq_id);
   const args=[projectId,source,source,category,category,typed,typed,typed,typed];
-  const where=`WHERE project_id=? AND (? IS NULL OR source_document_id=?) AND (?='' OR category=?) AND
+  const where=`WHERE appendix_origin_item_id IS NULL AND project_id=? AND (? IS NULL OR source_document_id=?) AND (?='' OR category=?) AND
     (code LIKE ? OR json_extract(commercial,'$.description') LIKE ? OR json_extract(technical,'$.tag') LIKE ? OR opening_description LIKE ?)`;
   const total=db.get(`SELECT COUNT(*) AS n FROM ops_items ${where}`,args).n;
   const items=db.all(`SELECT * FROM ops_items ${where} ORDER BY id${all?'':' LIMIT ? OFFSET ?'}`,all?args:[...args,limit,offset]).map(hydrateItem);
@@ -254,14 +262,15 @@ function specificationGroups(db,projectId,query) {
   if (!itemId) {
     return db.all(`SELECT MIN(id) AS id,${description} AS description,category,system,COUNT(*) AS count
       FROM ops_items WHERE project_id=? AND source_document_id=? AND active=1
-      GROUP BY CASE WHEN system<>'' THEN category||':'||system ELSE ${description} END,
+      GROUP BY CASE WHEN json_extract(technical,'$.hd_selection') IS NOT NULL THEN category||':'||system||':'||json_extract(technical,'$.hd_selection') WHEN system<>'' THEN category||':'||system ELSE ${description} END,
         CASE WHEN system='' AND TRIM(${description})='' THEN id END ORDER BY MIN(id)`,[projectId,source]);
   }
   const item=getItem(db,projectId,itemId);
   if (!item.active||item.source_document_id!==source) fail(404,"The item is not in this BOQ");
   const match=descriptionKey(item.commercial.description);
-  const rows=item.system?db.all(`SELECT * FROM ops_items WHERE project_id=? AND source_document_id=? AND active=1 AND category=? AND system=? ORDER BY id`,
-    [projectId,source,item.category,item.system]).map(hydrateItem):match.trim()?db.all(`SELECT *
+  const rows=item.system?db.all(`SELECT * FROM ops_items WHERE project_id=? AND source_document_id=? AND active=1 AND category=? AND system=?
+      AND json_extract(technical,'$.hd_selection') IS ? ORDER BY id`,
+    [projectId,source,item.category,item.system,item.technical.hd_selection?encode(item.technical.hd_selection):null]).map(hydrateItem):match.trim()?db.all(`SELECT *
     FROM ops_items WHERE project_id=? AND source_document_id=? AND active=1 AND ${description}=? ORDER BY id`,
     [projectId,source,match]).map(hydrateItem):[item];
   return {description:match,category:item.category,system:item.system,rows};
@@ -316,7 +325,7 @@ function updateItem(db,item,body,user,allowIncomplete=false) {
   const renamed=description!==item.opening_description;
   if(renamed&&Number(body.description_version)!==item.description_version)fail(409,'The opening description changed. Reload the item before saving');
   const saveOrderDescriptions=()=>db.run(`UPDATE ops_order_items SET specification=json_set(specification,'$.opening_description',?,'$.description',?,'$.description_version',?)
-    WHERE item_id=? AND order_id IN(SELECT id FROM ops_orders WHERE status IN('draft','released'))`,[description,description||item.commercial.description,item.description_version+1,item.id]);
+    WHERE item_id=? AND order_id IN(SELECT id FROM ops_orders WHERE status='draft')`,[description,description||item.commercial.description,item.description_version+1,item.id]);
   if(renamed&&!projectDefault(db,item.project_id,description,kind,system?.id)&&code===item.code&&kind===item.category&&(system?.id||'')===item.system&&!body.reset_overrides&&valuesEqual(body.technical,item.technical)){
     db.run('UPDATE ops_items SET opening_description=?,description_version=description_version+1 WHERE id=?',[description,item.id]);
     saveOrderDescriptions();
@@ -330,14 +339,14 @@ function updateItem(db,item,body,user,allowIncomplete=false) {
   const projectSaved=projectDefault(db,item.project_id,description||item.commercial.description,kind,system?.id);
   const customerStandard=system&&typeDefault(db,getProject(db,item.project_id).customer_id,kind,system.id);
   const standard=body.reset_overrides?customerStandard:projectSaved||customerStandard;
-  if(standard&&(changedType||body.reset_overrides||renamed)){
+  if(standard&&!incoming.product_kind&&!item.technical.product_kind&&(changedType||body.reset_overrides||renamed)){
     const location=Object.fromEntries(Object.entries(item.technical).filter(([key])=>openingFields.has(key)));
     const explicit=Object.fromEntries(Object.entries(incoming).filter(([key,value])=>!valuesEqual(value,item.technical[key])));
     incoming={...parse(standard.technical,{}),...location,...explicit};
   }
   const shared=new Set(body.shared_keys||[]);
   for(const key of shared)if(overrides.has(key))incoming[key]=item.technical[key];
-  const technical=cleanTechnical(db,kind,system,incoming);
+  const technical=cleanTechnical(db,kind,system,incoming,false,item.project_id);
   for(const key of new Set([...Object.keys(item.technical),...Object.keys(technical)]))
     if(!openingFields.has(key)&&!shared.has(key)&&!body.reset_overrides&&!changedType&&!valuesEqual(item.technical[key],technical[key]))overrides.add(key);
   const category=kind, systemId=system?.id||"";
@@ -399,7 +408,7 @@ function saveSpecifications(db,projectId,body,user) {
   if (body.remember!==false)
     for (const {item,keys} of variants.values())
       if (keys.size===1 && rememberSpecification(db,project.customer_id,item)) remembered++;
-  if(body.remember!==false)for(const item of updated.filter(entry=>entry.system)){
+  if(body.remember!==false)for(const item of updated.filter(entry=>entry.system&&!entry.technical.hd_selection)){
     const patch=patchById.get(item.id);
     if(!Object.hasOwn(patch,'category')&&!Object.hasOwn(patch,'system')&&!Object.keys(reusableTechnical(patch.technical)).length)continue;
     const standard=typeDefault(db,project.customer_id,item.category,item.system);
@@ -412,6 +421,7 @@ function saveSpecifications(db,projectId,body,user) {
   if (sourceId) {
     const source=getItem(db,projectId,sourceId);
     if (!source.active||!source.system||!descriptionKey(source.commercial.description).trim()) fail(400,"Choose a configured BOQ row");
+    if(body.apply_matches&&source.technical.hd_selection)fail(400,'Select the exact rows for an HD configuration');
     if (body.apply_matches) {
       const candidates=db.all(`SELECT * FROM ops_items WHERE project_id=? AND id<>? AND active=1 AND source_document_id IS ?
         AND ((category=? AND system=?) OR (system='' AND json_extract(commercial,'$.description')=?))`,
@@ -469,7 +479,7 @@ function proposeItem(db,projectId,body,user) {
   if (db.get("SELECT 1 FROM ops_items WHERE project_id=? AND code=? COLLATE NOCASE",[projectId,code])) fail(409,"This item code is already used");
   const values=cleanCommercial(body.values || {});
   const saved=projectDefault(db,projectId,body.opening_description||values.description,kind,system.id);
-  const specs=cleanTechnical(db,kind,system,{...parse(saved?.technical,{}),...body.technical});
+  const specs=cleanTechnical(db,kind,system,{...parse(saved?.technical,{}),...body.technical},false,projectId);
   const source=idOf(body.source_document_id)||operation(db,projectId).boq_id;
   if (!db.get("SELECT 1 FROM ops_project_boqs WHERE project_id=? AND document_id=?",[projectId,source])) fail(400,"Choose a BOQ for this project");
   const id=db.run(`INSERT INTO ops_items(project_id,code,commercial,technical,category,system,source_document_id,active) VALUES (?,?,?,?,?,?,?,0)`,

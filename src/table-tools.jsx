@@ -78,7 +78,7 @@ export function TableSearchPanel({initialQuery,results,currentIndex,columnLabel,
 }
 
 export function ColumnFilter({column,values,selected,onApply,onClose,t,position,zIndex,portalRoot}){
-  const [query,setQuery]=useState(''),[checked,setChecked]=useState(()=>new Set(selected||values.map(value=>value.value)));
+  const [query,setQuery]=useState(''),[checked,setChecked]=useState(()=>new Set((selected||values.map(value=>value.value)).filter(value=>values.some(option=>option.value===value))));
   const root=useRef(null),visible=values.filter(value=>String(value.label).toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   useEffect(()=>{const close=event=>{if(!root.current?.contains(event.target))onClose();};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close);},[onClose]);
   return createPortal(<section ref={root} className="table-column-filter" role="dialog" aria-label={column} style={{...position,zIndex}}

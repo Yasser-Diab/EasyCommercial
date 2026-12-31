@@ -47,9 +47,12 @@ async function main() {
     await win.loadFile(path.resolve(inputHtmlPath));
   }
   await new Promise((resolve) => setTimeout(resolve, 900));
-  await win.webContents.executeJavaScript(`(${prepareOperationsPrint.toString()})()`);
-
   const footer = readFooterMeta();
+  await require('../server/report-signature-layout.cjs').prepareReportSignatures(win.webContents,footer.inspectionLayout);
+  await win.webContents.executeJavaScript(`(${prepareOperationsPrint.toString()})()`);
+  const {prepareFabricationLabelsPrint}=require('../server/fabrication/print-layout.cjs');
+  const labelError=await win.webContents.executeJavaScript(`(()=>{try{(${prepareFabricationLabelsPrint.toString()})();return '';}catch(e){return e.message;}})()`);if(labelError)throw Object.assign(new Error(labelError),{status:422});
+
   if(footer.inspectionLayout){const {prepareInspectionPrint}=require('../server/inspections/print-layout.cjs');await win.webContents.executeJavaScript(`(${prepareInspectionPrint.toString()})()`);}
   const pdf = await win.webContents.printToPDF({
     landscape: Boolean(footer.landscape),

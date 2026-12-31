@@ -1,0 +1,55 @@
+const assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {randomUUID}=require('node:crypto');
+const {listen}=require('./cloud-pilot.cjs');
+(async()=>{
+  const password=randomUUID(),ownerPassword=randomUUID();
+  const browser=await chromium.launch({headless:true});
+  let pilot;
+  try{
+    pilot=await listen(ownerPassword);
+    const errors=[];
+    const open=async()=>{
+      const page=await browser.newPage({viewport:{width:1120,height:740}});
+      page.setDefaultTimeout(5500);
+      page.on('pageerror',e=>errors.push(e.message));
+      await page.goto(pilot.url);
+      return page;
+    };
+    const click=(p,name)=>p.getByRole('button',{name,exact:true}).click();
+    const fill=async(p,fields)=>{for(const [k,v] of Object.entries(fields))await p.locator('[name='+k+']').fill(v)};
+    const screenshot=(p,name)=>p.screenshot({path:'tmp/cloud-pilot/'+name+'.png',fullPage:true});
+    const member=await open();
+    await click(member,'Register');
+    await fill(member,{company:'Nile Works',contact:'Operations',username:'engineer',email:'engineer@example.com',password});
+    await click(member,'Request approval');
+    const mail=member.locator('a[href^="mailto:yasserdiabhassan@gmail.com"]');
+    await mail.waitFor();
+    assert.equal(await member.locator('[href*="paypal"]').count(),0);
+    await click(member,'العربية');
+    await member.getByText('في انتظار الموافقة',{exact:true}).last().waitFor();
+    await screenshot(member,'waiting-ar');
+    await member.setViewportSize({width:375,height:812});
+    assert.ok(await member.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await screenshot(member,'mobile-ar');
+    const admin=await open();
+    await fill(admin,{email:'yasserdyabhgad@gmail.com',password:ownerPassword});
+    await click(admin,'Continue');
+    await click(admin,'Plans');
+    await fill(admin,{name:'Workshop',seats:'8',monthly:'400',annual:'4000'});
+    await click(admin,'Save plan');
+    await admin.locator('button.item').waitFor();
+    await click(admin,'Companies');
+    await admin.locator('button.item').click();
+    await fill(admin,{receipt:'Example 014'});
+    await admin.locator('[name=confirmed]').check();
+    await screenshot(admin,'approval-en');
+    await click(admin,'Approve company');
+    await admin.locator('.badge.active').waitFor();
+    await click(member,'تحديث');
+    await click(member,'فتح الشركة');
+    await member.getByText('company_admin').waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('Cloud UI: signup, Arabic contact and phone width, owner plan, payment approval and company access passed.');
+  }finally{await browser.close();await pilot?.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

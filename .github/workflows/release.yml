@@ -1,4 +1,4 @@
-name: Release
+name: Cloudflare release checks
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-release:
@@ -45,37 +45,13 @@ jobs:
             throw "Release tag ${{ github.ref_name }} does not match package version v$version"
           }
 
-      - name: Build Windows installer
-        run: npm run dist:win
-
-      - name: Verify Windows updater assets
-        run: npm run verify:release-assets
-
-      - name: Build Android APK
-        run: npm run android:debug
-
-      - name: Collect release assets
-        shell: pwsh
-        run: |
-          $version = node -p "require('./package.json').version"
-          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
-          Copy-Item "dist-installer/EasyCommercial/EasyCommercial-Setup-*.exe" "release-assets/" -Force
-          Copy-Item "dist-installer/EasyCommercial/EasyCommercial-Setup-*.exe.blockmap" "release-assets/" -Force
-          Copy-Item "dist-installer/EasyCommercial/latest.yml" "release-assets/" -Force
-          $apk = Get-ChildItem "android/app/build/outputs/apk" -Filter "*.apk" -Recurse | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-          Copy-Item $apk.FullName "release-assets/EasyCommercial-Android-v$version.apk" -Force
-          Compress-Archive -Path "release-assets/*" -DestinationPath "EasyCommercial_V$version`_release.zip" -Force
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist-installer/EasyCommercial/EasyCommercial-Setup-*.exe
-            dist-installer/EasyCommercial/EasyCommercial-Setup-*.exe.blockmap
-            dist-installer/EasyCommercial/latest.yml
-            release-assets/EasyCommercial-Android-*.apk
-            EasyCommercial_V*_release.zip
-          generate_release_notes: true
-          draft: false
-          prerelease: false
-          make_latest: true
+      # The Android signing identity stays on the publishing machine.
+      # npm run app runs package integrity and local installer download checks there.
+      - name: Build web application
+        run: npm run build:web
+      - name: Test local Cloudflare pilot and managed chat attachments
+        run: npm run test:cloud
+      - name: Test release logic without deploying
+        run: npm run test:updates
+      - name: Check HD product selections and mixed orders
+        run: npm run test:hd-products

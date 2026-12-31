@@ -47,5 +47,14 @@ function register(app,db){
  router.use((error,req,res,next)=>{if(error.status)return res.status(error.status).json({error:error.message});next(error);});
  app.use("/api/report-logos",router);
 }
-function html(set){if(!set?.enabled)return '';const images=roles.filter(role=>set.logos?.[role]?.data_uri).map(role=>{const value=set.logos[role];return '<img alt="'+role+'" src="'+value.data_uri+'" style="width:42mm;height:24mm;object-fit:contain"/>';});return images.length?'<div class="report-logo-set" style="display:flex;justify-content:space-evenly;align-items:center;gap:4mm;flex-wrap:wrap;margin:3mm 0;break-inside:avoid">'+images.join('')+'</div>':'';}
-module.exports={initialize,register,report,html,inherited};
+function html(set, bounds){
+ if(!set?.enabled)return '';
+ if(bounds){
+  const active=roles.filter(role=>set.logos?.[role]?.data_uri);
+  if(!active.length)return '';
+  const w=Math.max(12,Math.min(90,Number(bounds.width)||56)),h=Math.max(8,Math.min(50,Number(bounds.height)||30));
+  const images=active.map(role=>'<img alt="'+role+'" src="'+set.logos[role].data_uri+'" style="display:block;max-width:100%;width:'+w+'mm;height:auto;max-height:'+h+'mm;object-fit:contain;justify-self:center"/>');
+  return '<div class="report-logo-set" style="display:grid;grid-template-columns:repeat('+active.length+', minmax(0,1fr));gap:3mm;align-items:center;break-inside:avoid">'+images.join('')+'</div>';
+ }
+ const images=roles.filter(role=>set.logos?.[role]?.data_uri).map(role=>{const value=set.logos[role];return '<img alt="'+role+'" src="'+value.data_uri+'" style="width:42mm;height:24mm;object-fit:contain"/>';});return images.length?'<div class="report-logo-set" style="display:flex;justify-content:space-evenly;align-items:center;gap:4mm;flex-wrap:wrap;margin:3mm 0;break-inside:avoid">'+images.join('')+'</div>':'';}
+module.exports={initialize,register,report,html,inherited,identity};

@@ -5,7 +5,7 @@ const {certificateLocationFields} = require("./document-locations.cjs");
 const {audit, currency, date, encode, fail, idOf, lookup, parse, setting, setSetting, str, today} = require("./certificate-access.cjs");
 const RULE_CATEGORIES = ["vat", "retention", "contractor_withholding", "engineering_stamp",
   "social_insurance", "works_insurance", "final_insurance", "other", "advance_recovery"];
-const DEFAULT_SETTINGS = {minimum_area: 0, quantity_precision: 4, count_precision: 0,
+const DEFAULT_SETTINGS = {minimum_area: 0, quantity_precision: 4, count_precision: 0, percentage_precision: 2,
   collections_basis: "received", work_types: [], work_items: [], output_mode: "auto"};
 
 const codeCounter = (prefix) => `certificates_${prefix.toLowerCase()}_code_counter`;
@@ -279,6 +279,9 @@ function getProfile(database, projectId, at = today(), version = null) {
     JOIN cert_projects p ON p.customer_id=cp.customer_id WHERE p.id=?`, [projectId]);
   const client = parse(customer?.settings_json, {});
   const chosen = parse(row?.settings_json, {});
+  // Calculation mode belongs to a specific project rules version.
+  if(company.settings)delete company.settings.payment_stages;
+  if(client.settings)delete client.settings.payment_stages;
   return {version: row?.version || null, effective_at: row?.effective_at || null,
     rules: parse(row?.rules_json, client.rules ?? company.rules ?? []),
     settings: {...DEFAULT_SETTINGS,...company.settings,...(Object.hasOwn(require('./signature-directory.cjs').directory(database).defaults,'certificate')?{signatures:require('./signature-directory.cjs').defaults(database,'certificate')}:{}),...client.settings,...chosen},
@@ -315,7 +318,28 @@ function cleanRules(input) {
 
 function cleanSettings(input = {}, base = {}) {
   const settings = {...base};
-  for (const key of ["quantity_precision", "count_precision"]) {
+  if (Object.hasOwn(input,'payment_stages')) {
+    const raw=input.payment_stages;
+    if(!raw||typeof raw.enabled!=='boolean'||!Array.isArray(raw.stages))fail(400,'Invalid payment stage configuration');
+    const {plan,errors}=require('./payment-stages.mjs').checkPlan({...raw,stages:raw.stages.map(s=>({...s,id:s?.id||crypto.randomUUID()}))});
+    if(errors.length)fail(400,errors[0]);
+    settings.payment_stages=plan;
+  }
+  if (Object.hasOwn(input,'execution_stages')) {
+    const stages = input.execution_stages;
+    if (!Array.isArray(stages)) fail(400,'Enter an execution stage list');
+    const ids = new Set();
+    settings.execution_stages = stages.map(stage => {
+      const id = str(stage?.id,100) || crypto.randomUUID(), name = str(stage?.name,80);
+      const percent = decimal(stage?.percent);
+      if (!name || ids.has(id) || percent == null || percent <= 0n || percent > decimal(100))
+        fail(400,'Each stage needs a name and cumulative percentage above 0 and up to 100');
+      ids.add(id);
+      return {id, name, percent:Number(percent)/1e12};
+    });
+  }
+  if(Object.hasOwn(input,'iso_ipc'))settings.iso_ipc=require('./iso-ipc-settings.cjs').clean(input.iso_ipc);
+  for (const key of ["quantity_precision", "count_precision", "percentage_precision"]) {
     if (Object.hasOwn(input, key) && (input[key] === "inherit" || input[key] == null)) delete settings[key];
     else if (Object.hasOwn(input, key)) {
       const n = Number(input[key]);

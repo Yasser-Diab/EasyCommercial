@@ -111,43 +111,18 @@ async function main() {
     );
     assert.equal(removed.reactions.length, 0);
 
-    const nestedPath =
-      "Noor Medical Center/Aluminum/23-Louvers/01-DRAWINGS/04-SECTIONS/DWG/87650-Sheet - A-S-AKDC-RT-B01--02 - AKDC-NOUR MEDICAL CENTRE - BUILDING WALL SECTIONS.dwg";
-    const nestedContent = "dwg placeholder";
-    const folderSession = await jsonFetch(`${baseUrl}/api/chat/attachments/sessions`, {
-      method: "POST",
-      body: JSON.stringify({
-        created_by: "tester",
-        attachment_type: "folder",
-        display_name: "Noor Medical Center",
-        entries: [
-          {
-            client_id: "nested-dwg-entry",
-            relative_path: nestedPath,
-            display_name: path.basename(nestedPath),
-            size_bytes: Buffer.byteLength(nestedContent),
-            mime_type: "application/acad",
-          },
-        ],
-      }),
-    });
-    const nestedEntry = folderSession.entries.find(
-      (entry) => entry.client_id === "nested-dwg-entry",
-    );
-    assert.ok(nestedEntry?.id, "nested folder file entry should be returned by client_id");
-    assert.equal(nestedEntry.relative_path, nestedPath);
-    await jsonFetch(
-      `${baseUrl}/api/chat/attachments/${folderSession.attachment.id}/entries/${nestedEntry.id}/chunk`,
-      {
-        method: "POST",
-        body: JSON.stringify({ offset: 0, data: base64(nestedContent) }),
-      },
-    );
-    const completedFolder = await jsonFetch(
-      `${baseUrl}/api/chat/attachments/${folderSession.attachment.id}/complete`,
-      { method: "POST", body: JSON.stringify({}) },
-    );
-    assert.equal(completedFolder.attachment.status, "available");
+    const snapshot = await jsonFetch(baseUrl+'/api/chat/messages?user_id=tester');
+    const since = baseUrl+'/api/chat/messages?user_id=tester&since='+encodeURIComponent(snapshot.revision);
+    assert.ok(snapshot.revision);
+    assert.deepEqual(await jsonFetch(since),{unchanged:true,revision:snapshot.revision});
+    await jsonFetch(baseUrl+'/api/chat/read',{method:'POST',body:JSON.stringify({user_name:"Reviewer",message_ids:[message.id]})});
+    assert.ok((await jsonFetch(since)).rows.some(m=>m.seen.some(mark=>mark.user_name==='Reviewer')));
+    for(const [type,relative_path] of [['folder','file'],['file','folder/file'],['multiple_files','folder\\file']]){
+      const response=await fetch(baseUrl+'/api/chat/attachments/sessions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({attachment_type:type,entries:[{relative_path,size_bytes:1}]})});
+      assert.equal(response.status,400);
+    }
+    const many=await jsonFetch(baseUrl+'/api/chat/attachments/sessions',{method:'POST',body:JSON.stringify({attachment_type:'multiple_files',entries:['one','two'].map(relative_path=>({relative_path,size_bytes:1}))})});
+    assert.equal(many.entries.length,2);
   } finally {
     await new Promise((resolve) => httpServer.close(resolve));
     server.close();

@@ -1,0 +1,110 @@
+const {start}=require('./sheet-test-harness.cjs'),assert=require('node:assert/strict');
+start(`import Data from '/src/data-entry-grid.jsx';import '/src/styles.css';import '/src/desktop.css';import {installKeyboardViewport} from '/src/keyboard-viewport.js';
+const columns=['name','other','next',...Array.from({length:8},(_,i)=>'extra'+i)].map(key=>({key,label:key,width:145}));const rtl=location.search!=='?en',t=(a,b)=>rtl?a:b;document.documentElement.dir=rtl?'rtl':'ltr';
+function Test(){const [rows,set]=React.useState(()=>Array.from({length:302},(_,i)=>({id:i+1,name:i===0?'W003':'a',other:'text',next:'b'})));window.rows=rows;
+return <div style={{maxHeight:'var(--ec-screen-height,100dvh)',overflowY:'auto'}}><Data rows={rows} t={t} columns={columns} onChange={set} rowHeight={44}/><div style={{height:1030}}/><input id="bot" style={{height:37}}/><div style={{height:70}}/></div>}
+installKeyboardViewport();createRoot(document.querySelector('#root')).render(<Test/>);`,async(page,browser)=>{
+ const cell=(r,c=0,p=page)=>p.locator('[data-sr="'+r+'"][data-sc="'+c+'"]');
+ const at=(r,c=0)=>page.evaluate(([r,c])=>window.rows[r][['name','other','next'][c]],[r,c]);
+ const tool=(s,p=page)=>p.locator('[data-tool="'+s+'"]');
+ const handle=page.locator('[aria-selected=true]>.ec-sheet-grip').last(),gear=page.locator('.ec-sheet-settings');
+ async function drag(r,c=0){
+   await handle.waitFor({state:'visible',timeout:2500});
+   const a=await handle.boundingBox(),b=await cell(r,c).boundingBox();
+   const parent=await handle.locator('..').boundingBox();
+   assert.ok(Math.abs(a.x-parent.x)<2&&Math.abs(a.y+a.height-parent.y-parent.height)<2,JSON.stringify({a,parent}));
+   await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:5});await page.mouse.up();
+   await page.waitForTimeout(125)
+ }
+ await cell(0).click();await page.waitForTimeout(100);
+ await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+ await tool('copy').click();
+ await page.waitForFunction(async()=>await navigator.clipboard.readText()==='W003');
+ await cell(2).click();await tool('paste').click();
+ await page.waitForFunction(()=>window.rows[2].name==='W003');
+ await tool('undo').click();await cell(0).click();
+ assert.match(await cell(0).evaluate(el=>getComputedStyle(el).boxShadow),/240, 197, 82/);
+ assert.ok(await page.locator('[data-sc]').count()<630, 'grid should virtualize large inputs');
+ await drag(3);assert.equal(await at(3),'W003');
+ const badge=await gear.boundingBox(),end=await cell(3).boundingBox();
+ assert.ok(badge.y>end.y+end.height,JSON.stringify({badge,end}));
+ assert.equal(await gear.locator('svg').evaluate(s=>s.getBoundingClientRect().width),10);
+ await gear.click();await page.getByRole('menuitemradio').last().click();assert.equal(await at(3),'W006');
+ await tool('undo').click();assert.equal(await at(3),'a');await tool('redo').click();assert.equal(await at(3),'W006');
+ await cell(3).click();await drag(0);
+ const upper=await gear.boundingBox();assert.ok(upper.y+upper.height<(await cell(0).boundingBox()).y,JSON.stringify(upper));
+ await gear.click();await page.getByRole('menuitemradio').last().click();assert.equal(await at(0),'W003');
+ await cell(2,1).click();await drag(4,1);assert.equal(await gear.count(),0);
+ await cell(0,0).click();await drag(0,2);await gear.click();await page.getByRole('menuitemradio').last().click();assert.equal(await at(0,2),'W005');
+ await cell(1,1).click();await tool('edit').click();
+ const editor=page.locator('.data-cell-editor :is(input,textarea)');await editor.fill('lost');await tool('cancel').click();assert.equal(await at(1,1),'text');
+ console.log('desktop up/down, RTL horizontal, series, text, history, Esc passed');
+ const phone=await browser.newPage({userAgent:'Android Chrome',hasTouch:true,isMobile:true,viewport:{width:390,height:779}});
+ phone.setDefaultTimeout(4000);await phone.goto(page.url());
+ const origin=cell(0,0,phone);await origin.waitFor();const cdp=await phone.context().newCDPSession(phone);
+ const touch=async(type,loc)=>{const b=loc&&await loc.boundingBox();return cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:b?[{x:b.x+b.width/2,y:b.y+b.height/2}]:[]})};
+ await touch('Start',origin);await phone.waitForTimeout(2100);await touch('Move',cell(3,0,phone));await phone.waitForTimeout(120);await touch('End');await phone.waitForTimeout(80);
+ console.log('touch range',await phone.locator('[data-sr][aria-selected=true]').count());
+ assert.equal(await phone.locator('[data-sr][aria-selected=true]').count(),4);
+ await tool('down',phone).tap();await phone.waitForTimeout(140);
+ assert.equal(await phone.evaluate(()=>window.rows[3].name),'W003');
+ await tool('undo',phone).tap();assert.equal(await phone.evaluate(()=>window.rows[3].name),'a');
+ // Block the early native contextmenu. At 3s the real grid menu opens. Moving
+ // the same touch must close it and extend the selection BEFORE touchend.
+ const menu=phone.locator('.pc-grid-context-menu');
+ const touchXY=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:[{x,y}]});
+ await touch('Start',cell(1,0,phone));
+ await phone.waitForTimeout(600);
+ await cell(1,0,phone).dispatchEvent('contextmenu',{button:2});
+ await phone.waitForTimeout(1550);assert.equal(await menu.count(),0);
+ await menu.waitFor({timeout:1600});
+ await touch('Move',cell(4,0,phone));await phone.waitForTimeout(140);
+ assert.equal(await menu.count(),0);
+ assert.equal(await phone.locator('[data-sr][aria-selected=true]').count(),4);
+ const metrics=()=>phone.locator('.data-grid-scroll').evaluate(el=>{const b=el.getBoundingClientRect();return {x:el.scrollLeft,y:el.scrollTop,left:b.left,right:b.right,top:b.top,bottom:b.bottom}});
+ const start=await metrics();
+ await touchXY('Move',Math.max(1,start.left+2),start.bottom+16);
+ await phone.waitForTimeout(580);
+ const moved=await metrics();
+ assert.ok(moved.x<start.x-15&&moved.y>start.y+15,JSON.stringify({start,moved}));
+ const count=await phone.locator('[data-sr][aria-selected=true]').count();assert.ok(count>8,count);
+ await touchXY('Move',Math.min(389,start.right-1),Math.max(1,start.top-10));await phone.waitForTimeout(430);
+ const returned=await metrics();
+ assert.ok(returned.x>moved.x+15&&returned.y<moved.y-15,JSON.stringify({moved,returned}));
+ await touch('End');await phone.waitForTimeout(120);
+ console.log('Android early context suppressed, hold menu cancelled by drag, live selection and four edge scroll directions passed');
+ await phone.locator('.data-grid-scroll').evaluate(el=>el.scrollTo(0,0));
+ await phone.waitForTimeout(170);
+ await touch('Start',origin);await menu.waitFor({timeout:4000});await touch('End');
+ await phone.waitForTimeout(160);assert.equal(await menu.isVisible(),true);
+ await menu.locator('button').last().tap();
+ await phone.locator('#bot').fill('saved'); await phone.setViewportSize({width:390,height:329});await phone.waitForTimeout(350);
+ const box=await phone.locator('#bot').boundingBox();assert.ok(box.y>=0 && box.y+box.height<=329);
+ await phone.setViewportSize({width:390,height:779});await phone.waitForTimeout(280);
+ assert.equal(await phone.evaluate(()=>document.activeElement.value),'saved');
+ console.log('phone hold drag, fill, undo, focused field with 450px keyboard and restoration passed');
+ await phone.evaluate(()=>{const v=window.visualViewport;
+   Object.defineProperty(v,"height",{value:300,configurable:true});v.dispatchEvent(new Event("resize"))});
+ await phone.waitForTimeout(380);
+ const y=await phone.locator('#bot').boundingBox();
+ assert.ok(y.y>=0&&y.y+y.height<=300,JSON.stringify(y));
+ await phone.evaluate(()=>{const v=window.visualViewport;delete v.height;v.dispatchEvent(new Event("resize"))});
+ await phone.waitForTimeout(305);
+ assert.equal(await phone.evaluate(()=>[document.activeElement.value,document.documentElement.style.getPropertyValue('--ec-screen-height')].join('/')),'saved/');
+ console.log('overlay-only keyboard fallback and restoration passed');
+ await phone.close();
+ await page.goto(page.url()+'?en');
+ const en=cell(1,1);
+ await en.waitFor();
+ for(const theme of ['gold','light','dark']){
+   await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+   const b=await en.boundingBox(),g=await en.locator('.ec-sheet-grip').boundingBox();
+   assert.ok(Math.abs(g.x+g.width-b.x-b.width)<2&&Math.abs(g.y+g.height-b.y-b.height)<2,JSON.stringify({b,g,theme}));
+ }
+ await cell(1).click();await page.keyboard.press('Control+d');
+ await gear.waitFor();await gear.click();await page.getByRole('menuitemradio').last().click();
+ assert.equal(await at(1),'W004');
+ await cell(1).click();await page.keyboard.press('Delete');assert.equal(await at(1),'');
+ assert.equal(await at(1,1),'text');await tool('undo').click();assert.equal(await at(1),'W004');
+ console.log('English corners, keyboard series, Delete and undo passed');
+}).catch(e=>{console.error(e.stack.slice(0,630));process.exitCode=1})

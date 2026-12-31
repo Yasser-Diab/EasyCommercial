@@ -1,6 +1,8 @@
+import {allowDraftNavigation} from '../unsaved-changes.js'
+import {useSectionBack} from '../workspace-trail.jsx'
 import {SignatureInput,useSignatureDirectory} from '../signature-directory.jsx';
 import DeliveryNotes from './DeliveryNotes.jsx';
-import {lazy,Suspense,useEffect,useState} from "react";
+import {lazy,Suspense,useCallback,useEffect,useState} from "react";
 import {ClipboardList,Factory,History,Layers3,Truck,Users} from "lucide-react";
 import {queryString,useDebounce,useResource} from "../certificates/shared.jsx";
 import "../certificates/certificates.css";
@@ -11,8 +13,10 @@ import {technicalText} from "./terminology.js";
 import Production from "./Production.jsx";
 import ProjectSignatures from "./ProjectSignatures.jsx";
 import SourceRefresh from './SourceRefresh.jsx';
+import {useCardView} from '../card-view.jsx'
 import {RunningProjects,QuantityTakeoff} from "./OperationsReports.jsx";
 import LoadingOrders from './LoadingOrders.jsx';
+const Fabrication=lazy(()=>import('./HendasaStudio.jsx'));
 const Inspections=lazy(()=>import('../inspections/Inspections.jsx'));
 
 const tabs=[
@@ -35,101 +39,140 @@ const fields = [
 const signatures={manufacturing:["أمر التصنيع","Manufacturing"],loading:["محضر التحميل","Loading sheet"],
   maintenance:["أمر الصيانة","Maintenance"],both:["التصنيع والتحميل","Manufacturing & loading"],all:["جميع التقارير","All reports"]};
 
-export default function ProjectOperations({api,apiBase,session,access,uiLanguage,active,onOpenDocument,onOpenOffers,saveNativeReport,shareNativeReport}) {
-  const t=(ar,en)=>uiLanguage==="ar"?ar:en;
+import TicketScanner from './TicketScanner.jsx';
+export default function ProjectOperations({destination,onNavigate,onOrderRemoved,onHDResume,api,apiBase,session,access,uiLanguage,active,onOpenDocument,onOpenOffers,saveNativeReport,shareNativeReport}) {
+  const t=useCallback((ar,en)=>uiLanguage==="ar"?ar:en,[uiLanguage]);
   const can=(key)=>access.capabilities.includes("ops_"+key);
   const request=useOperationsApi(api,session);
-  const [projectId,setProject]=useState(null);
+  const [projectId,setProject]=useState(destination?.project?.id||null);
   const [search,setSearch]=useState("");
-  const [tab,setTab]=useState("items");
-  const [view,setView]=useState("projects");
-  const [visitedInspections,setVisitedInspections]=useState(false);
-  useEffect(()=>{if(view==='inspections')setVisitedInspections(true);},[view]);
-  const [preferred,setPreferred]=useState(null);
+  const [tab,setTab]=useState(["work","installation"].includes(destination?.key)?"production":"items");
+  const [view,setView]=useState(destination?.view||"projects");
+  const [hdTarget,setHdTarget]=useState();
+  const [visited,setVisited]=useState({});
+  const [itemsFor,rememberItems]=useState(null);
+  useEffect(()=>{if(tab==='items')rememberItems(projectId)},[tab,projectId]);
+  const [workspaceScope,setScope]=useState(destination);
+  const targetTab=['work','installation'].includes(workspaceScope?.key)?'production':'items';
+  useEffect(()=>{setVisited(old=>old[view]?old:{...old,[view]:true})},[view]);
+  useEffect(()=>{
+    if(!destination)return;
+    setView(destination.view||'projects');
+    if(destination.resume)return;
+    setScope(destination);
+    projects.setPage(1);
+    if(destination.view==='projects'){
+      setSearch('');setPreferred(destination.preferred||null);
+      setProject(destination.project?.id||null);
+      setTab(['work','installation'].includes(destination.key)?'production':'items');
+    }
+    if(destination.view==='fabrication')setHdTarget(null);
+  },[destination]);
+  const [preferred,setPreferred]=useState(destination?.preferred||null);
   const [discoveryError,setDiscoveryError]=useState(null);
   const [opening,setOpening]=useState(false);
   const [revision,refresh]=useState(0);
   const reload=()=>refresh((n)=>n+1);
-  useEffect(()=>{if (active) refresh((value)=>value+1);},[active]);
+  useEffect(()=>{window.addEventListener('ec-shipment-saved',reload);return()=>window.removeEventListener('ec-shipment-saved',reload);},[]);
+
   const q=useDebounce(search);
-  const projects=usePaged(request,"/projects",{q},revision);
+  const cards=useCardView('projects',t,['newest','oldest','name','customer'])
+  const projects=usePaged(request,active&&view==="projects"&&!projectId?"/projects":null,{...cards.params,q,customer_id:workspaceScope?.customer?.id},revision);
   const path=projectId?`/projects/${projectId}`:null;
-  const context=useResource(request,path,revision);
-  const catalogue=useResource(request,"/catalogue",revision);
+  const context=useResource(request,active&&view==="projects"?path:null,revision);
+  const catalogue=useResource(request,active&&view==="projects"&&projectId?"/catalogue":null,revision);
   const [cachedContext,setContext]=useState(null);
   const [cachedCatalogue,setCatalogue]=useState(null);
   useEffect(()=>{if (context.data) setContext(context.data);},[context.data]);
   useEffect(()=>{if (catalogue.data) setCatalogue(catalogue.data);},[catalogue.data]);
-  const current=context.data||(cachedContext?.project.id===projectId?cachedContext:null);
+  const current=context.data?.project?.id===projectId?context.data:(cachedContext?.project.id===projectId?cachedContext:null);
+  const releaseProject=()=>{if(!allowDraftNavigation())return false;setProject(null);setPreferred(null);setTab(targetTab)}
+  useSectionBack(view==='projects'&&projectId&&projectId!==destination?.project?.id?(current?.project.name||t('المشروع','Project')):null,releaseProject)
   const currentCatalogue=catalogue.data||cachedCatalogue;
-  const controls={api,access,request,t,can,path,ctx:current,catalogue:currentCatalogue,revision,reload,uiLanguage,apiBase,session,
+  const focused=!!destination?.orderId
+  const openOrder=(row,project=current?.project)=>{
+    if(!onNavigate||!project?.id)return
+    const key=workspaceScope?.key==='installation'?'installation':'work'
+    onNavigate({key,project:{id:project.id,name:project.name,code:project.code},customer:workspaceScope?.customer,
+      orderId:row.id,caption:row.reference||row.ref||'WO '+row.id})
+  }
+  const controls={workspaceScope,openOrder,onOrderRemoved,onHDResume,onReturnEC:()=>{setProject(hdTarget.projectId);setView("projects");setTab("production")},hdTarget,openHD:order=>{setHdTarget({projectId,orderId:order.id,orderNumber:order.reference});setView("fabrication")},api,access,request,t,can,path,ctx:current,catalogue:currentCatalogue,revision,reload,uiLanguage,apiBase,session,
     onOpenDocument,saveNativeReport,shareNativeReport,preferred,onPrepareSource:source=>{setPreferred(source);setTab('items');}};
   async function openProject(row) {
     setDiscoveryError(null);
+    if(row.matched_order&&onNavigate)return openOrder(row.matched_order,row)
     const doc=row.matched_document||row.source_document;
-    setPreferred(doc);
-    if (row.id) {setProject(row.id);setTab("items");return;}
+    function showProject(id){
+      if(onNavigate)return onNavigate({key:targetTab==='production'?workspaceScope.key:'project-operations',
+        project:{id,name:row.name,code:row.code},customer:workspaceScope?.customer,preferred:doc,caption:row.name})
+      setPreferred(doc);setProject(id);setTab(targetTab)
+    }
+    if(row.id)return showProject(row.id);
     setOpening(true);
     try {
       const result=await request("/resolve-project",{method:"POST",body:{document_id:doc.id,project:row.name}});
-      setProject(result.id);setTab("items");
+      showProject(result.id);
     } catch(error) {setDiscoveryError(error);}
     finally {setOpening(false);}
   }
   const documentLabel=(doc)=>doc.document_type==="invoice"?t("فاتورة","Invoice"):t("عرض سعر","Quotation");
   return <div className="pc-workspace ops-workspace" dir={uiLanguage==="ar"?"rtl":"ltr"}>
+    {!focused&&view==='projects'&&!projectId&&<details className="ec-ops-tools"><summary>{t('أدوات التشغيل','Operations tools')}</summary>
     <nav className="pc-tabs" aria-label={t("أقسام إدارة التشغيل","Operations management sections")}>
-      {[["projects","المشروعات","Projects"],["loading","أوامر التحميل","Loading Orders"],["delivery","أذون التسليم","Delivery Notes"],["inspections","الفحص والاستلام IR / MIR","Inspections IR / MIR"],["progress","متابعة التشغيل","Work progress"],["quantities","حصر الكميات","Quantity takeoff"]].map(([id,ar,en])=>
-        <button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{t(ar,en)}</button>)}
+      {[["projects","المشروعات","Projects"],["loading","أوامر التحميل","Loading Orders"],["delivery","أذون التسليم","Delivery Notes"],["inspections","الفحص والاستلام IR / MIR","Inspections IR / MIR"],["fabrication","القص والتجميع والتصنيع","Cutting and fabrication"],["progress","متابعة التشغيل","Work progress"],["quantities","حصر الكميات","Quantity takeoff"]].map(([id,ar,en])=>
+        <button type="button" key={id} aria-pressed={view===id} onClick={()=>onNavigate?onNavigate({key:({fabrication:'hd',projects:'project-operations',quantities:'takeoff'})[id]||id,customer:workspaceScope?.customer}):setView(id)}>{t(ar,en)}</button>)}
     </nav>
+    </details>}
+    {active!==false&&<div className="ec-scan-strip">
+      {projectId&&view==='projects'&&<><div className="ec-order-title"><bdi>{current?.project.code}</bdi> <strong>{current?.project.name}</strong> · {current?.customer.name}</div>
+        {!focused&&<button type="button" onClick={()=>{if(destination?.project&&onNavigate)onNavigate({key:destination.key,customer:destination.customer});else releaseProject()}}>{t("اختيار مشروع آخر","Choose another project")}</button>}
+      </>}
+      <TicketScanner {...{request,reload,can,t,api,apiBase,session,uiLanguage,saveNativeReport,shareNativeReport}}/>
+    </div>}
     <div className="pc-stack" hidden={view!=="projects"}>
-    <section className="pc-panel pc-stack">
-      {projectId ? <div className="pc-toolbar">
-        <button type="button" onClick={()=>{setProject(null);setPreferred(null);setTab("items");}}>{t("اختيار مشروع آخر","Choose another project")}</button>
-        <strong>{current?.project.name}</strong><bdi>{current?.project.code}</bdi>
-        <span>{current?.customer.name}</span>
-      </div> : <>
-        <Text label={t("بحث برقم الفاتورة أو عرض السعر أو المشروع","Search by invoice, quotation or project number")}
-          placeholder={t("رقم الفاتورة أو العرض أو اسم المشروع أو العميل","Invoice, quotation, project or customer")}
+    {!focused&&!projectId&&<section className="pc-panel pc-stack">
+        <Text label={t("بحث برقم أمر التشغيل أو المستند أو المشروع","Find work order, document or project")}
+          placeholder={t("رقم الأمر بالحروف أو بدونها، الفاتورة، العرض، المشروع أو العميل","Work order with or without letters, invoice, quotation, project or customer")}
           value={search} onChange={(value)=>{setSearch(value);projects.setPage(1);}} />
         <ErrorMessage error={projects.error||discoveryError}/>
-        <Table headers={[t("المشروع","Project"),t("رقم المشروع","Project no."),t("العميل","Customer"),
+        {cards.tools([['open',t('مفتوح','Open')],['ready',t('جاهز لأعمال التشغيل','Ready to start')],['waiting',t('بانتظار اعتماد العرض','Awaiting approval')]],()=>projects.setPage(1))}
+        <Table layout={cards.layout} cards="projects" t={t} headers={[t("المشروع","Project"),t("رقم المشروع","Project no."),t("العميل","Customer"),
           t("الفاتورة / عرض السعر","Invoice / quotation"),t("الحالة","Status")]}
           empty={projects.pending?t("جارٍ التحميل…","Loading…"):t("لا توجد مشروعات مطابقة.","No matching projects.")}
           rows={(projects.data?.items||[]).map((row)=>[row.id||row.key,[
-            <button type="button" className="pc-name" disabled={opening} onClick={()=>openProject(row)}>{row.name}</button>,
+            <button type="button" className="pc-name" disabled={opening} onClick={()=>openProject(row)}>{row.name} {row.matched_order&&<bdi> · {row.matched_order.ref}</bdi>}</button>,
             <bdi>{row.code||"—"}</bdi>,row.customer,
             row.source_document&&<button type="button" className="pc-name" onClick={()=>onOpenDocument(row.source_document,{name:row.customer})}>
               {documentLabel(row.source_document)} <bdi>{row.source_document.operation_no||row.source_document.document_no}</bdi></button>,
             row.configured?t("مفتوح","Open"):row.has_approved_source?t("جاهز لأعمال التشغيل","Ready to start"):t("بانتظار اعتماد العرض","Awaiting approval"),
           ]])}/>
         <Page data={projects.data} onPage={projects.setPage} t={t}/>
-      </>}
-    </section>
+    </section>}
     <ErrorMessage error={context.error||catalogue.error}/>
     {projectId && context.pending && !current && <p role="status">{t("جارٍ تحميل المشروع…","Loading project…")}</p>}
     {current && !current.operations && <Setup key={projectId} {...controls} onOpenOffers={onOpenOffers} preferred={preferred}/>}
     {current?.operations && currentCatalogue && <>
-      <nav className="pc-tabs" aria-label={t("عمليات المشروع","Project operations")}>{tabs.map(([id,ar,en,Icon])=>
+      {!focused&&<nav className="pc-tabs" aria-label={t("عمليات المشروع","Project operations")}>{tabs.map(([id,ar,en,Icon])=>
         <button type="button" key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon size={16}/>{t(ar,en)}</button>
-      )}</nav>
-      <section className="pc-panel pc-stack" hidden={tab!=="items"} key={projectId+":items"}>
+      )}</nav>}
+      {(tab==="items"||itemsFor===projectId)&&<section className="pc-panel pc-stack" hidden={tab!=="items"} key={projectId+":items"}>
         <WorkItems {...controls}/>
-      </section>
+      </section>}
       {tab!=="items"&&<section className="pc-panel pc-stack" key={projectId+":"+tab}>
         {tab==="overview" && <Overview {...controls}/>}
         {tab==="people" && <People {...controls}/>}
         {tab==="changes" && <Changes {...controls}/>}
-        {tab==="production" && <Production {...controls}/>}
+        {tab==="production" && <Production {...controls} visible={view==="projects"&&active}/>}
         {tab==="history" && <Audit {...controls}/>}
       </section>}
     </>}
     </div>
-    <div hidden={view!=='delivery'}><DeliveryNotes {...controls} active={view==='delivery'}/></div>
-    <div hidden={view!=='loading'}><LoadingOrders {...controls} active={view==='loading'}/></div>
-    {(view==='inspections'||visitedInspections)&&<div hidden={view!=='inspections'}><Suspense fallback={<p role="status">{t('جارٍ تحميل نماذج الفحص…','Loading inspections…')}</p>}><Inspections {...controls} active={view==='inspections'}/></Suspense></div>}
-    <div hidden={view!=="progress"}><RunningProjects {...controls} active={view==="progress"} onOpenProject={row=>{setView("projects");openProject(row);}}/></div>
-    <div hidden={view!=="quantities"}><QuantityTakeoff {...controls} active={view==="quantities"}/></div>
+    {(visited.delivery||view==='delivery')&&<div hidden={view!=='delivery'}><DeliveryNotes {...controls} active={active&&view==='delivery'}/></div>}
+    {(visited.loading||view==='loading')&&<div hidden={view!=='loading'}><LoadingOrders {...controls} active={active&&view==='loading'}/></div>}
+    {(view==='inspections'||visited.inspections)&&<div hidden={view!=='inspections'}><Suspense fallback={<p role="status">{t('جارٍ تحميل نماذج الفحص…','Loading inspections…')}</p>}><Inspections {...controls} active={active&&view==='inspections'}/></Suspense></div>}
+    {(visited.fabrication||view==='fabrication')&&<div hidden={view!=='fabrication'}><Suspense fallback={<p role="status">{t("جارٍ تحميل إدارة التصنيع…","Loading fabrication management…")}</p>}><Fabrication {...controls} key={session} active={active&&view==='fabrication'}/></Suspense></div>}
+    {(visited.progress||view==='progress')&&<div hidden={view!=="progress"}><RunningProjects {...controls} active={active&&view==="progress"} onOpenProject={row=>{setView("projects");openProject(row);}}/></div>}
+    {(visited.quantities||view==='quantities')&&<div hidden={view!=="quantities"}><QuantityTakeoff {...controls} active={active&&view==="quantities"}/></div>}
   </div>;
 }
 

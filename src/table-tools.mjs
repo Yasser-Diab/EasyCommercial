@@ -1,5 +1,11 @@
 import {findSmartTableMatches,normalizeSmartNumericClipboardValue,replaceSmartSearchMatches} from './smart-table-clipboard.mjs';
 
+// A column's choices reflect every other active column filter, allowing the
+// current column to be widened again without unrelated values reappearing.
+export function filterRowsForColumn(rows,filters={},column,getValue=(row,key)=>row[key]){
+  return rows.filter(row=>Object.entries(filters).every(([key,values])=>key===column||!Array.isArray(values)||values.includes(String(getValue(row,key)??''))));
+}
+
 export function tableReplacementCandidates({rows,columns,query,replacement,current=null,valueFor=(row,key)=>row[key],idFor=row=>row._gridId}){
   const indexed=rows.map((row,index)=>({...Object.fromEntries(columns.map(key=>[key,valueFor(row,key)])),_gridId:String(idFor(row)),index}));
   const matches=findSmartTableMatches({rows:indexed,columnOrder:columns,searchText:query});

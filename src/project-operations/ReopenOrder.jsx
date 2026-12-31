@@ -1,0 +1,4 @@
+import {useState} from 'react';
+import CorrectionReason from './CorrectionReason.jsx';
+import {ErrorMessage} from './shared.jsx';
+export default function ReopenOrder({order,endpoint,request,t,reload}){const [open,setOpen]=useState(false),[error,setError]=useState(null);if(order.physical_started&&!order.edit_window?.editable)return <span>{t('تغيير العمل المنفذ يتم بملحق VO أو تصحيح مصنع.','Use a VO or factory-correction appendix to change work already started.')}</span>;return <><button type="button" onClick={()=>setOpen(true)}>{t('إعادة فتح للتعديل','Reopen for editing')}</button>{open&&<CorrectionReason t={t} close={()=>setOpen(false)} confirm={async reason=>{try{await request(endpoint+'/reopen',{method:'POST',body:{correction:order.edit_window?.correction_required===true,reason}});setOpen(false);reload();}catch(e){setError(e);}}}/>}<ErrorMessage error={error}/></>;}

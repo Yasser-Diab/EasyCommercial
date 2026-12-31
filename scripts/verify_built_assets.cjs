@@ -25,29 +25,30 @@ if (!files.length) {
 }
 
 const bundle = files.map((file) => fs.readFileSync(file, "utf8")).join("\n");
+const cloud = require("../electron/cloud-target.json");
 const requiredMarkers = [
   "cell-suggestions",
-  "/api/auth/login",
   "/api/bootstrap",
   "/api/lookups",
   "/api/settings/terms",
   "/api/settings/report-branding",
   "/api/subscription/status",
-  "/api/subscription/plans",
-  "/api/subscription/config",
-  "/api/company-account",
-  "/api/manager/public",
-  "/api/manager-payments",
-  "/api/paypal/orders",
-  "/api/paypal/subscription-plan",
-  "/api/paypal/subscriptions/activate",
-  "subscription-mode-grid",
+  ...(cloud.enabled ? [
+    cloud.origin, "/platform/", "owner/plan", "/api/cloud/invitations",
+    "Platform settings", "Request approval", "Company login", "rememberDevice", "ECSession", "ec.lastCompany.v1",
+  ] : [
+    "/api/auth/login", "/api/subscription/plans", "/api/subscription/config",
+    "/api/company-account", "/api/manager/public", "/api/manager-payments",
+  ]),
+  "yasserdiabhassan@gmail.com",
+  "ec-approval-contact",
   "account-danger-zone",
-  "تحديث Manager",
-  "am-manager-v1.4.3",
 ];
 const forbiddenMarkers = [
   "smartRates",
+  "Send folder", "webkitdirectory",
+  "/api/paypal/orders", "/api/paypal/subscriptions/activate", "PayPal Checkout",
+  "am-manager-v1.4.3",
   "Embedded secure checkout",
   "Manager PayPal client id is not configured",
   "/api/manager-account",

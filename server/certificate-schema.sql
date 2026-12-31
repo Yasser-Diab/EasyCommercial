@@ -133,6 +133,15 @@ CREATE TABLE IF NOT EXISTS cert_lines (
 );
 CREATE INDEX IF NOT EXISTS idx_cert_line_position ON cert_lines(revision_id,position);
 
+-- A saved measurement retains its number even when the draft is reordered or removed.
+CREATE TABLE IF NOT EXISTS cert_opening_refs (
+  project_id INTEGER NOT NULL REFERENCES cert_projects(id) ON DELETE CASCADE,
+  identity TEXT NOT NULL,
+  number INTEGER NOT NULL,
+  PRIMARY KEY(project_id,identity),
+  UNIQUE(project_id,number)
+);
+
 CREATE TABLE IF NOT EXISTS cert_receipts (
   id INTEGER PRIMARY KEY,
   project_id INTEGER NOT NULL REFERENCES cert_projects(id) ON DELETE RESTRICT,

@@ -1,0 +1,5294 @@
+{
+  "profiles": [
+    {
+      "system": "Samba 40",
+      "code": "1 040 1100",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 1130",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 1131",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 1132",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 1152",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 1153",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 1200",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 1420",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 2062",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 4010",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 4020",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 4143",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 4153",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 4210",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 4220",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 5120",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 5130",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 6170",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Samba 40",
+      "code": "1 040 6230",
+      "role": "bead",
+      "caption": "Glass Beading Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 1130",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 1150",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 1153",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 1200",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 1250",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 1421",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 2051",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 2061",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 2071",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 4110",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 4119",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 4120",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 4143",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 4153",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 4210",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 4220",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 5120",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 5130",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 6120",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Volta 40",
+      "code": "1 041 6160",
+      "role": "bead",
+      "caption": "Glass BeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 11,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1100",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1110",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1130",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1131",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1132",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1138",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1150",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1152",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1153",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1157",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1170",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1200",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1230",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1420",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1520",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1810",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 1850",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 2062",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 2082",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 2102",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 2122",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 2152",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 2672",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 2682",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3230",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3238",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3250",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3258",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3611",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3616",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3619",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3623",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3692",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3700",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 3720",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4040",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4100",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4112",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4119",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4121",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4122",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4129",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4143",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 12,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4147",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4153",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4157",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4163",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4182",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4220",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4240",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4250",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4320",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4370",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4610",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4620",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4652",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4754",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4764",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4790",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4794",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4810",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 4820",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5010",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5020",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5120",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5130",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5140",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5170",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5190",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 5520",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6110",
+      "role": "bead",
+      "caption": "Glass Beading Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6130",
+      "role": "bead",
+      "caption": "Glass Beading Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6140",
+      "role": "bead",
+      "caption": "Glass Beading Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6142",
+      "role": "bead",
+      "caption": "Glass Beading Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6145",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6160",
+      "role": "bead",
+      "caption": "Glass Beading Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6180",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6182",
+      "role": "bead",
+      "caption": "Glass Beading Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6290",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 6292",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "1 045 7181",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 13,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1100",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1110",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1130",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1138",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1150",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1152",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1153",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1158",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1200",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1210",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1300",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1320",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 1810",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 2082",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 2088",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 2103",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 3000",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 3010",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 3030",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 3038",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 3050",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 3052",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4122",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4140",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4150",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4220",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 14,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4410",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4430",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4460",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4480",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4517",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4527",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4567",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4587",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4597",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4759",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4769",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4959",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 4969",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 5020",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 5110",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 5120",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 5130",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 5140",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 5340",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 5710",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 5720",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 5760",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 5910",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 6140",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 6160",
+      "role": "bead",
+      "caption": "Glass Beading Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 6170",
+      "role": "bead",
+      "caption": "Glass Beading Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 6180",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 6190",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 6192",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 6193",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 6195",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 6500",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 9352",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 9702",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 15,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "1 061 9810",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 1310",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 1330",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 1336",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 1356",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 1410",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 1436",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 1450",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 1456",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 1900",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 2410",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 2420",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 2430",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 2450",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 4210",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 4216",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 4416",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Nano 55",
+      "code": "2 055 5210",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1020",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1130",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1150",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1320",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1330",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1350",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1420",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1430",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1432",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1450",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1452",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1553",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1820",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1920",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 1930",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2120",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2320",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2352",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2400",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2403",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2410",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2420",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 16,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2432",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2450",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2452",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2453",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2520",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2820",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 2920",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4110",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4113",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4220",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4310",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4420",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4510",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4613",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 4620",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 5110",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "TANGO",
+      "code": "2 060 5220",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 2110",
+      "role": "frame",
+      "caption": "Frame profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 2308",
+      "role": "frame",
+      "caption": "Frame profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 2330",
+      "role": "frame",
+      "caption": "Frame profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 2350",
+      "role": "frame",
+      "caption": "Frame profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 2408",
+      "role": "frame",
+      "caption": "Frame profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 2418",
+      "role": "frame",
+      "caption": "Frameprofile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 2450",
+      "role": "frame",
+      "caption": "Frame profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 2710",
+      "role": "frame",
+      "caption": "Frame profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 4116",
+      "role": "leaf",
+      "caption": "Leaf profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 4210",
+      "role": "leaf",
+      "caption": "Leaf profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 4216",
+      "role": "leaf",
+      "caption": "Leaf profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 4220",
+      "role": "leaf",
+      "caption": "Leaf profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 4226",
+      "role": "leaf",
+      "caption": "Leaf profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 4410",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 4416",
+      "role": "leaf",
+      "caption": "Leaf profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 4420",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 4426",
+      "role": "leaf",
+      "caption": "Leaf profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Alto 70",
+      "code": "2 070 5210",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 17,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 2220",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 2420",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 2620",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 3220",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 3420",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 3620",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 4110",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 4220",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 4310",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 4420",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 4510",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 4620",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 5210",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Classic 80",
+      "code": "2 080 5220",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2337",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2420",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2428",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2430",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2437",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2457",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2520",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2820",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 2928",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4117",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4118",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4130",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4217",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4220",
+      "role": "leaf",
+      "caption": "LeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4227",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4228",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4417",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4427",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4610",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4630",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 4680",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 7020",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tempo 84",
+      "code": "2 084 7330",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 18,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1020",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1130",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1320",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1350",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1352",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1420",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1450",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1452",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1520",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 1552",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2020",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2120",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2150",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2300",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2320",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2352",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2400",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2420",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2432",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2450",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2452",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2453",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2470",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2520",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2720",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 2820",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4110",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4113",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4120",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4141",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4214",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4220",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4224",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4414",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4424",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4518",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4528",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4630",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4718",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 19,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4818",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 4828",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 5110",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 5140",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 6120",
+      "role": "bead",
+      "caption": "Glass Beading Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "JUMBO",
+      "code": "2 100 6180",
+      "role": "bead",
+      "caption": "GlassBeadingProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 2010",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 2110",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 2200",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 2210",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 2300",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 2410",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 2520",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 2620",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4110",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4120",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4130",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4230",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4310",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4330",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4510",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4520",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4530",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4540",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4570",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4580",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 4721",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 6240",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 7020",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 7120",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 7320",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 8304",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 8404",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 120 8414",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 20,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 122 3300",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Tendu 120",
+      "code": "2 122 3500",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1106",
+      "role": "fixed",
+      "caption": "MullionProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1108",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1111",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1113",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1116",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1118",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1121",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1122",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1124",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1205",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1208",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1211",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1213",
+      "role": "fixed",
+      "caption": "MullionProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1216",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1218",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1264",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1401",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1404",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1406",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1408",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1409",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1411",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1412",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1413",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1414",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1415",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 21,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1461",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1504",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1506",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1508",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 1606",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 2206",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 2208",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 2413",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 3005",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 3013",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 3113",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 3604",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 3606",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 3646",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 3656",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 22,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6000",
+      "role": "frame",
+      "caption": "GlassFrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6001",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6002",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6004",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6012",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6013",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6023",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6026",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6042",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6101",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6111",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6215",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6255",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6265",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6266",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6267",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6286",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6295",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6298",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6313",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6333",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 6346",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 7123",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 7133",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 8013",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 8208",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 052 8213",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 23,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1206",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1207",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1209",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1210",
+      "role": "fixed",
+      "caption": "MullionProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1212",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1215",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1504",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1506",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1507",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 1509",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 5251",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 5272",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 5426",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6417",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6419",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6427",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6429",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6436",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6437",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6447",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 62",
+      "code": "3 062 6488",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Panorama 52",
+      "code": "3 088 1123",
+      "role": "fixed",
+      "caption": "MullionProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 24,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 020 4210",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 1060",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 1110",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 2060",
+      "role": "screen",
+      "caption": "FlyScreenFrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 2110",
+      "role": "screen",
+      "caption": "FlyScreenFrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 4100",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 4110",
+      "role": "screen",
+      "caption": "FlyScreenLeaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 4140",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 4210",
+      "role": "screen",
+      "caption": "FlyScreenLeaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 4230",
+      "role": "screen",
+      "caption": "Fly Screen Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 4231",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 4240",
+      "role": "screen",
+      "caption": "Fly Screen Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 4810",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 4830",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 025 4832",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 027 4240",
+      "role": "screen",
+      "caption": "FlyScreenLeaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 027 4241",
+      "role": "screen",
+      "caption": "FlyScreen Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 027 4270",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 027 4271",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 027 7420",
+      "role": "screen",
+      "caption": "FlyScreenLeaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 027 7421",
+      "role": "screen",
+      "caption": "FlyScreenLeaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 027 7440",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 027 7541",
+      "role": "screen",
+      "caption": "FlyScreenLeaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 028 1210",
+      "role": "screen",
+      "caption": "FlyScreenFrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 028 4310",
+      "role": "screen",
+      "caption": "Fly Screen Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 028 4311",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 028 4460",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 028 4461",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 028 9210",
+      "role": "screen",
+      "caption": "FlyScreenLeafProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 900 5020",
+      "role": "screen",
+      "caption": "FlyScreenTransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Kito 20 flyscreen",
+      "code": "5 900 5410",
+      "role": "screen",
+      "caption": "FlyScreenTransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 1150",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 1152",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 1420",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 1520",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 2072",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 2101",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 4010",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 4112",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 25,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 4121",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 26,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 4122",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 26,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Sonata hinged",
+      "code": "8 045 4280",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 26,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Rock 60",
+      "code": "8 061 5760",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 26,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 42",
+      "code": "C4226",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 27,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 50",
+      "code": "C5007",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 27,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 50",
+      "code": "C 5011",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 27,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 50",
+      "code": "C 5012",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 27,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 50",
+      "code": "C 5025",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 27,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 50",
+      "code": "C 5042",
+      "role": "leaf",
+      "caption": "Leaf Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 27,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 50",
+      "code": "C5051",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 27,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 50",
+      "code": "C5052",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 27,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 50",
+      "code": "C 5057",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 27,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 50",
+      "code": "C5058",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 27,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 50",
+      "code": "C5059",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 27,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 50",
+      "code": "C5091",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Acacia 50",
+      "code": "C 5096",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Expo 44",
+      "code": "EX1804",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Expo 44",
+      "code": "EX1808",
+      "role": "fixed",
+      "caption": "MullionProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Expo 44",
+      "code": "EX1810",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Expo 44",
+      "code": "EX1817",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Expo 44",
+      "code": "EX1840",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Expo 44",
+      "code": "EX1842",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Expo 44",
+      "code": "EX 1850",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Expo 44",
+      "code": "EX 1873",
+      "role": "fixed",
+      "caption": "TransomProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Expo 44",
+      "code": "EX 1875",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Expo 44",
+      "code": "EX1880",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Expo 44",
+      "code": "EX 1891",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Expo 44",
+      "code": "EX 1896",
+      "role": "fixed",
+      "caption": "Mullion Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Ramak 80",
+      "code": "RM8803",
+      "role": "frame",
+      "caption": "FrameProfile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Ramak 80",
+      "code": "RM8805",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Ramak 80",
+      "code": "RM8815",
+      "role": "frame",
+      "caption": "Frame Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    },
+    {
+      "system": "Ramak 80",
+      "code": "RM8854",
+      "role": "fixed",
+      "caption": "Transom Profile",
+      "source": "Shrif Ali Hassan/كتالوج شريف 2025.pdf",
+      "sha256": "e4f8fa3773a37f51341bd2eb48ed5e3134f644ad0be119c55d38dd62696d7d9e",
+      "page": 28,
+      "method": "printed-index-aligned-row"
+    }
+  ]
+}

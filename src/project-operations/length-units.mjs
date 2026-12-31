@@ -1,4 +1,8 @@
 const factors={mm:1,cm:10,m:1000};
+export function currentUnit(){
+ try{const u=localStorage.getItem('fabrication-length-unit');return Object.hasOwn(factors,u)?u:'cm';}catch{return 'cm';}
+}
+export const shownLength=value=>convertLength(value,'mm',currentUnit());
 export function storageLengthUnit(key,field={}){
  if(/_mm$/.test(key))return 'mm';if(/_cm$/.test(key))return 'cm';
  const label=field.en||'';

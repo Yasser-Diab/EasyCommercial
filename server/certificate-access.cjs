@@ -84,6 +84,8 @@ function issueCertificateSession(database, user) {
 }
 
 function certificateSessionUser(database, req) {
+  // Set only by the private company runtime after validating the D1 session.
+  if (database.cloudRuntime) return database.principal(req);
   try {
     const token = (req.get("authorization") || "").match(/^Bearer ([\w.-]{20,768})$/i)?.[1];
     if (!token) return null;

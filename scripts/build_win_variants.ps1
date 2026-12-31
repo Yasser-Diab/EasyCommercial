@@ -39,6 +39,8 @@ function Remove-VariantOutput {
   }
 }
 
+$env:CSC_IDENTITY_AUTO_DISCOVERY = 'false'
+Remove-Item Env:WIN_CSC_LINK,Env:CSC_LINK,Env:EC_WINDOWS_PUBLISHER -ErrorAction SilentlyContinue
 Push-Location $root
 try {
   foreach ($variantName in $variantNames) {
@@ -55,7 +57,9 @@ try {
     Remove-VariantOutput -Variant $variant
     Invoke-CheckedNative npm run build:web:raw
     Invoke-CheckedNative node scripts/verify_built_assets.cjs dist
-    Invoke-CheckedNative npx electron-builder --win nsis --config electron-builder.variant.cjs --publish=never @BuilderArguments
+    Invoke-CheckedNative npx.cmd electron-builder --win nsis --config electron-builder.variant.cjs --publish=never @BuilderArguments
+    Invoke-CheckedNative node scripts/check_windows_payload.cjs
+    Invoke-CheckedNative node scripts/cloudflare.cjs win-checked
   }
 }
 finally {

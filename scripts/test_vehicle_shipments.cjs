@@ -5,7 +5,7 @@ async function main(){
  const directory=await fs.mkdtemp(path.join(os.tmpdir(),'vehicle-shipment-')),app=await createServer({dataDir:directory,dbPath:path.join(directory,'test.db'),port:0}),http=await app.listen(0,'127.0.0.1'),db=app.database;
  const origin='http://127.0.0.1:'+http.address().port,realFetch=global.fetch;let token;
  global.fetch=(url,options)=>String(url).startsWith(origin)?realFetch(url,options):Promise.resolve(Response.json({has_access:true}));
- async function api(route,method='GET',body,status=200){const response=await realFetch(origin+'/api'+route,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});const result=response.headers.get('content-type')?.includes('pdf')?Buffer.from(await response.arrayBuffer()):await response.json();assert.equal(response.status,status,route+' '+JSON.stringify(result).slice(0,500));return result;}
+ async function api(route,method='GET',body,status=200,session=token){const response=await realFetch(origin+'/api'+route,{method,headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session}:{})},body:body===undefined?undefined:JSON.stringify(body)});const result=response.headers.get('content-type')?.includes('pdf')?Buffer.from(await response.arrayBuffer()):await response.json();assert.equal(response.status,status,route+' '+JSON.stringify(result).slice(0,500));return result;}
  try{
   db.run('INSERT OR REPLACE INTO app_settings(key,value) VALUES(?,?)',['company_profile',JSON.stringify({free_access_until:'2099-01-01T00:00:00Z'})]);
   const password=crypto.randomUUID();db.run('INSERT INTO users(username,display_name,role,pin_hash) VALUES(?,?,?,?)',['shipment-review','Shipment review','manager',crypto.createHash('sha256').update(password).digest('hex')]);
@@ -42,19 +42,57 @@ async function main(){
   assert.equal(snapshot.transport.driver_name,'Vehicle One Driver');assert.equal(rows.find(row=>row.part_id==='extra:packing').quantity,2.5);
   const source=require('../server/project-operations/core.cjs').operation(db,project.id),html=shipmentReport(db,source,order,first.id,'en',{}).html;
   assert.ok(html.includes('Delivery Note ')&&html.includes('<th><bdi dir="auto">Tag</bdi></th>'));
-  assert.ok(!html.includes('Only the load on this vehicle')&&!html.includes('Shipment date')&&html.includes('100%')&&html.includes('ABC 123'));
+  assert.ok(!html.includes('Only the load on this vehicle')&&html.includes('Shipment date')&&html.includes('ABC 123'));
+  for (const note of [html, shipmentReport(db,source,order,first.id,'ar',{}).html]) {
+    assert.doesNotMatch(note,/Loading progress|نسبة التحميل/);
+    const tables=[...note.matchAll(/<table class="loading-sheet delivery-sheet">([\s\S]*?)<\/table>/g)];
+    assert.ok(tables.length);
+    for(const [,table] of tables){
+      assert.equal((table.match(/<col /g)||[]).length,6);
+      assert.equal((table.match(/<th>/g)||[]).length,6);
+      assert.doesNotMatch(table,/\d+(\.\d+)?%<\/bdi>/);
+      for(const [,body] of table.matchAll(/<tbody[^>]*>([\s\S]*?)<\/tbody>/g))assert.equal((body.match(/<td>/g)||[]).length,6);
+    }
+  }
   assert.ok(html.includes('Building B-41')&&html.includes('Building / sector'));
   assert.equal((html.match(/class="group-subtotal"/g)||[]).length,2);
-  assert.ok(html.includes('Total')&&html.includes('2 openings')&&html.includes('Total general items'));assert.ok(!html.includes('Loaded quantity')&&!html.includes('Component')&&!html.includes('Group 1 of'));
+  assert.ok(html.includes('Total')&&html.includes('2 openings')&&html.includes('Total general items'));assert.ok(!html.includes('Loaded quantity')&&html.includes('Components on this vehicle only')&&!html.includes('Group 1 of'));
   const plan=require('../server/project-operations/reports.cjs').report(db,source,order,{kind:'loading',locale:'en'},{}).html;
   const work=require('../server/project-operations/reports.cjs').report(db,source,require('../server/project-operations/production.cjs').order(db,project.id,order.id),{kind:'manufacturing',classification:'manufacturing',locale:'en'},{}).html;
-  for(const output of [plan,work]){assert.ok(output.includes('Building B-41'));assert.equal((output.match(/class="group-subtotal"/g)||[]).length,2);assert.ok(output.includes('Estimated area m²'));}
+  for(const output of [plan,work]){assert.ok(output.includes('Building B-41'));assert.equal((output.match(/class="group-subtotal"/g)||[]).length,output===plan?2:0);assert.ok(output.includes('Estimated area m²'));}
+  assert.ok(!work.includes('Complete window'),'Complete delivered openings leave newer manufacturing reports');
+  const retained=require('../server/project-operations/reports.cjs').report(db,source,require('../server/project-operations/production.cjs').order(db,project.id,order.id),{kind:'manufacturing',classification:'manufacturing',locale:'en',shipped_items:'append'},{}).html;
+  assert.ok(retained.includes('shipped-appendix')&&retained.includes('Complete window'));
+  const workbook=async (path,options,folder)=>{
+    const response=await realFetch(origin+'/api'+path+'/xlsx',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify({locale:'en',card_output:true,summary_unit:'cm',...options})})
+    if(!response.ok)throw Error(path+' '+await response.text())
+    const context=JSON.parse(decodeURIComponent(response.headers.get('X-Project-Export')))
+    assert.equal(context.folder,folder);assert.ok(context.key.endsWith('|project:'+project.id))
+    const book=new (require('exceljs').Workbook)()
+    await book.xlsx.load(Buffer.from(await response.arrayBuffer()))
+    const values=[]
+    book.worksheets[0].eachRow(row=>values.push(...row.values))
+    return values
+  }
+  const plansBefore=db.all('SELECT * FROM ops_loading_orders ORDER BY id')
+  const notes=await workbook('/project-operations/delivery-notes/'+first.id,{},'Delivery notes')
+  assert.match(notes.join(' '),/ABC 123/)
+  assert.ok(notes.includes(2.5),'Excel preserves numeric shipment quantities')
+  assert.doesNotMatch(notes.join(' '),/Loading progress/)
+  const linked=await workbook(endpoint,{kind:'loading',loading_reference:details.loading_reference},'Loading orders')
+  assert.ok(linked.join(' ').includes(details.loading_reference))
+  const job=await workbook(endpoint,{kind:'manufacturing',classification:'automatic'},'Manufacturing orders')
+  assert.match(job.join(' '),/Manufacturing Order/)
+  await api(endpoint+'/xlsx','POST',{kind:'loading',card_output:true},400)
+  assert.deepEqual(db.all('SELECT * FROM ops_loading_orders ORDER BY id'),plansBefore)
+  console.log('Excel contents, shipment scope, linked order references and read-only export passed')
   const originalSnapshot=db.get('SELECT shipment_data FROM ops_loads WHERE id=?',[first.id]).shipment_data;
   const regrouped={...snapshot,items:[...snapshot.items,{...snapshot.items[0],id:999999}],parts:[],lines:[]};
   for(const item of regrouped.items){regrouped.parts.push({part_id:item.id+':frames',order_item_id:item.id,kind:'frames',unit:'Pcs',required:1});regrouped.lines.push({part_id:item.id+':frames',quantity:1});}
   db.run('UPDATE ops_loads SET shipment_data=? WHERE id=?',[JSON.stringify(regrouped),first.id]);
   const regroupedHtml=shipmentReport(db,source,order,first.id,'en',{}).html;
-  assert.deepEqual([...regroupedHtml.matchAll(/<tr><td><bdi dir="ltr">(\d+)<\/bdi><\/td><td>/g)].map(match=>match[1]),['1','2','3'],'Serial numbers follow displayed specification groups');
+  assert.deepEqual([...regroupedHtml.split('<section class="delivery-components">')[0].matchAll(/<tr><td><bdi dir="ltr">(\d+)<\/bdi><\/td><td>/g)].map(match=>match[1]),['1','2','3'],'Serial numbers follow displayed specification groups');
   db.run('UPDATE ops_loads SET shipment_data=? WHERE id=?',[originalSnapshot,first.id]);
   assert.ok(html.includes('Remaining:')&&html.includes('Sliding blades'),'Remaining components appear only as notes');
   await api(endpoint+'/loading-settings','PATCH',{...settings,version:1,rows:[]},409);
@@ -71,9 +109,9 @@ async function main(){
   db.run("UPDATE ops_projects SET details=json_set(details,'$.status','موقوف') WHERE project_id=?",[project.id]);
   db.transaction(()=>require('../server/project-operations/document-deletion.cjs').deleteDocumentEverywhere(db,db.get('SELECT * FROM documents WHERE id=?',[document]),user));
   assert.equal(db.get('SELECT id FROM documents WHERE id=?',[document]),null);
-  assert.equal(db.get('SELECT COUNT(*) n FROM ops_load_parts').n,0);assert.equal(db.get('SELECT COUNT(*) n FROM ops_loads').n,0);
+  assert.equal(db.get('SELECT COUNT(*) n FROM ops_loads WHERE order_id=?',[order.id]).n,0);assert.equal(db.get('SELECT COUNT(*) n FROM ops_load_parts p JOIN ops_loads l ON l.id=p.load_id WHERE l.order_id=?',[order.id]).n,0);
   assert.equal(db.all('PRAGMA foreign_key_check').length,0,'Invoice removal also deletes linked custom parts and Delivery Notes');
   console.log('Vehicle shipment checkboxes data, sliding blades, scoped custom parts, partial/complete truck-only reports, QC gates, idempotency and history passed.');
- }finally{global.fetch=realFetch;await new Promise(resolve=>http.close(resolve));app.close();await fs.rm(directory,{recursive:true,force:true});}
+ }finally{global.fetch=realFetch;http.closeAllConnections();await new Promise(resolve=>http.close(resolve));app.close();await fs.rm(directory,{recursive:true,force:true});}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

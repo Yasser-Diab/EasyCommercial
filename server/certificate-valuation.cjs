@@ -1,54 +1,9 @@
 const {certificateLocationFields} = require("./document-locations.cjs");
 const {isHold,ruleKey,applyHold,releaseCompletedWorks}=require('./certificate-retention-math.cjs');
-const SCALE = 1_000_000_000_000n;
-const MAX = 90_000_000_000;
-const UNIT_FACTORS = {mm: 1_000_000_000n, cm: 10_000_000_000n, m: SCALE};
+const {progressSplit,progressIssue} = require('./certificate-progress.mjs');
 const MODES = new Set(["area", "linear", "count", "direct", "lump", "adjustment"]);
-
-function decimal(value) {
-  if (value === null || value === undefined || value === "") return null;
-  if (typeof value !== "string" && typeof value !== "number") return null;
-  const normalized = String(value).trim().replace(/[٠-٩۰-۹]/g, (digit) =>
-    String(digit.charCodeAt(0) - (digit.charCodeAt(0) <= 0x669 ? 0x660 : 0x6f0)))
-    .replace(/٫/g, ".");
-  const match = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(normalized);
-  if (!match || (!match[2] && !match[3]) || !Number.isFinite(Number(normalized)) ||
-      Math.abs(Number(normalized)) > MAX) return null;
-  const frac = (match[3] || "").padEnd(13, "0");
-  const minor = BigInt(match[2] || "0") * SCALE + BigInt(frac.slice(0, 12)) +
-    (Number(frac[12]) >= 5 ? 1n : 0n);
-  return match[1] === "-" ? -minor : minor;
-}
-
-function divide(value, divisor) {
-  const magnitude = value < 0n ? -value : value;
-  const rounded = (magnitude + divisor / 2n) / divisor;
-  return value < 0n ? -rounded : rounded;
-}
-
-const multiply = (a, b) => divide(a * b, SCALE);
-const moneyMinorBig = (value) => divide(value, SCALE / 100n);
-const money = (minor) => Number(minor) / 100;
-const numeric = (value) => Number(value) / Number(SCALE);
-const minorNumber = (value) => Number(moneyMinorBig(value));
-
-function toMinor(value) {
-  const amount = decimal(value);
-  return amount === null ? null : minorNumber(amount);
-}
-
-function positive(value) {
-  return value !== null && value >= 0n;
-}
-
-function present(value) {
-  return value !== null && value !== undefined && value !== "";
-}
-
-function quantityAt(value, scale) {
-  const step = 10n ** BigInt(12 - scale);
-  return divide(value, step) * step;
-}
+const {SCALE, MAX, UNIT_FACTORS, decimal, divide, multiply, moneyMinorBig, money, numeric, minorNumber, toMinor, positive, present, quantityAt} = require('./certificate-math.mjs');
+const {valueStages, carryStages} = require('./payment-stages.mjs');
 
 function progressAtAmount(line, value) {
   const base = line.mode === "lump" ? Number(line.agreed_amount) :
@@ -61,7 +16,7 @@ function workLocation(line) {
   return building_unit || floor_apartment ? [building_unit,floor_apartment].map((value) => value.toLowerCase()).join("\u0000") : line.location_id ?? null;
 }
 
-function calculateLine(line, before, settings, {correction=false}={}) {
+function calculateLine(line, before, settings, {correction=false,voiding=false}={}) {
   const errors = [];
   const complain = (field, message) => errors.push({field, message, line_id: line.id});
   const mode = line.mode;
@@ -85,7 +40,7 @@ function calculateLine(line, before, settings, {correction=false}={}) {
   let billed = null;
   let gross = 0n;
   const scale = Number.isInteger(settings.quantity_precision) ? settings.quantity_precision : 4;
-  const completion = progress ?? 100n * SCALE;
+  let completion = progress ?? 100n * SCALE;
   if (mode !== "adjustment" && present(line.progress) && (!positive(progress) || progress > 100n * SCALE))
     complain("progress", "Progress must be from 0 to 100");
 
@@ -93,7 +48,7 @@ function calculateLine(line, before, settings, {correction=false}={}) {
     complain("identity", "Certified work identity must keep its location and work type");
   if (!line.description && !line.work_item) complain("description", "Work description is required");
   if (line.carried_forward) {
-    return {line: {...line, previous: money(previous), current: 0, cumulative: money(previous),
+    return {line: {...line, ...carryStages(before), previous: money(previous), current: 0, cumulative: money(previous),
       previous_progress:previousProgress, current_progress:0, cumulative_progress:previousProgress,
       last_current: lastCurrent === null ? null : money(lastCurrent), billed_quantity: before?.billed_quantity ?? before?.quantity ?? null,
       geometric_quantity: null}, errors};
@@ -153,25 +108,81 @@ function calculateLine(line, before, settings, {correction=false}={}) {
     complain("rate", "Unit rate must be zero or greater");
   if (!positive(agreed) && present(line.agreed_amount))
     complain("agreed_amount", "Agreed amount must be zero or greater");
-  const settled = moneyMinorBig(gross);
-  const current = recognition === "cumulative" && mode !== "adjustment" ? settled - previous : settled;
+  let staged,stageData={};
+  if(mode==='adjustment'&&before?.stage_results){
+    const next=previous+moneyMinorBig(gross);
+    if(next<0n||next>BigInt(toMinor(before.stage_full)||0))complain('adjustment_amount','Adjusted claim must stay within the contractual value');
+    stageData={...before,...carryStages(before),id:line.id,carried_forward:false,reason:line.reason,note:line.note,
+      stage_adjustment:money(BigInt(toMinor(before.stage_adjustment)||0)+moneyMinorBig(gross)),
+      stage_movement:line.adjustment_amount};
+    if(voiding){
+      // Reverse the original movement, including its quantities. A void must
+      // not leave a fully earned stage behind with an artificial credit.
+      const reversed=before.stage_results.map(s=>({...s,
+        previous_qty:s.cumulative_qty,current_qty:-s.current_qty,cumulative_qty:s.previous_qty,
+        previous_measured:s.cumulative_measured,current_measured:-s.current_measured,cumulative_measured:s.previous_measured,
+        previous:s.cumulative,current:-s.current,cumulative:s.previous}));
+      stageData.stage_results=reversed;
+      stageData.stage_quantities=Object.fromEntries(reversed.map(s=>[s.id,String(s.cumulative_qty)]));
+      stageData.stage_adjustment=money(next-reversed.reduce((n,s)=>n+BigInt(toMinor(s.cumulative)),0n));
+    }
+    billed=decimal(before.billed_quantity);
+  }else if(mode!=='adjustment'&&settings.payment_stages?.enabled){
+    if(!line.stage_quantities||recognition!=='cumulative'||present(line.progress)||present(line.claim_amount)||line.contract_stage||line.work_stage)
+      complain('progress','Use cumulative stage quantities only');
+    const full=mode==='lump'?agreed??0n:multiply(billed??0n,rate??0n);
+    staged=valueStages(line,before,settings.payment_stages,billed,full,correction,complain);
+    gross=staged.gross;
+    completion=staged.completion;
+    previousProgress=staged.previousProgress;
+    stageData=staged.data;
+  }else if(mode!=='adjustment'&&(before?.stage_results||line.stage_quantities)){
+    complain('identity','Continue previously staged work with its original payment stages');
+  }
+  const settled = staged?.settled??moneyMinorBig(gross);
+  let current = recognition === "cumulative" && mode !== "adjustment" ? settled - previous : settled;
   if (!correction&&mode !== "adjustment" && current < 0n) complain("recognition", "A lower cumulative target requires an approved adjustment");
-  if (mode === "lump" && agreed !== null && previous + current > moneyMinorBig(agreed))
-    complain("progress", "Certified work would exceed the agreed amount");
   if (gross > BigInt(MAX) * SCALE || gross < -BigInt(MAX) * SCALE)
     complain("rate", "Calculated amount exceeds the supported limit");
   const applicable = mode !== "adjustment" && !(mode === "lump" && claim !== null);
-  if (applicable && recognition === "cumulative" && before)
-    previousProgress = progressAtAmount({...line,billed_quantity:billed == null ? null : numeric(billed)},money(previous));
-  const currentProgress = applicable ? recognition === "cumulative" ?
+  const basis = {...line,billed_quantity:billed == null ? null : numeric(billed)};
+  const fullMinor = fullValueMinor(basis);
+  const sameBase = before && fullMinor != null && fullMinor === fullValueMinor(before);
+  if (!staged && applicable && before && (!sameBase || previousProgress == null))
+    previousProgress = progressAtAmount(basis,money(previous)) ?? previousProgress;
+  const split = !staged && applicable && previousProgress != null
+    ? progressSplit(previousProgress,numeric(completion),recognition) : null;
+  // Final fractional payments can differ by a minor unit after rounding each
+  // period. Settle only that residual when the unchanged basis reaches 100%.
+  if (sameBase && split?.cumulative === 100 && recognition === 'incremental' &&
+      previous <= BigInt(fullMinor) && Math.abs(Number(previous+current)-fullMinor)<=1)
+    current = BigInt(fullMinor) - previous;
+  let currentProgress = stageData.stage_movement!=null?(voiding?-before.current_progress:0):applicable ? recognition === "cumulative" ?
     (previousProgress == null ? null : numeric(completion) - previousProgress) : numeric(completion) :
     progressAtAmount({...line,billed_quantity:billed == null ? null : numeric(billed)},money(current));
-  const cumulativeProgress = currentProgress == null || previousProgress == null ? null : previousProgress + currentProgress;
+  if(split)currentProgress=split.current;
+  let cumulativeProgress = split?.cumulative ?? (currentProgress == null || previousProgress == null ? null : previousProgress + currentProgress);
+  if(!staged && mode==='lump' && claim!==null && agreed!==null){
+    // Two rounded period percentages need not sum to the exact paid fraction.
+    previousProgress=progressAtAmount(basis,money(previous));
+    cumulativeProgress=progressAtAmount(basis,money(previous+current));
+    currentProgress=cumulativeProgress==null?null:progressSplit(previousProgress,cumulativeProgress,'cumulative')?.current??null;
+  }
+  if(!staged && mode!=='adjustment' && (split?.exceeds ||
+      (fullMinor!=null && fullMinor>=0 && previous+current>BigInt(fullMinor)))) {
+    errors.push(progressIssue(line,split));
+    // Retain the input for repair, but never add a rejected claim to totals,
+    // taxes, retention or payment. Save and report routes reject the error.
+    current=0n;
+    gross=0n;
+    currentProgress=null;
+    cumulativeProgress=null;
+  }
   return {
     errors,
     line: {
-      ...line,
-      unit: mode === "area" ? "m²" : mode === "linear" ? "m" : mode === "count" ? line.unit || "pcs" : line.unit,
+      ...line,...stageData,
+      unit: stageData.unit??(mode === "area" ? "m²" : mode === "linear" ? "m" : mode === "count" ? line.unit || "pcs" : line.unit),
       previous: money(previous), current: money(current), cumulative: money(previous + current),
       previous_progress:previousProgress, current_progress:currentProgress, cumulative_progress:cumulativeProgress,
       last_current: lastCurrent === null ? null : money(lastCurrent),
@@ -182,7 +193,7 @@ function calculateLine(line, before, settings, {correction=false}={}) {
   };
 }
 
-function calculateValuation(lines, baseline, profile, ledger, {recoverAdvance=false,correction=false} = {}) {
+function calculateValuation(lines, baseline, profile, ledger, {recoverAdvance=false,correction=false,voiding=false} = {}) {
   const prior = new Map((baseline?.lines || []).map((line) => [line.identity, line]));
   const ordered = lines.filter((line) => !line.carried_forward);
   const active = new Set(ordered.map((line) => line.identity));
@@ -192,9 +203,14 @@ function calculateValuation(lines, baseline, profile, ledger, {recoverAdvance=fa
     });
   }
 
-  const calculated = ordered.map((line) => calculateLine(line, prior.get(line.identity), profile.settings,{correction}));
+  const calculated = ordered.map((line) => calculateLine(line, prior.get(line.identity), profile.settings,{correction,voiding}));
   const projectComplete=calculated.length>0&&calculated.every(({line})=>line.cumulative_progress!=null&&Number(line.cumulative_progress)>=100);
   const errors = calculated.flatMap(({errors: problems}) => problems);
+  if(profile.settings.payment_stages?.enabled||baseline?.rule_settings?.payment_stages?.enabled){
+    const ids=new Map(Array.from(prior.values(),line=>[line.id,line.identity]));
+    for(const line of ordered)if(!line.carried_forward&&ids.has(line.id)&&ids.get(line.id)!==line.identity)
+      errors.push({field:'identity',message:'A certified line must keep its original measurement identity',line_id:line.id});
+  }
   const groups = new Map();
   let previous = 0n, current = 0n, lastCurrent = 0n;
   for (const {line} of calculated) {
@@ -309,4 +325,11 @@ function calculateValuation(lines, baseline, profile, ledger, {recoverAdvance=fa
   };
 }
 
-module.exports = {calculateValuation, progressAtAmount, MODES, decimal, toMinor, money};
+// Use the same quantity and minor-unit rounding as a 100% valuation.
+function fullValueMinor(line) {
+  if (line.mode === 'lump') return toMinor(line.agreed_amount);
+  const quantity = decimal(line.billed_quantity ?? line.quantity), rate = decimal(line.rate);
+  return quantity == null || rate == null ? null : minorNumber(multiply(quantity,rate));
+}
+
+module.exports = {fullValueMinor, calculateLine, calculateValuation, progressAtAmount, MODES, decimal, toMinor, money};

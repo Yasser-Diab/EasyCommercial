@@ -45,7 +45,7 @@ function nextReference(db,projectId,kind) {
   do {
     sequence++;
     reference=kind==='LO'?compactLoadingReference(prefix,sequence):`${prefix}-${kind}-${String(sequence).padStart(4,"0")}`;
-  } while (kind==='LO'?db.get('SELECT 1 FROM ops_loading_orders WHERE reference=? UNION SELECT 1 FROM ops_manual_loading_orders WHERE reference=? UNION SELECT 1 FROM ops_manual_shipments WHERE reference=?',[reference,reference,reference]):db.get(occupied[kind],[projectId,reference]));
+  } while (kind==='LO'?db.get('SELECT 1 FROM ops_loading_orders WHERE reference=? UNION SELECT 1 FROM ops_manual_loading_orders WHERE reference=? UNION SELECT 1 FROM ops_manual_shipments WHERE reference=? UNION SELECT 1 FROM ops_loads WHERE reference=?',[reference,reference,reference,reference]):db.get(occupied[kind],[projectId,reference]));
   if(kind==='LO'){
     db.run(`INSERT INTO ops_loading_sequences(project_id,number) VALUES(?,?) ON CONFLICT(project_id) DO UPDATE SET number=excluded.number`,[projectId,sequence]);
     if(!saved)return reference;

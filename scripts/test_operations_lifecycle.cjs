@@ -1,16 +1,20 @@
 const assert=require('node:assert/strict');
 module.exports=async({origin,api,db,user,customer,project,scope,endpoint,order,first,second})=>{
+ const timed=await require('./test-timed-employee.cjs')(db,api);
  const dir=await api('/certificates/signature-directory');assert.ok(dir.titles.some(title=>title.code==='CEO'&&title.description==='Chief Executive Officer'));
  const directory=await api('/certificates/signature-directory','PUT',{...dir,people:[{id:'ceo',name:'Global Signer',title:'CEO',side:'company'}],defaults:{invoice:['ceo'],manufacturing:['ceo'],loading:['ceo'],delivery:['ceo'],certificate:['ceo']}});assert.equal(directory.version,dir.version+1);
  const material=await api(endpoint+'/report','POST',{kind:'manufacturing',classification:'materials',locale:'en'});assert.ok(material.html.includes('Global Signer'));
  const notes=await api('/project-operations/delivery-notes?q=Shipment');assert.equal(notes.total,2);
  let note=await api('/project-operations/delivery-notes/'+first.id);assert.equal(note.edit_window.editable,true);
  const original=JSON.parse(db.get('SELECT shipment_data FROM ops_loads WHERE id=?',[first.id]).shipment_data);
- const update={version:note.version,loading_date:note.loading_date,driver_name:'Updated Driver',vehicle_plate:'EDIT 1',notes:'Edited within 24 hours',parts:Object.entries(note.amounts).map(([part_id,quantity])=>({part_id,quantity}))};
+ // Loading orders reuse the project signers last saved on a delivery note.
+ const update={version:note.version,signatures:directory.people.filter(p=>p.id==='ceo'),loading_date:note.loading_date,driver_name:'Updated Driver',vehicle_plate:'EDIT 1',notes:'Edited within 24 hours',parts:Object.entries(note.amounts).map(([part_id,quantity])=>({part_id,quantity}))};
  await api('/project-operations/delivery-notes/'+first.id,'PATCH',update);note=await api('/project-operations/delivery-notes/'+first.id);assert.equal(note.loading_transport.driver_name,'Updated Driver');assert.equal(note.history.length,1);
  assert.equal(JSON.parse(db.get("SELECT before_json FROM document_edit_history WHERE kind='delivery' AND document_id=? ORDER BY id LIMIT 1",[first.id]).before_json).transport.driver_name,original.transport.driver_name);
  db.run("UPDATE document_edit_locks SET first_locked_at=? WHERE kind='delivery' AND document_id=?",[new Date(Date.now()-25*3600e3).toISOString(),first.id]);
- await api('/project-operations/delivery-notes/'+first.id,'PATCH',{...update,version:note.version},409);
+ await timed('/project-operations/delivery-notes/'+first.id,'PATCH',{...update,version:note.version},409);
+ await api('/project-operations/delivery-notes/'+first.id,'PATCH',{...update,version:note.version,notes:'Manager after deadline'});
+ note=await api('/project-operations/delivery-notes/'+first.id);assert.ok(note.edit_window.time_exempt);
  const corrected=await api('/project-operations/delivery-notes/'+first.id,'PATCH',{...update,version:note.version,correction:true,reason:'Correct vehicle data',driver_name:'Correction Driver'});assert.match(corrected.reference,/-COR-0001$/);
  note=await api('/project-operations/delivery-notes/'+first.id);assert.equal(note.edit_window.editable,true);assert.equal(note.history.filter(row=>row.is_correction).length,1);
  await api(endpoint+'/responsibilities','PATCH',{stage:'installation',version:0,assignees:[{name:'Outside Installer',title:'SE'}]});
@@ -28,20 +32,24 @@ module.exports=async({origin,api,db,user,customer,project,scope,endpoint,order,f
  db.run("DELETE FROM document_edit_locks WHERE kind='order' AND document_id=?",[order.id]);
  const finalized=db.all("SELECT id,created_at FROM ops_audit WHERE entity_id=? AND action IN('production_order_shipped','production_order_closed')",[order.id]);
  for(const row of finalized)db.run('UPDATE ops_audit SET created_at=? WHERE id=?',[new Date(Date.now()-25*3600e3).toISOString(),row.id]);
- await api(endpoint+'/approvals','POST',{stage:'measurement',approved:false},409);
+ await timed(endpoint+'/approvals','POST',{stage:'measurement',approved:false},409);
  for(const row of finalized)db.run('UPDATE ops_audit SET created_at=? WHERE id=?',[row.created_at,row.id]);
  db.run("INSERT INTO document_edit_locks VALUES('order',?,?)",[order.id,new Date().toISOString()]);
- db.run("UPDATE document_edit_locks SET first_locked_at=? WHERE kind='order' AND document_id=?",[new Date(Date.now()-25*3600e3).toISOString(),order.id]);await api(endpoint+'/reopen','POST',{reason:'Too late'},409);
- const revision=await api(endpoint+'/reopen','POST',{correction:true,reason:'Approved correction'});assert.match(revision.reference,/-COR-0001$/);assert.equal(revision.loads.length,2);
+ db.run("UPDATE document_edit_locks SET first_locked_at=? WHERE kind='order' AND document_id=?",[new Date(Date.now()-25*3600e3).toISOString(),order.id]);await timed(endpoint+'/reopen','POST',{reason:'Too late'},409);
+ // Physical work still requires an appendix for a correction. A time-exempt
+ // manager can reopen for ordinary review without replacing shipment history.
+ await api(endpoint+'/reopen','POST',{correction:true,reason:'Physical change'},409);
+ const revision=await api(endpoint+'/reopen','POST',{reason:'Manager review'});assert.equal(revision.reference,order.reference);assert.equal(revision.loads.length,2);
  const manualBody={project_id:project.id,command_key:require('crypto').randomUUID(),status:'issued',items:[{label:'General item',unit:'Pcs',quantity:2}],loading_date:'2026-11-24'};let manual=await api('/project-operations/loading-orders','POST',manualBody);assert.equal(manual.signatures[0].name,'Global Signer');
- db.run("UPDATE document_edit_locks SET first_locked_at=? WHERE kind='manual_loading' AND document_id=?",[new Date(Date.now()-25*3600e3).toISOString(),manual.id]);await api('/project-operations/loading-orders/'+manual.id,'PATCH',{...manualBody,version:manual.version},409);
+ db.run("UPDATE document_edit_locks SET first_locked_at=? WHERE kind='manual_loading' AND document_id=?",[new Date(Date.now()-25*3600e3).toISOString(),manual.id]);await timed('/project-operations/loading-orders/'+manual.id,'PATCH',{...manualBody,version:manual.version},409);
  manual=await api('/project-operations/loading-orders/'+manual.id,'PATCH',{...manualBody,version:manual.version,correction:true,reason:'Correct additional quantity',items:[{label:'General item',unit:'Pcs',quantity:3}]});assert.match(manual.edit_window.active_reference,/-COR-0001$/);
  const invoice=await api('/documents/invoice?document_id='+db.get('SELECT source_document_id FROM ops_orders WHERE id=?',[order.id]).source_document_id);assert.ok(invoice.signatures.some(person=>person.name==='Global Signer'));
  const cp=await api('/certificates/projects','POST',{name:'24 hour edit certificate',customer_id:customer.id},201),line={identity:'edit-1',description:'Work',work_type:'Installation',mode:'direct',quantity:10,unit:'Pcs',rate:100,progress:40};
  assert.equal((await api('/certificates/projects/'+cp.id)).settings.settings.signatures[0].name,'Global Signer');
  let certificate=await api('/certificates','POST',{project_id:cp.id,header:{work_to:'2026-11-24'},lines:[line]},201);certificate=await api('/certificates/'+certificate.id+'/action','POST',{action:'approve',version:certificate.version});assert.equal(certificate.edit_window.editable,true);const lock=certificate.edit_window.first_locked_at;
  certificate=await api('/certificates/'+certificate.id,'PUT',{version:certificate.version,header:certificate.header,lines:[{...line,progress:60}]});assert.equal(certificate.totals.current,600);assert.equal(certificate.status,'approved');assert.equal(certificate.edit_window.first_locked_at,lock);
- db.run("UPDATE document_edit_locks SET first_locked_at=? WHERE kind='certificate' AND document_id=?",[new Date(Date.now()-25*3600e3).toISOString(),certificate.id]);await api('/certificates/'+certificate.id,'PUT',{version:certificate.version,lines:[line]},409);
+ db.run("UPDATE document_edit_locks SET first_locked_at=? WHERE kind='certificate' AND document_id=?",[new Date(Date.now()-25*3600e3).toISOString(),certificate.id]);await timed('/certificates/'+certificate.id,'PUT',{version:certificate.version,lines:[line]},409);
+ certificate=await api('/certificates/'+certificate.id,'PUT',{version:certificate.version,lines:[line]});assert.equal(certificate.totals.current,400);assert.equal(certificate.edit_window.editable_until,null);
  const correction=await api('/certificates/'+certificate.id+'/action','POST',{action:'revise',version:certificate.version,reason:'After deadline'});assert.equal(correction.type,'correction');
  // Issued edits retain the exact previous PDFs and regenerate the current archive.
  const issuedProject=await api('/certificates/projects','POST',{name:'Issued PDF edit history',customer_id:customer.id},201);

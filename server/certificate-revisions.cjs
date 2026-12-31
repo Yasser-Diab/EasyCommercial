@@ -3,9 +3,9 @@ const {certificateReportOptions} = require("./certificate-document-model.cjs");
 const {audit, date, encode, fail, idOf, lookup, nextCertificateId, now, parse, setting, str, today} = require("./certificate-access.cjs");
 const {getProject, getCustomer, getProfile, projectLocations, cleanRules, checkedLocation} = require("./certificate-projects.cjs");
 const {allocationLedger, DATE_FLOOR} = require("./certificate-ledger.cjs");
-const {calculateValuation, MODES, decimal, money, toMinor} = require("./certificate-valuation.cjs");
+const {calculateLine, calculateValuation, MODES, decimal, money, toMinor} = require("./certificate-valuation.cjs");
 const {withRetentionHistory}=require('./certificate-retention-history.cjs');
-const {legacySnapshot, legacyLines, legacyCertificateInput} = require("./certificate-history.cjs");
+const {legacyProgress, legacySnapshot, legacyLines, legacyCertificateInput} = require("./certificate-history.cjs");
 const {certificateLocationFields} = require("./document-locations.cjs");
 const {reconcile: reconcileOperations} = require("./project-operations/finance.cjs");
 const {nextSeriesNumber,certificateNumber}=require("./certificate-numbering.cjs");
@@ -17,7 +17,7 @@ function normalizeHeader(input = {}, project, profile, originalType) {
   const workTo = date(input.work_to, true) || today();
   const cutoff = date(input.collection_cutoff, true) || workTo;
   if (workFrom && workFrom > workTo) fail(400, "Work start date follows the work cutoff");
-  const header = {type, work_from: workFrom, work_to: workTo, collection_cutoff: cutoff,
+  const header = {type, payment_due:date(input.payment_due,true), work_from: workFrom, work_to: workTo, collection_cutoff: cutoff,
     locale: input.locale === "en" ? "en" : "ar", currency: project.currency,
     contract_ref: str(input.contract_ref ?? project.contract_ref), location_id: idOf(input.location_id),
     title: str(input.title), notes: str(input.notes, 3000),account_id:idOf(input.account_id),
@@ -25,7 +25,7 @@ function normalizeHeader(input = {}, project, profile, originalType) {
     output_mode: ["auto", "cover", "detail", "multi"].includes(input.output_mode) ? input.output_mode : profile.settings.output_mode,
     group_work_types: input.group_work_types ?? profile.settings.group_work_types ?? false,
     show_group_subtotals: input.show_group_subtotals ?? profile.settings.show_group_subtotals ?? false,
-    optional_fields: {},
+    optional_fields: {},iso_ipc_enabled:input.iso_ipc_enabled===true,
   };
   if (type==="correction"&&input.recover_advance===true) header.recover_advance=true;
   if (["none","building","unit","work_type"].includes(input.group_by ?? profile.settings.group_by))
@@ -51,9 +51,12 @@ function normalizeHeader(input = {}, project, profile, originalType) {
 
 const scopeKey = (header) => (header.account_id?'account:'+header.account_id+':':'')+lookup(header.contract_ref);
 
-function normalizeLines(database, project, header, candidates) {
+function normalizeLines(database, project, header, candidates, profile=getProfile(database,project.id,header.work_to), saved=[]) {
   if (!Array.isArray(candidates) || candidates.length > 2500) fail(400, "Provide up to 2,500 work rows");
   const locations = new Map(projectLocations(database, project.id).map((row) => [row.id, row]));
+  // Only default new percentage claims. Partial updates must keep the
+  // basis on the saved row, including pre-basis imports recorded per period.
+  const bases = new Map(saved.map(line=>[line.identity||line.id,line.recognition||'incremental']));
   const ids = new Set();
   const identities = new Set();
   return candidates.filter((line) => !line?.carried_forward).map((input) => {
@@ -91,12 +94,51 @@ function normalizeLines(database, project, header, candidates) {
       location: (usesRowFields && [fields.building_unit,fields.floor_apartment].filter(Boolean).join(" › ")) || locations.get(locationId)?.label || "", ...fields,
       work_type: str(row.work_type), work_item: str(row.work_item), description: str(row.description, 3000),
       mode: MODES.has(row.mode) ? row.mode : "direct", dimension_unit: str(row.dimension_unit, 20),
-      unit: str(row.unit, 60), recognition: row.recognition === "cumulative" ? "cumulative" : "incremental",
+      unit: str(row.unit, 60),
+      recognition: ['cumulative','incremental'].includes(row.recognition) ? row.recognition :
+        bases.get(identity) ?? (row.mode==='adjustment'||(row.mode==='lump'&&row.claim_amount!=null&&row.claim_amount!=='') ? 'incremental':'cumulative'),
       reason: str(row.reason, 2000), note: str(row.note, 2000), source: str(row.source, 300),
     };
     for (const key of ["width","height","count","quantity","rate","agreed_amount","progress","claim_amount","adjustment_amount","override_quantity"]) {
       line[key] = row[key] == null || row[key] === "" ? null : str(row[key], 60);
     }
+    const plan=profile.settings.payment_stages;
+    const quantities=row.stage_quantities;
+    if(line.mode==='adjustment'&&quantities&&Object.keys(quantities).length)fail(400,'Enter adjustments separately from stage quantities');
+    if(line.mode!=='adjustment'&&plan?.enabled){
+      if(row.contract_stage||row.work_stage||line.progress!=null||line.claim_amount!=null||line.adjustment_amount!=null)
+        fail(400,'Payment stages cannot be combined with another claim basis');
+      if(!quantities||typeof quantities!=='object'||Array.isArray(quantities))
+        fail(400,'Enter cumulative quantities for the configured payment stages');
+      const allowed=new Set(plan.stages.map(s=>s.id));
+      if(Object.keys(quantities).some(id=>!allowed.has(id)))fail(400,'Unknown payment stage. Check the project rules version.');
+      line.recognition='cumulative';
+      line.stage_quantities=Object.fromEntries(plan.stages.map(({id})=>{
+        const q=Object.hasOwn(quantities,id)?quantities[id]:0;
+        if(q!=null&&q!==''&&(decimal(q)===null||String(q).length>60))fail(400,'Invalid payment stage quantity');
+        return [id,str(q,60)||'0'];
+      }));
+    }else if(line.mode!=='adjustment'&&quantities&&Object.keys(quantities).length)
+      fail(400,'Stage quantities require payment stages mode');
+    if(row.contract_stage) {
+      const stage = profile.settings.execution_stages?.find(s => s.id === row.contract_stage);
+      if(!stage || line.mode === 'adjustment' || row.work_stage || line.claim_amount != null)
+        fail(400,'Choose one applicable execution stage or use manual progress');
+      line.contract_stage = stage.id;
+      line.stage_name = stage.name;
+      line.recognition = 'cumulative';
+      line.progress = String(stage.percent);
+    }
+    if(['delivered','installed'].includes(row.work_stage)){
+      if(line.mode==='adjustment')fail(400,'Work stages do not apply to financial adjustments');
+      line.work_stage=row.work_stage;line.recognition='cumulative';
+      if(row.work_stage==='delivered'){
+        const rate=profile.settings.iso_ipc?.delivery_percent;
+        if(rate===undefined||rate===null||rate==='')fail(400,'Set the delivered-work claim percentage in project ISO-IPC settings');
+        line.progress=String(rate);line.iso_delivery_percent=String(rate);
+      }else line.progress='100';
+    }
+    if(['base','vo','additional_vo','swi','price_difference','quantity_compensation','advance_claim'].includes(row.ipc_category))line.ipc_category=row.ipc_category;
     if (row.ops_item_id) {
       const opsId=idOf(row.ops_item_id);
       if (!opsId || !database.get("SELECT 1 FROM ops_items WHERE id=? AND project_id=?",[opsId,project.id]))
@@ -128,6 +170,7 @@ function replaceLines(database, id, lines) {
   } finally {
     insert.free();
   }
+  require('./certificate-report-context.cjs').assignReferences(database,id);
 }
 
 function scopeBaseline(database, row, header) {
@@ -161,6 +204,7 @@ function certificateDocumentInput(database, row, lines = null) {
   const project = require('./certificate-accounts.cjs').display(getProject(database, row.project_id),require('./certificate-accounts.cjs').checked(database,row.project_id,header.account_id));
   const customer = getCustomer(database, project.customer_id);
   const profile = getProfile(database, project.id, row.rules_version == null ? today() : header.work_to, row.rules_version);
+  if(row.rules_version==null||header.direct_only)delete profile.settings.payment_stages;
   if (header.rule_override) profile.rules = header.rule_override;
   const baseline = withRetentionHistory(database,scopeBaseline(database, row, header));
   if (header.recover_advance) {
@@ -170,8 +214,8 @@ function certificateDocumentInput(database, row, lines = null) {
   const ledger = allocationLedger(database,project.id,profile,header.collection_cutoff,{workCutoff:header.work_to,
     previousCutoff:baseline?.header?.collection_cutoff ?? DATE_FLOOR,locationId:header.location_id,revisionId:row.id,seriesKey:row.series_key,accountId:header.account_id||null});
   const calculated = calculateValuation(lines || getLines(database, row.id), baseline, profile, ledger,
-    {recoverAdvance:header.recover_advance===true,correction:row.type==='correction'});
-  const validation = [...calculated.errors];
+    {recoverAdvance:header.recover_advance===true,correction:row.type==='correction',voiding:row.type==='void'});
+  const validation = [...calculated.errors,...(baseline?.validation||[]).filter(e=>e.code?.startsWith('CERT_PROGRESS_'))];
   if (!calculated.lines.some((line) => !line.carried_forward) && row.type !== "reopen"&&!header.recover_advance)
     validation.push({field:"lines", message:"Enter at least one work row"});
   if (baseline?.header?.collection_cutoff > header.collection_cutoff)
@@ -208,11 +252,14 @@ function previewOperationalQuantities(database,project,body) {
   const revision=revisionId?getRevision(database,revisionId):null;
   if (revision && revision.project_id!==project.id) fail(404,"Certificate not found");
   const profile=getProfile(database,project.id,date(body.header?.work_to,true)||today(),revision?.rules_version);
+  if(revision&&(revision.rules_version==null||parse(revision.header_json)?.direct_only))delete profile.settings.payment_stages;
   const header=normalizeHeader(body.header,project,profile,revision?.type);
-  const lines=normalizeLines(database,project,header,body.lines||[]);
-  const baseline=revision?scopeBaseline(database,revision,header):null;
-  const {lines:calculated}=calculateValuation(lines,baseline,{...profile,rules:[]},
+  const lines=normalizeLines(database,project,header,body.lines||[],profile,revision?getLines(database,revision.id):[]);
+  const baseline=scopeBaseline(database,revision||{id:0,root_id:Number.MAX_SAFE_INTEGER,project_id:project.id},header);
+  enforceProgress(baseline?.validation);
+  const {lines:calculated,errors}=calculateValuation(lines,baseline,{...profile,rules:[]},
     {ordinary_minor:0,period_ordinary_minor:0,advances:[]});
+  enforceProgress(errors);
   return reconcileOperations(database,project.id,{lines:calculated,revisionId,cutoff:header.work_to});
 }
 
@@ -232,12 +279,34 @@ function carryForwardLines(database,project,input) {
   return {lines:result.lines,baseline:{id:baseline.id,work_to:baseline.header.work_to}};
 }
 
+function enforceProgress(validation=[]) {
+  const issues=validation.filter(e=>e.code?.startsWith('CERT_PROGRESS_'));
+  if(issues.length)fail(422,issues[0].message,{validation:issues});
+}
+
+function checkDraftProgress(database,row,header,rows,profile){
+  if(!rows.length || profile.settings.payment_stages?.enabled)return;
+  const baseline=scopeBaseline(database,row,header);
+  enforceProgress(baseline?.validation);
+  const prior=new Map((baseline?.lines||[]).map(line=>[line.identity,line]));
+  const problems=[], full=decimal(100);
+  for(const line of rows){
+    if(line.mode==='adjustment')continue;
+    const before=prior.get(line.identity);
+    if(!before && line.mode!=='lump' && !(decimal(line.progress)>full))continue;
+    problems.push(...calculateLine(line,before,profile.settings,{correction:row.type==='correction'}).errors);
+  }
+  enforceProgress(problems);
+}
+
 function createDraft(database, project, body, user, revision = {}) {
   if (project.historical_only && !revision.revisesId) fail(409, "Add the missing project details before creating a new certificate");
   const supplied = body.header || {};
-  const profile = getProfile(database, project.id);
+  const profile = getProfile(database, project.id,today(),revision.stageVersion??null);
+  if(revision.keepDirect)delete profile.settings.payment_stages;
   const header = normalizeHeader(supplied, project, profile, revision.type);
   require('./certificate-accounts.cjs').checked(database,project.id,header.account_id);
+  if(revision.keepDirect)header.direct_only=true;
   const seriesKey = scopeKey(header);
   const series = database.get("SELECT final_revision_id FROM cert_series WHERE project_id=? AND reference=?", [project.id, seriesKey]);
   if (series?.final_revision_id && !revision.revisesId) fail(409, "The series was finalized. Issue an authorized reopening before starting new work");
@@ -245,8 +314,9 @@ function createDraft(database, project, body, user, revision = {}) {
     AND type='final' AND status='approved' LIMIT 1`,[project.id,seriesKey]))
     fail(409,"The final certificate is approved. Reopen its series before starting new work");
   checkedLocation(database, project.id, header.location_id);
-  const rows = normalizeLines(database, project, header, body.lines || []);
+  const rows = normalizeLines(database, project, header, body.lines || [],profile);
   const id = nextCertificateId(database);
+  checkDraftProgress(database,{id,root_id:revision.rootId||id,revises_id:revision.revisesId,project_id:project.id,type:header.type},header,rows,profile);
   database.run(`
     INSERT INTO cert_revisions
       (id,project_id,series_key,root_id,revises_id,revision,type,locale,location_id,work_to,collection_cutoff,header_json,rules_version,created_by,reserved_number)
@@ -267,7 +337,7 @@ function requireVersion(row, expected) {
 }
 
 function certificateEditWindow(db,row){const snapshot=row.status==='historical'?legacySnapshot(db,row,true):parse(row.snapshot_json,{});const approved=snapshot.approval_at||db.get("SELECT MIN(created_at) at FROM cert_audit WHERE revision_id=? AND action IN('approve','issue')",[row.id])?.at||row.issued_at||row.updated_at;return require('./document-edit-window.cjs').info(db,'certificate',row.id,(['approved','issued'].includes(row.status)||snapshot.approval_at)?approved:null);}
-function editApproved(db,row,body,user,grant){const window=require('./document-edit-window.cjs'),state=certificateEditWindow(db,row);window.check(db,'certificate',row.id,state.first_locked_at);window.lock(db,'certificate',row.id,state.first_locked_at);
+function editApproved(db,row,body,user,grant,enqueue){const window=require('./document-edit-window.cjs'),state=certificateEditWindow(db,row);window.check(db,'certificate',row.id,state.first_locked_at);window.lock(db,'certificate',row.id,state.first_locked_at);
  if(db.get("SELECT 1 FROM cert_revisions WHERE baseline_id=? AND status IN('approved','issued')",[row.id]))fail(409,'A later approved certificate uses this baseline. Correct the latest certificate first');
  const before=certificateDocumentInput(db,row),wasIssued=row.status==='issued';
  if(wasIssued){db.run('INSERT INTO certificate_edit_artifacts(certificate_id,variant,document_json,pdf,checksum,pagination_json) SELECT certificate_id,variant,document_json,pdf,checksum,pagination_json FROM cert_pdf_artifacts WHERE certificate_id=?',[row.id]);db.run('DELETE FROM cert_pdf_artifacts WHERE certificate_id=?',[row.id]);}
@@ -275,12 +345,12 @@ function editApproved(db,row,body,user,grant){const window=require('./document-e
  else{db.run("UPDATE cert_revisions SET status='draft',snapshot_json=NULL,approved_json=NULL WHERE id=?",[row.id]);saveDraft(db,{...row,status:'draft',snapshot_json:null},body,user,grant);}
  db.run('DELETE FROM cert_advance_recoveries WHERE certificate_id=?',[row.id]);
  let updated=getRevision(db,row.id);updated=runAction(db,updated,{action:'approve',version:updated.version},user,()=>{});
- if(wasIssued)updated=runAction(db,updated,{action:'issue',version:updated.version},user,(database,id,model)=>require('./certificate-documents.cjs').enqueueCertificateRender(database,id,model));
+ if(wasIssued)updated=runAction(db,updated,{action:'issue',version:updated.version},user,enqueue||require('./certificate-documents.cjs').enqueueCertificateRender);
  window.revision(db,'certificate',row.id,'Certificate '+certificateNumber(db,row),before,certificateDocumentInput(db,updated),user);return updated;
 }
-function saveDraft(database, row, body, user, grant) {
+function saveDraft(database, row, body, user, grant,enqueue) {
   if(['approved','issued','historical'].includes(row.status)&&Object.hasOwn(body.header||{},'account_id')&&idOf(body.header.account_id)!==(row.account_id||null))fail(409,'A finalized certificate must keep its original project account');
-  if((["approved","issued"].includes(row.status))||(row.status==="historical"&&legacySnapshot(database,row,true).approval_at)){if(!grant.capabilities.includes("approve"))fail(403,"Approval permission is required to edit a finalized certificate");return editApproved(database,row,body,user,grant);}
+  if((["approved","issued"].includes(row.status))||(row.status==="historical"&&legacySnapshot(database,row,true).approval_at)){if(!grant.capabilities.includes("approve"))fail(403,"Approval permission is required to edit a finalized certificate");return editApproved(database,row,body,user,grant,enqueue);}
   if (row.status === "historical") return saveLegacyDraft(database,row,body,user);
   if (!["draft","in_review"].includes(row.status)) fail(409, "Approved certificates require a correction");
   requireVersion(row, body.version);
@@ -294,15 +364,32 @@ function saveDraft(database, row, body, user, grant) {
     fail(403, "Certificate financial settings permission is required");
   const profile = getProfile(database, project.id, version == null ? today() : date(changes.work_to, true) || today(), version);
   const header = normalizeHeader(changes, project, profile, row.type);
+  if((old.direct_only&&(!body.refresh_rules||row.revises_id))||(!body.refresh_rules&&row.rules_version==null)){
+    delete profile.settings.payment_stages;
+    header.direct_only=true;
+  }
   require('./certificate-accounts.cjs').checked(database,project.id,header.account_id);
   checkedLocation(database, project.id, header.location_id);
   if (row.revises_id && (scopeKey(header) !== row.series_key || header.location_id !== row.location_id))
     fail(400, "A correction must use the issued certificate scope");
   if (encode(old.rule_override || null) !== encode(header.rule_override || null) && !grant.capabilities.includes("manage_settings"))
     fail(403, "Certificate financial settings permission is required");
-  const rows = normalizeLines(database, project, header, body.lines === undefined ? getLines(database, row.id) : body.lines);
+  const savedLines=getLines(database,row.id);
+  let candidates=body.lines===undefined?savedLines:body.lines;
+  // Only an explicit rules refresh can convert a draft with no claim entered.
+  // Never infer stage quantities from a previously typed percentage.
+  if(body.refresh_rules&&Array.isArray(candidates))candidates=candidates.map(line=>{
+    if(line?.mode==='adjustment'||line?.carried_forward)return line;
+    if(profile.settings.payment_stages?.enabled&&!line.stage_quantities)
+      return {...line,stage_quantities:{}};
+    if(!profile.settings.payment_stages?.enabled&&line.stage_quantities&&Object.values(line.stage_quantities).every(v=>!Number(v)))
+      return {...line,stage_quantities:undefined,progress:'0'};
+    return line;
+  });
+  const rows = normalizeLines(database, project, header, candidates,profile,savedLines);
   if (header.recover_advance&&rows.length) fail(400,"An advance recovery correction keeps the approved work quantities");
   const reference = scopeKey(header);
+  checkDraftProgress(database,row,header,rows,profile);
   database.run(`UPDATE cert_revisions SET series_key=?,type=?,locale=?,location_id=?,work_to=?,collection_cutoff=?,
     header_json=?,rules_version=?,reserved_number=?,status='draft',approved_json=NULL,baseline_id=NULL,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=?`,
   [reference,header.type,header.locale,header.location_id,header.work_to,header.collection_cutoff,encode(header),profile.version,
@@ -320,14 +407,15 @@ function saveLegacyDraft(database,row,body,user) {
   if (snapshot.approval_at) fail(409,"Approved certificates require a correction");
   const project = getProject(database,row.project_id);
   const settings = getProfile(database,project.id,snapshot.header.work_to);
+  delete settings.settings.payment_stages;
   const locationMap = new Map(projectLocations(database,project.id).map((location) => [lookup(location.name),location]));
   const existing = legacyLines(snapshot,locationMap);
   const header = {...snapshot.header,...normalizeHeader({...snapshot.header,...body.header,
     contract_ref:snapshot.header.contract_ref,location_id:snapshot.header.location_id,rule_override:null},project,settings,row.type)};
   const original = new Map(existing.map((line) => [line.id,line]));
-  const normalized = new Map(normalizeLines(database,project,header,existing).map((line) => [line.id,line]));
+  const normalized = new Map(normalizeLines(database,project,header,existing,settings,existing).map((line) => [line.id,line]));
   const validation = [];
-  const lines = normalizeLines(database,project,header,body.lines ?? existing).map((line) => {
+  const entered = normalizeLines(database,project,header,body.lines ?? existing,settings,existing).map((line) => {
     const before = original.get(line.id);
     const fields = normalized.get(line.id);
     if (before && !before.location_id && !line.location_id) line.location = before.location || "";
@@ -340,6 +428,9 @@ function saveLegacyDraft(database,row,body,user) {
     validation.push(...result.errors);
     return result.lines[0];
   });
+  const valued=legacyProgress(database,row,entered,locationMap,validation);
+  enforceProgress(valued.validation);
+  const lines=valued.lines.filter(line=>!line.carried_forward);
   if (!lines.length) validation.push({field:"lines",message:"Enter at least one work row"});
   const current = money(lines.reduce((sum,line) => sum + (toMinor(line.current) || 0),0));
   const edited = {edited:true,header,lines,validation,totals:{...snapshot.totals,current}};
@@ -357,6 +448,9 @@ function approvalKey(input) {
 }
 
 function validateReview(input) {
+  // Pre-update approvals may have a frozen calculation without validation errors.
+  if(input.lines?.some(l=>l.mode!=='adjustment'&&decimal(l.cumulative_progress)>decimal(100)))
+    fail(422,'Review work above 100% before approval or issue');
   if (input.validation.length) fail(422, "Resolve the certificate validation errors", {validation: input.validation});
 }
 
@@ -396,11 +490,13 @@ function makeRevision(database, row, action, reason, user, recoverAdvance=false)
   const header = {...source.header, type, work_from:advanceFix?source.header.work_from:null, work_to:workTo, collection_cutoff:collectionCutoff,
     rule_override:null, override_reason:null,recover_advance:Boolean(advanceFix)};
   const lines = type === "void" || row.status === "historical" ? source.lines.filter((line) => !line.carried_forward).map((line) =>
-    ({...line, mode:"adjustment", adjustment_amount:type === "void" ? -line.current : 0, recognition:"incremental", reason})) :
+    ({...line, stage_quantities:undefined, mode:"adjustment", adjustment_amount:type === "void" ? -line.current : 0, recognition:"incremental", reason})) :
     type==='correction'&&!advanceFix?source.lines.map(line=>({...line,carried_forward:false,recognition:'cumulative',
       ...(line.mode==='adjustment'?{adjustment_amount:0}:line.mode==='lump'&&line.claim_amount!=null?
-        {claim_amount:line.cumulative,progress:null}:{progress:line.cumulative_progress??line.previous_progress??line.progress}),reason})):[];
-  return createDraft(database, project, {header, lines}, user, {type,rootId:root,revisesId:row.id,number:row.revision+1,reason});
+        {claim_amount:line.cumulative,progress:null}:{progress:line.stage_results?null:line.cumulative_progress??line.previous_progress??line.progress,...(line.stage_results?{adjustment_amount:null}:{})}),reason})):[];
+  return createDraft(database, project, {header, lines}, user, {type,rootId:root,revisesId:row.id,number:row.revision+1,reason,
+    ...(!advanceFix&&source.rule_settings?.payment_stages?.enabled?{stageVersion:source.rule_version}:
+      !advanceFix&&getProfile(database,project.id).settings.payment_stages?.enabled?{keepDirect:true}:{})});
 }
 
 function runAction(database, row, body, user, enqueueRender) {
@@ -482,7 +578,9 @@ function runAction(database, row, body, user, enqueueRender) {
 
 function forAccess(database, row, access) {
   const raw = certificateDocumentInput(database, row);
+  const context = require('./certificate-report-context.cjs');
   const result = {...raw, certificate_number:certificateNumber(database,row),
+    external_status:context.externalStatus(database,row.id),
     report_options:certificateReportOptions(raw.header,getProfile(database,row.project_id).settings)};
   if (access.capabilities.includes("revise")) result.advance_recovery_correction=missingAdvanceRecovery(database,row,raw);
   if (row.status === "approved" && !row.snapshot_json) result.can_return_legacy_approval = true;
@@ -511,8 +609,9 @@ function forAccess(database, row, access) {
       delete result.rule_settings;
     }
   }
+  result.lines=context.references(database,result);
   return result;
 }
 
-module.exports = {getRevision, getLines, replaceLines, scopeBaseline, certificateDocumentInput, certificateNumber,
+module.exports = {enforceProgress, getRevision, getLines, replaceLines, scopeBaseline, certificateDocumentInput, certificateNumber,
   createDraft, requireVersion, saveDraft, runAction, forAccess, recognizedReceipts,previewOperationalQuantities,carryForwardLines};

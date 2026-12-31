@@ -6,9 +6,9 @@ const fields=[['name','اسم العميل','Customer name'],['alternate_name','
   ['vat_registration','رقم تسجيل القيمة المضافة','VAT registration no.'],['tax_office','المأمورية الضريبية','Tax office'],
   ['billing_address','عنوان المراسلات والفواتير','Billing address'],['phone','هاتف الشركة','Company phone'],['email','البريد الإلكتروني','Email'],
   ['website','الموقع الإلكتروني','Website'],['contact_name','مسؤول التواصل','Contact name'],['contact_position','وظيفة مسؤول التواصل','Contact position'],['notes','ملاحظات العميل','Customer notes']];
-export default function CustomersData({api,session,access,uiLanguage}){
+export default function CustomersData({api,session,access,uiLanguage,initialCustomer}){
   const request=useCertificateApi(api,session),t=useCallback((ar,en)=>uiLanguage==='ar'?ar:en,[uiLanguage]);
-  const [selected,setSelected]=useState(null),[search,setSearch]=useState(''),[revision,reload]=useState(0),q=useDebounce(search);
+  const [selected,setSelected]=useState(initialCustomer||null),[search,setSearch]=useState(''),[revision,reload]=useState(0),q=useDebounce(search);
   const choices=useResource(request,'/customers'+queryString({q}),revision);
   const data=useResource(request,selected?'/customers/'+selected.id:null,revision);
   const projects=useResource(request,selected?'/projects'+queryString({customer_id:selected.id,all:1}):null,revision);

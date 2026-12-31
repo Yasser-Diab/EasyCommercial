@@ -13,7 +13,7 @@ function cleanReportBody(html){
     exclusiveFilter:frame=>frame.tag==='img'&&!/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(frame.attribs.src||''),
     allowedStyles:{'*':{'color':[colour],'background-color':[colour],'text-align':[/^(?:start|end|left|right|center|justify)$/],
       'font-weight':[/^(?:normal|bold|[1-9]00)$/],'font-size':[size],'font-style':[/^(?:normal|italic)$/],'font-family':[/^[a-z\s,"'-]+$/i],
-      'text-decoration':[/^(?:none|underline|line-through)$/],'white-space':[/^(?:normal|pre|pre-wrap|nowrap)$/],
+      'text-decoration':[/^(?:none|underline|line-through)$/],'white-space':[/^(?:normal|pre|pre-wrap|pre-line|nowrap)$/],
       'width':[size],'height':[size],'max-width':[size],'max-height':[size],'padding':[size],'margin':[size],
       'margin-top':[size],'margin-bottom':[size],'border-width':[size],'border-color':[colour],'border-style':[/^(?:solid|none|dashed|dotted)$/],
       'break-before':[/^(?:auto|page)$/],'break-inside':[/^(?:auto|avoid)$/],'--signers':[/^\d{1,3}$/]}},
@@ -21,13 +21,25 @@ function cleanReportBody(html){
 }
 function identity(current,options={}){
   const kind=options.kind||'manufacturing';if(!['manufacturing','loading','maintenance','approvals'].includes(kind))fail(400,'Unknown report type');
-  const reportKind=kind==='manufacturing'?kind+':'+(options.classification==='manufacturing'?'manufacturing':'materials'):kind;
+  let reportKind=kind==='manufacturing'?kind+':'+(options.classification==='manufacturing'?'manufacturing':'materials'):kind;
   const reference=kind==='loading'?current.loading_reference:current.reference;
   if(!reference)fail(409,'Prepare the loading order before editing its report');
   return {order_id:current.id,document_ref:reference,report_kind:reportKind,locale:options.locale==='en'?'en':'ar'};
 }
-function saved(db,current,options){const key=identity(current,options);return {key,row:db.get(`SELECT * FROM ops_report_edits
-  WHERE order_id=? AND document_ref=? AND report_kind=? AND locale=?`,Object.values(key))};}
+function saved(db,current,options){
+  const key=identity(current,options);
+  if((options.kind||'manufacturing')==='manufacturing'){
+    const layout=require('./work-order-layout.cjs').settings(current,options);
+    // Keep the original key for previously edited reports. Alternate layouts
+    // must not accidentally load hand-edited tables from a different layout.
+    if(layout.building_display!=='auto'||layout.variation_display!=='column'){
+      key.report_kind+=':layout-'+layout.building_display+'-'+layout.variation_display;
+    }
+    const load=db.get('SELECT MAX(id) id FROM ops_loads WHERE order_id=?',[current.id])?.id;
+    if(load)key.report_kind+=':shipment-'+load+':'+layout.shipped_items;
+  }
+  return {key,row:db.get('SELECT * FROM ops_report_edits WHERE order_id=? AND document_ref=? AND report_kind=? AND locale=?',Object.values(key))};
+}
 function editedReport(db,current,options,html){
   const {key,row}=saved(db,current,options);
   let body=row?.body_html;

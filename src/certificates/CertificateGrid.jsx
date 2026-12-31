@@ -1,9 +1,13 @@
+import SheetStrip, {fillCorner} from '../sheet-strip.jsx';
+import {checkGridProgress} from '../../server/certificate-progress.mjs';
+import {previewStages} from '../../server/payment-stages.mjs';
+import {currentUnit} from '../project-operations/length-units.mjs';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Clipboard, Ellipsis, Filter, Maximize2, Minimize2, Plus, Redo2, Search, Undo2 } from "lucide-react";
-import {createPortal} from 'react-dom';
+import {createPortal,flushSync} from 'react-dom';
 import { applySmartClipboardGridToRows,expandSmartClipboardGrid, fillSmartSelectionDownRows, findSmartCtrlArrowDestination, findSmartTableMatches, insertSmartRowRelative, isSmartFillDownShortcut, parseSmartClipboardGrid, smartSelectionAfterNavigation } from "../smart-table-clipboard.mjs";
 import {ColumnFilter,SelectionStatus,TableSearchPanel,SearchMatchText} from '../table-tools.jsx';
-import {mergeVisibleRows,reorderVisibleRows,offsetIndex,tableReplacementCandidates} from '../table-tools.mjs';
+import {mergeVisibleRows,reorderVisibleRows,offsetIndex,tableReplacementCandidates,filterRowsForColumn} from '../table-tools.mjs';
 import {normalizeSmartNumericClipboardValue} from '../smart-table-clipboard.mjs';
 import { Dialog, Field, Money, newKey, numberText, searchText } from "./shared.jsx";
 
@@ -23,17 +27,21 @@ export const GRID_COLUMNS = [
   { key: "rate", label: ["السعر", "Rate"], kind: "number", modes: ["area", "linear", "count", "direct", "adjustment"] },
   { key: "agreed_amount", label: ["المبلغ المتفق عليه", "Agreed amount"], kind: "number", modes: ["lump"], width: 130 },
   { key: "recognition", label: ["أساس التقييم", "Recognition"], kind: "recognition", modes: ["area", "linear", "count", "direct", "lump"], width: 130 },
-  { key: "progress", label: ["نسبة الإنجاز المدخلة %", "Entered progress %"], kind: "number", modes: ["area", "linear", "count", "direct", "lump"] },
+  { key:"contract_stage",label:["مرحلة التنفيذ","Execution stage"],kind:"contractStage",width:200,modes:["area","linear","count","direct","lump"] },
+  { key: "progress", label: ["النسبة المدخلة %", "Entered progress %"], kind: "number", modes: ["area", "linear", "count", "direct", "lump"] },
   { key: "claim_amount", label: ["المبلغ المطالب به", "Claim amount"], kind: "number", modes: ["lump"], width: 135 },
   { key: "adjustment_amount", label: ["قيمة التسوية", "Adjustment amount"], kind: "number", modes: ["adjustment"], width: 130 },
   { key: "reason", label: ["سبب التسوية", "Adjustment reason"], modes: ["adjustment"], width: 150 },
   { key: "note", label: ["ملاحظة للعميل", "Customer note"], width: 155 },
-  { key: "previous_progress", label: ["الإنجاز السابق %", "Previous progress %"], kind: "computedPercent" },
-  { key: "current_progress", label: ["الإنجاز الحالي %", "Current progress %"], kind: "computedPercent" },
-  { key: "cumulative_progress", label: ["الإنجاز التراكمي %", "Cumulative progress %"], kind: "computedPercent" },
+  { key: "previous_progress", label: ["النسبة السابقة %", "Previous progress %"], kind: "computedPercent" },
+  { key: "current_progress", label: ["النسبة الحالية %", "Current progress %"], kind: "computedPercent" },
+  { key: "cumulative_progress", label: ["النسبة التراكمية %", "Cumulative progress %"], kind: "computedPercent" },
   { key: "previous", label: ["القيمة السابقة", "Previous value"], kind: "money" },
   { key: "current", label: ["القيمة الحالية", "Current value"], kind: "money" },
   { key: "cumulative", label: ["التراكمي", "Cumulative"], kind: "money" },
+  {key:"opening_ref",label:["مرجع الفتحة","Opening ref."],kind:"reference",width:110},
+  {key:"work_stage",label:["مرحلة الأعمال ISO-IPC","ISO-IPC work stage"],kind:"workStage",width:210},
+  {key:"ipc_category",label:["تصنيف ISO-IPC","ISO-IPC category"],kind:"ipcCategory",width:190},
 ];
 
 const modes = {
@@ -41,23 +49,36 @@ const modes = {
   count: ["بالعدد", "Count"], direct: ["كمية مباشرة", "Direct quantity"],
   lump: ["مقطوعية", "Lump sum"], adjustment: ["تسوية معتمدة", "Approved adjustment"],
 };
-const gridKeys = GRID_COLUMNS.filter(({ kind }) => !["money", "computedPercent"].includes(kind)).map(({ key }) => key);
+const baseKeys = GRID_COLUMNS.filter(({ kind }) => !["money", "computedPercent","reference"].includes(kind)).map(({ key }) => key);
 const pageSize = 36;
 const virtualHeight = 52;
 const maxRows = 2500;
 const suggestionKeys = new Set(["building_unit","floor_apartment","work_type","work_item","description","unit"]);
 
 export function emptyLine() {
-  return { _gridId: newKey(), identity: newKey(), mode: "direct", recognition: "incremental", dimension_unit: "cm" };
+  return { _gridId: newKey(), identity: newKey(), mode: "direct", recognition: "cumulative", dimension_unit: currentUnit() };
 }
 
 export function hydrateLines(rows = []) {
-  return rows.map((row) => ({ ...row, ...(row.carried_forward?{recognition:"cumulative",progress:row.cumulative_progress??row.previous_progress??row.progress}:{}),
+  return rows.map((row) => ({ ...row,
+    // Old unmarked rows recorded a period movement. Preserve them on edit.
+    recognition: row.recognition || "incremental",
+    ...(row.stage_movement!=null&&!row.carried_forward?{mode:'adjustment',adjustment_amount:row.stage_movement}:{}),
+    ...Object.fromEntries(Object.entries(row.stage_quantities||{}).map(([id,value])=>['stageInput_'+id,value])),
+    ...(row.carried_forward&&!row.stage_results?{recognition:"cumulative",progress:row.cumulative_progress??row.previous_progress??row.progress}:{}),
     _gridId: String(row.identity || row.id || newKey()) }));
 }
 
-export function stripGridFields(rows) {
-  return rows.map(({ _gridId, _touched, ...row }) => row);
+export function stripGridFields(rows,plan) {
+  return rows.map(({ _gridId, _touched, stage_results, ...row }) => {
+    if(plan&&row.mode!=='adjustment'){
+      row.stage_quantities=Object.fromEntries(plan.stages.map(({id})=>[id,numberText(row['stageInput_'+id]??'0')]));
+      for(const {id} of plan.stages)delete row['stageInput_'+id];
+      row.progress=null;row.claim_amount=null;row.adjustment_amount=null;
+      row.contract_stage='';row.work_stage='';row.recognition='cumulative';
+    }else if(row.mode==='adjustment')delete row.stage_quantities;
+    return row;
+  });
 }
 
 function applies(row, column) { return !column.modes || column.modes.includes(row.mode || "direct"); }
@@ -67,9 +88,12 @@ function localizedMode(value) {
   return Object.keys(modes).find((mode) => key === mode || modes[mode].some((name) => searchText(name) === key)) || value;
 }
 
-function cellChoices(kind, t) {
+function cellChoices(kind, t, stages=[]) {
+  if(kind==='contractStage')return [{key:'',label:t('نسبة يدوية','Manual progress')},...stages.map(stage=>({key:stage.id,label:stage.name+' · '+stage.percent+'%'}))];
+  if(kind==='workStage')return [{key:'',label:t('بدون مرحلة خاصة','Standard work')},{key:'delivered',label:t('أعمال موردة (تشوينات)','Materials on site')},{key:'installed',label:t('مركّب','Installed')}];
+  if(kind==='ipcCategory')return [['base','أعمال تعاقدية','Contract work'],['vo','أوامر تغيير معتمدة','Approved VOs'],['additional_vo','أوامر تغيير إضافية معتمدة','Approved additional VOs'],['swi','أعمال مستحدثة SWI','SWI'],['price_difference','فروق الأسعار','Price differences'],['quantity_compensation','تعويض فروق الكميات','Quantity compensation'],['advance_claim','مطالبة دفعة مقدمة','Advance payment claim']].map(([key,a,b])=>({key,label:t(a,b)}));
   if (kind === "mode") return Object.entries(modes).map(([key,label]) => ({key,label:t(...label)}));
-  if (kind === "recognition") return [{key:"incremental",label:t("عن الفترة","This period")},{key:"cumulative",label:t("تراكمي","Cumulative")}];
+  if (kind === "recognition") return [{key:"cumulative",label:t("تراكمي","Cumulative")},{key:"incremental",label:t("عن الفترة","This period")}];
   if (kind === "dimension") return [{key:"",label:"—"},...[["mm","مم"],["cm","سم"],["m","م"]].map(([key,arabic]) => ({key,label:t(arabic,key)}))];
   return null;
 }
@@ -82,42 +106,70 @@ function cellValue(row,key,locations) {
   return key === "building_unit" ? parts[0] || "" : parts.length > 1 ? parts.at(-1) : "";
 }
 
-const WorkRow = memo(function WorkRow({ row, rowIndex, columns, t, readOnly, locations, editor, focus, onInput, onSelectRow, onMenu, selected, error, locale, addition,cutKeys,query='',currentSearchColumn }) {
+function canWriteCell(editable,row,column,gridKeys) {
+    return editable && !!row && !!column && gridKeys.includes(column.key) && applies(row,column) &&
+      !((row.contract_stage||row.work_stage)&&['progress','recognition','claim_amount'].includes(column.key));
+}
+
+const WorkRow = memo(function WorkRow({ row, gridKeys, onStage, rowIndex, columns, t, stages, readOnly, locations, editor, focus, onInput, onSelectRow, onMenu, selected, error, locale, addition,percentagePrecision=2,cutKeys,query='',currentSearchColumn }) {
   const rowLabel = rowIndex + 1;
+  const split = !readOnly && !addition && checkGridProgress(row);
+  const blocked = split?.exceeds;
+  const hint=split?.previous>0 ? [
+    row.recognition==='cumulative'?t('أدخل إجمالي الإنجاز حتى تاريخه','Enter total completion to date'):t('أدخل الزيادة لهذه الفترة فقط','Enter the increase this period only'),
+    t('السابق','Previous')+' '+split.previous+'%',t('المتبقي','Remaining')+' '+split.remaining+'%',
+  ].join(' · ') : undefined;
   return <tr data-grid-row={row._gridId} aria-rowindex={rowIndex + 2} className={[addition?'pc-grid-addition':'',error?'pc-row-invalid':'',focus?'pc-active-row':''].join(' ')}>
     <th scope="row" className="pc-grid-index"><div className="pc-grid-row-buttons">
       <button type="button" data-row-selector={row._gridId} onClick={(event) => onSelectRow(row._gridId,event.shiftKey)}
         aria-label={addition ? t("صف الإضافة", "New data row") : `${t("تحديد الصف", "Select row")} ${rowLabel}`}>{addition ? "+" : rowLabel}</button>
       {!readOnly && !addition && <button type="button" onClick={() => onMenu(row._gridId)} aria-label={`${t("خيارات البند", "Row actions")} ${rowLabel}`}><Ellipsis size={15} /></button>}
     </div></th>
-    {columns.map((column) => {
+    {columns.map((column,c) => {
       const { key, kind } = column;
       const applicable = applies(row, column) || (readOnly && key === "quantity" && row.billed_quantity != null);
       const value = readOnly && key === "quantity" ? row.billed_quantity ?? row.quantity : cellValue(row,key,locations);
       const label = `${t(...column.label)} · ${rowIndex + 1}`;
       const active = editor?.columnKey === key;
-      const choices = cellChoices(kind,t);
-      const display = choices?.find((item) => item.key === (value ?? (kind === "mode" ? "direct" : kind === "recognition" ? "incremental" : "")))?.label ?? value;
+      const choices = cellChoices(kind,t,stages);
+      const display = choices?.find((item) => item.key === (value ?? (kind === "mode" ? "direct" : kind === "recognition" ? "cumulative" : "")))?.label ?? (kind==="contractStage"?row.stage_name:value);
       let content = null;
-      if (kind === "money") content = <Money value={row[key]} locale={locale} />;
+      if (blocked && ['current','cumulative','current_progress','cumulative_progress'].includes(key)) content='—';
+      else if (kind === "money") content = <Money value={row[key]} locale={locale} />;
       else if (kind === "computedPercent") {
         const percent = Object.hasOwn(row, key) ? value : key === "current_progress" && !row.carried_forward ? row.progress : null;
-        content = percent == null || percent === "" ? "—" : <bdi>{numberText(percent)}%</bdi>;
+        content = percent == null || percent === "" ? "—" : <bdi dir="ltr">{new Intl.NumberFormat('en-US',{minimumFractionDigits:percentagePrecision,maximumFractionDigits:percentagePrecision}).format(Number(percent))}%</bdi>;
+      }
+      else if (applicable && column.stage && !active) {
+        const single=Number(row.mode==='lump'?1:row.mode==='direct'?row.quantity:row.count||1)===1;
+        const entry=row.stage_results?.find(s=>s.id===column.stage.id);
+        const previous=entry?.previous_qty||0;
+        content=<div className="pc-stage-cell" title={column.stage.note}>
+          {single&&column.toggle&&!addition&&[0,1].includes(Number(value||0))?
+            <input type="checkbox" aria-label={label} disabled={readOnly} checked={Number(value)===1}
+              onPointerDown={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}
+              onChange={e=>onStage(row._gridId,key,e.target.checked?'1':'0')}/>:
+            <bdi>{numberText(value??'0')}</bdi>}
+          {!!previous&&<small>{t('السابق','Prev.')} <bdi>{previous}</bdi> · <bdi>{entry.current_qty>0?'+':''}{entry.current_qty}</bdi></small>}
+        </div>;
       }
       else if (applicable && active && !readOnly) content = <input data-cell-editor="true" aria-label={label} autoComplete="off"
         readOnly={Boolean(choices)} aria-haspopup={choices ? "listbox" : undefined} inputMode={kind === "number" ? "decimal" : undefined}
-        dir={kind === "number" ? "ltr" : "auto"} value={choices ? display ?? "" : editor.value}
+        dir={kind === "number" ? "ltr" : "auto"} defaultValue={choices ? display ?? "" : editor.value}
         aria-autocomplete={suggestionKeys.has(key) ? "list" : undefined} onChange={(event) => onInput(event.target.value)} />;
-      else if (applicable) content = <bdi className="pc-grid-cell-value table-search-text"><SearchMatchText value={key === "progress" && readOnly ? `${numberText(value ?? 100)}%` :
-        kind === "number" ? numberText(display ?? "") : display ?? ""} query={query} active={currentSearchColumn===key}/></bdi>;
-      return <td key={key} data-row-id={row._gridId} data-column={key} aria-label={label} aria-selected={Boolean(selected?.includes(key))}
+      else if (applicable) content = <bdi dir={kind==="number"?"ltr":undefined} className="pc-grid-cell-value table-search-text"><SearchMatchText value={key === "progress" && readOnly ? `${new Intl.NumberFormat('en-US',{minimumFractionDigits:percentagePrecision,maximumFractionDigits:percentagePrecision}).format(Number(value ?? 100))}%` :
+        key === "progress" && display!=null && display!=="" ? new Intl.NumberFormat("en-US",{minimumFractionDigits:percentagePrecision,maximumFractionDigits:percentagePrecision}).format(Number(display)) : kind === "number" ? numberText(display ?? "") : display ?? ""} query={query} active={currentSearchColumn===key}/></bdi>;
+      return <td key={key} data-sr={rowIndex} data-sc={c} data-row-id={row._gridId} data-column={key} title={key==="progress"||key==="recognition"?hint:undefined} aria-label={label} aria-selected={Boolean(selected?.includes(key))}
         tabIndex={focus === key ? 0 : -1}
-        className={`${applicable ? "" : "pc-grid-off"} ${selected?.includes(key) ? "pc-grid-selected" : ""} ${cutKeys?.has(key)?'pc-grid-cut':''} ${currentSearchColumn===key?'table-search-current':''}`}>{content}</td>;
+        className={`${applicable ? "" : "pc-grid-off"} ${selected?.includes(key) ? "pc-grid-selected" : ""} ${cutKeys?.has(key)?'pc-grid-cut':''} ${currentSearchColumn===key?'table-search-current':''}`}>{content}
+          {!active&&canWriteCell(!readOnly,row,column,gridKeys)&&fillCorner}
+        </td>;
     })}
   </tr>;
 });
 
-export default function CertificateGrid({ rows, onChange, readOnly, t, locale, locations = [], suggestions = [], workItems = [], workTypes = [], operationItems = [], validation = [], totals, currency, settled,storageKey='certificateGridColumnWidthsV1' }) {
+const NO_STAGES = [];
+export default function CertificateGrid({ rows, onChange, readOnly, t, locale, locations = [], suggestions = [], workItems = [], workTypes = [], operationItems = [], validation = [], totals, currency, settled,percentagePrecision=2,storageKey='certificateGridColumnWidthsV1',isoIpcEnabled=false,deliveryRate,stages=NO_STAGES,paymentPlan,valuationSettings }) {
   const grid = useRef(null);
   const currentRows = useRef(rows);
   const additionRow = useRef(null);
@@ -132,6 +184,8 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
   const [page, setPage] = useState(0);
   const [selection, setSelection] = useState(null);
   const [editor, setEditor] = useState(null);
+  const editorNotifyTimer=useRef(null);
+  useEffect(()=>()=>clearTimeout(editorNotifyTimer.current),[]);
   const [search, setSearch] = useState("");
   const [matchIndex, setMatchIndex] = useState(0);
   const [rowMenu, setRowMenu] = useState(null);
@@ -148,14 +202,24 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
   const [contextMenu,setContextMenu]=useState(null),[deleting,setDeleting]=useState(null),[clipboardTick,setClipboardTick]=useState(0),[heightTick,setHeightTick]=useState(0);
   useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');setWidths(Object.fromEntries(Object.entries(saved).filter(([,value])=>Number.isFinite(value)&&value>=68&&value<=1200)));}catch{setWidths({});}},[storageKey]);
   useEffect(()=>{if(Object.keys(widths).length)localStorage.setItem(storageKey,JSON.stringify(widths));},[widths,storageKey]);
-  const compactColumns = useMemo(() => GRID_COLUMNS.filter((column) => {
+  const allColumns=useMemo(()=>!paymentPlan?GRID_COLUMNS:GRID_COLUMNS.flatMap(col=>{
+    if(col.key==='progress')return paymentPlan.stages.map(stage=>{
+      const text=stage.name+' · '+stage.percent+'%';
+      return {key:'stageInput_'+stage.id,kind:'number',stage,label:[text,text],width:145,modes:col.modes,toggle:paymentPlan.entry!=='quantity'};
+    });
+    return ['contract_stage','work_stage','claim_amount','recognition'].includes(col.key)?[]:[col];
+  }),[paymentPlan]);
+  const gridKeys=useMemo(()=>paymentPlan?allColumns.filter(col=>col.stage||baseKeys.includes(col.key)).map(c=>c.key):baseKeys,[allColumns,paymentPlan]);
+  const compactColumns = useMemo(() => allColumns.filter((column) => {
     const {key,modes} = column;
+    if(key==="contract_stage")return stages.length>0||rows.some(row=>row.contract_stage);
+    if(["work_stage","ipc_category"].includes(key))return isoIpcEnabled||rows.some(row=>row[key]);
     if (["building_unit","floor_apartment","work_type","description","quantity","unit","rate","previous_progress","current_progress","cumulative_progress","previous","current","cumulative"].includes(key)) return true;
     if (["mode","progress"].includes(key)) return !readOnly;
     if (key === "recognition") return !readOnly;
     return modes ? rows.some((row) => modes.includes(row.mode)) : rows.some((row) => row[key] != null && row[key] !== "");
-  }), [readOnly,rows]);
-  const columns = fullReadView ? GRID_COLUMNS : compactColumns;
+  }), [readOnly,rows,isoIpcEnabled,stages,allColumns]);
+  const columns = fullReadView ? allColumns : compactColumns;
   const selectionColumns = useMemo(()=>columns.map(({key}) => key),[columns]);
   const editableColumns = columns.filter(({key}) => gridKeys.includes(key)).map(({key}) => key);
   const locationMap = useMemo(() => new Map(locations.map((location) => [String(location.id), location])), [locations]);
@@ -171,7 +235,7 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
   const visible = displayRows.slice(start,end);
   const displayedValue=(row,key)=>{
     const column=columns.find(column=>column.key===key),raw=cellValue(row,key,locationMap);
-    const choices=cellChoices(column?.kind,t);
+    const choices=cellChoices(column?.kind,t,stages);
     if(choices)return choices.find(choice=>choice.key===raw)?.label??raw??'';
     return column?.kind==='number'?numberText(raw??''):raw??'';
   };
@@ -179,7 +243,18 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
     columnOrder:selectionColumns,searchText:search}).map(match=>({...match,replaceable:editable&&gridKeys.includes(match.columnKey)&&applies(viewRows[match.rowIndex],columns.find(column=>column.key===match.columnKey))})),
   [viewRows,search,columns,editable,locationMap,t]);
   const currentMatch=matches[Math.max(0,Math.min(matchIndex,matches.length-1))];
-  const errors = useMemo(() => new Set(validation.map((item) => String(item.line_id || item.id || ""))), [validation]);
+  const overclaims = useMemo(()=>{
+    if(paymentPlan || readOnly)return [];
+    return rows.flatMap((row,index)=>{
+      const split=checkGridProgress(row);
+      return split?.exceeds?[{row,index,split}]:[];
+    });
+  },[rows,paymentPlan,readOnly]);
+  const conflict=overclaims[0];
+  const errors = useMemo(() => new Set([
+    ...validation.filter(item=>settled||item.code!=='CERT_PROGRESS_LIMIT').map(item=>String(item.line_id||item.id||'')),
+    ...overclaims.map(({row})=>String(row.identity)),
+  ]), [validation,overclaims,settled]);
   useLayoutEffect(() => { currentRows.current = rows; }, [rows]);
   useLayoutEffect(()=>{heights.current.clear();setHeightTick(value=>value+1);},[widths,fullReadView]);
   useLayoutEffect(()=>{
@@ -207,12 +282,33 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
     return () => { observer.disconnect(); document.body.style.overflow = oldOverflow; };
   }, [fullScreen]);
 
-  useEffect(() => {
-    if (!suggestionCell) return;
-    const close = () => setSuggestionCell(null);
-    window.addEventListener("resize",close);
-    return () => window.removeEventListener("resize",close);
-  }, [suggestionCell]);
+  // Focusing an off-screen editor scrolls both the table and the workspace.
+  // Opening the Android keyboard can resize the viewport in the same frame.
+  useLayoutEffect(() => {
+    if (!editor || (!editor.choices && !suggestionKeys.has(editor.columnKey))) return;
+    let frame;
+    const place = () => {
+      const target=grid.current?.querySelector("[data-cell-editor]");
+      if (target && target===document.activeElement) showSuggestions(target);
+    };
+    const schedule = event => {
+      if (event?.target?.closest?.(".pc-grid-suggestions")) return;
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(place);
+    };
+    schedule();
+    window.addEventListener("scroll",schedule,true);
+    window.addEventListener("resize",schedule);
+    window.visualViewport?.addEventListener("resize",schedule);
+    window.visualViewport?.addEventListener("scroll",schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll",schedule,true);
+      window.removeEventListener("resize",schedule);
+      window.visualViewport?.removeEventListener("resize",schedule);
+      window.visualViewport?.removeEventListener("scroll",schedule);
+    };
+  },[editor?.rowId,editor?.columnKey,locale]);
 
   function focusPending() {
     const point = nextFocus.current;
@@ -245,17 +341,39 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
     requestAnimationFrame(focusPending);
   }
 
-  const change = useCallback((next) => {
-    history.current.past = [...history.current.past.slice(-39), currentRows.current];
+  const change = useCallback((next,replace=false) => {
+    if(!replace) history.current.past = [...history.current.past.slice(-39), currentRows.current];
     history.current.future = [];
     setHistoryTick((value) => value + 1);
     const previous=new Map(currentRows.current.map(row=>[row._gridId,row]));
     onChange(next.map(row=>{
       const before=previous.get(row._gridId);
-      return before?.carried_forward&&gridKeys.some(key=>row[key]!==before[key])
-        ? {...row,carried_forward:false,recognition:"cumulative"}:row;
+      if(paymentPlan&&row.mode!=='adjustment'){
+        if(before===row)return row;
+        const preview=previewStages({...row,progress:null,claim_amount:null,contract_stage:'',work_stage:'',recognition:'cumulative'},valuationSettings,paymentPlan);
+        return before?.carried_forward&&gridKeys.some(key=>row[key]!==before[key])?{...preview,carried_forward:false}:preview;
+      }
+      if(row.contract_stage&&row.contract_stage!==before?.contract_stage)row={...row,work_stage:'',claim_amount:null};
+      else if(row.work_stage&&row.work_stage!==before?.work_stage)row={...row,contract_stage:''};
+      if(row.mode==='adjustment')row={...row,contract_stage:'',work_stage:''};
+      if(row.contract_stage&&gridKeys.some(key=>row[key]!==before?.[key])){
+        const stage=stages.find(stage=>stage.id===row.contract_stage);
+        if(stage)row={...row,recognition:'cumulative',progress:String(stage.percent),stage_name:stage.name};
+      }
+      if(row.work_stage&&gridKeys.some(key=>row[key]!==before?.[key]))row={...row,recognition:'cumulative',progress:row.work_stage==='installed'?'100':deliveryRate??''};
+      if(before===row)return row;
+      if(row.mode!=='adjustment' && !row.recognition)row={...row,recognition:'cumulative'};
+      if(before?.carried_forward && gridKeys.some(key=>row[key]!==before[key]))
+        row={...row,carried_forward:false,recognition:row.recognition||'cumulative'};
+      if(!before || ['progress','recognition','contract_stage','work_stage','mode'].some(key=>row[key]!==before[key])){
+        const split=checkGridProgress(row);
+        if(split)row={...row,previous_progress:split.previous,
+          current_progress:split.exceeds?null:split.current,cumulative_progress:split.exceeds?null:split.cumulative,
+          current:null,cumulative:null};
+      }
+      return row;
     }));
-  }, [onChange]);
+  }, [onChange,deliveryRate,stages,paymentPlan,valuationSettings,gridKeys]);
 
   function historyMove(direction) {
     const other = direction === "past" ? "future" : "past";
@@ -272,7 +390,10 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
         building_unit:cellValue(row,"building_unit",locationMap), floor_apartment:cellValue(row,"floor_apartment",locationMap),
         location_id:null,
       } : {};
-      return {...row,...locationPatch,[key]:value,...extra};
+      // Changing only the basis of a carried balance starts period entry at zero.
+      // A pasted block with an explicit percentage keeps the pasted value.
+      const startPeriod = key==='recognition' && value==='incremental' && row.carried_forward && row.recognition==='cumulative';
+      return {...row,...locationPatch,...(startPeriod?{progress:'0'}:{}),[key]:value,...extra};
     };
     if (rowId === additionRow.current._gridId) {
       if (!String(value ?? "").trim()) return;
@@ -318,8 +439,9 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
         firstNew = null;
         return row;
       }, normalizeValue(value, key) {
-        const kind = GRID_COLUMNS.find((column) => column.key === key)?.kind;
+        const kind = allColumns.find((column) => column.key === key)?.kind;
         if (key === "mode") return localizedMode(value);
+        if (key === 'recognition')return cellChoices(kind,t).find(item=>item.key===value||searchText(item.label)===searchText(value))?.key??value;
         return kind === "number" ? numberText(value) : value;
       } });
     if (!next) return false;
@@ -382,13 +504,17 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
     const row = point && displayRows.find((item) => item._gridId === point.rowId);
     const column = row && columns.find((item) => item.key === point.columnKey);
     if (!editable || !row || !column || !gridKeys.includes(column.key) || !applies(row,column)) return false;
-    const choices = cellChoices(column.kind,t);
+    if((row.work_stage||row.contract_stage)&&['progress','recognition','claim_amount'].includes(column.key))return false;
+    const choices = cellChoices(column.kind,t,stages);
     const value = String(cellValue(row,column.key,locationMap) ?? "");
     const active = {...point,value:choices ? value : typed ?? value,initial:value,choices};
     editing.current = active;
-    setEditor(active);
+    clearTimeout(editorNotifyTimer.current);
+    setSuggestionIndex(-1);
+    flushSync(()=>setEditor(active));
     select(point,false);
     focusCell({...point,edit:true,typing:typed != null});
+    focusPending();
     return true;
   }
 
@@ -396,7 +522,8 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
     if (!editing.current) return;
     const active = {...editing.current,value};
     editing.current = active;
-    setEditor(active);
+    clearTimeout(editorNotifyTimer.current);
+    if(suggestionKeys.has(active.columnKey))editorNotifyTimer.current=setTimeout(()=>{if(editing.current===active)setEditor(active);},120);
     setSuggestionIndex(-1);
   },[]);
 
@@ -404,6 +531,7 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
     const active = editing.current;
     if (!active) return false;
     editing.current = null;
+    clearTimeout(editorNotifyTimer.current);
     setEditor(null);
     setSuggestionCell(null);
     const next = value ?? active.value;
@@ -439,9 +567,16 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
     const box = target.getBoundingClientRect();
     const width = Math.min(Math.max(box.width,165),window.innerWidth-20);
     const left = Math.max(10,Math.min(locale === "ar" ? box.right-width : box.left,window.innerWidth-width-10));
-    const above = window.innerHeight-box.bottom < 220 && box.top > 230;
-    setSuggestionIndex(-1);
-    setSuggestionCell({rowId:active.rowId,width,left,...(above ? {bottom:window.innerHeight-box.top+4} : {top:box.bottom+4})});
+    const host=grid.current.getBoundingClientRect();
+    const top=window.visualViewport?.offsetTop||0;
+    const bottom=top+(window.visualViewport?.height||window.innerHeight);
+    if(box.top>=Math.min(bottom,host.bottom)||box.bottom<=Math.max(top,host.top)||box.right<=host.left||box.left>=host.right){
+      setSuggestionCell(null);
+      return;
+    }
+    const above=bottom-box.bottom<220 && box.top-top>bottom-box.bottom;
+    const maxHeight=Math.max(40,Math.min(205,(above?box.top-top:bottom-box.bottom)-8));
+    setSuggestionCell({rowId:active.rowId,width,left,maxHeight,...(above ? {bottom:window.innerHeight-box.top+4} : {top:box.bottom+4})});
   }
 
   function onCellPointerDown(event) {
@@ -470,11 +605,12 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
   }
 
   function onKeyDown(event) {
+    if(event.nativeEvent.isComposing||event.keyCode===229)return;
     if (event.defaultPrevented || event.nativeEvent.isComposing) return;
     const key = event.key;
     const control = event.ctrlKey || event.metaKey;
     if(control&&(event.code==='KeyF'||key.toLowerCase()==='f')){event.preventDefault();event.stopPropagation();finishEditing();setSearchOpen(true);return;}
-    if(!editing.current&&editable&&key==='Delete'){event.preventDefault();askDelete();return;}
+    if(!editing.current&&editable&&(key==='Delete'||key==='Backspace')){event.preventDefault();event.stopPropagation();clearSheet();return;}
     if (key === "Enter" && event.target.dataset.rowSelector) {
       event.preventDefault();
       const index = displayRows.findIndex((row) => row._gridId === event.target.dataset.rowSelector);
@@ -493,7 +629,7 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
     if (active && key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      finishEditing({commit:Boolean(suggestionsForCell.length),restore:true});
+      finishEditing({commit:false,restore:true});
       return;
     }
     if (active && suggestionsForCell.length && !control && !event.shiftKey) {
@@ -597,7 +733,7 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
       const {row,key}=candidate,column=columns.find(column=>column.key===key);
       if(!gridKeys.includes(key)||!applies(row,column)){skipped++;continue;}
       let value=candidate.value;
-      const choices=cellChoices(column.kind,t);
+      const choices=cellChoices(column.kind,t,stages);
       if(choices){const choice=choices.find(choice=>searchText(choice.key)===searchText(value)||searchText(choice.label)===searchText(value));if(!choice){skipped++;continue;}value=choice.key;}
       if(column.kind==='number'){value=normalizeSmartNumericClipboardValue(value);if(value!==''&&(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)||!Number.isFinite(Number(value)))){skipped++;continue;}}
       if(String(cellValue(row,key,locationMap)??'')===String(value))continue;
@@ -616,7 +752,7 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
     else if (["above","below","copy"].includes(action) && canAdd) {
       const source = rows[index];
       change(insertSmartRowRelative({ rows, targetRowId: rowMenu, placement: action === "above" ? "above" : "below",
-        createRow: action === "copy" ? () => ({ ...source, id: undefined, _gridId: newKey(), identity: newKey(), previous: undefined, current: undefined, cumulative: undefined }) : emptyLine }).rows);
+        createRow: action === "copy" ? () => ({ ...source, ...(paymentPlan?{stage_results:undefined,previous_progress:0,stage_adjustment:0,carried_forward:false,...Object.fromEntries(paymentPlan.stages.map(s=>['stageInput_'+s.id,'0']))}:{}),id: undefined, opening_ref:undefined, carried_forward:false,previous_progress:0,current_progress:null,cumulative_progress:null, _gridId: newKey(), identity: newKey(), previous: undefined, current: undefined, cumulative: undefined }) : emptyLine }).rows);
     } else if (action === "up" || action === "down") {
       const destination = index + (action === "up" ? -1 : 1);
       if (destination >= 0 && destination < rows.length) {
@@ -651,19 +787,62 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
     setContextMenu({left:Math.max(8,Math.min(event.clientX,window.innerWidth-275)),top:Math.max(8,Math.min(event.clientY,window.innerHeight-320))});
   }
   const closeFilter=useCallback(()=>setColumnMenu(null),[]);
-  const filterValues=columnMenu?[...new Set(rows.map(row=>String(cellValue(row,columnMenu.key,locationMap)??'')))].sort((a,b)=>a.localeCompare(b,locale,{numeric:true})).map(value=>({value,label:cellChoices(GRID_COLUMNS.find(col=>col.key===columnMenu.key)?.kind,t)?.find(choice=>choice.key===value)?.label??value})):[];
+  const filterValues=columnMenu?[...new Set(filterRowsForColumn(rows,filters,columnMenu.key,(row,key)=>cellValue(row,key,locationMap)).map(row=>String(cellValue(row,columnMenu.key,locationMap)??'')))].sort((a,b)=>a.localeCompare(b,locale,{numeric:true})).map(value=>({value,label:cellChoices(allColumns.find(col=>col.key===columnMenu.key)?.kind,t,stages)?.find(choice=>choice.key===value)?.label??value})):[];
 
   const selectedRange = range();
+  const sheetPoint=({r,c})=>({rowId:displayRows[r]._gridId,columnKey:selectionColumns[c]});
+  function writable({r,c}){
+    const row=displayRows[r],column=columns[c];
+    return canWriteCell(editable,row,column,gridKeys);
+  }
+  function writeSheet(cells,replace){
+    const patches=new Map();
+    for(const cell of cells){
+      if(!writable(cell))continue;
+      const row=displayRows[cell.r],{key,kind}=columns[cell.c];
+      const raw=cell.value??'';
+      const val=kind==='number'?numberText(String(raw)):raw;
+      if(kind==='number' && String(raw).trim() && (!String(val).trim() || !Number.isFinite(Number(val))))continue;
+      const choices=cellChoices(kind,t,stages);
+      if(choices&&val!==''&&!choices.some(entry=>entry.key===val))continue;
+      if(String(val)===String(cellValue(row,key,locationMap)??''))continue;
+      if(!patches.has(row))patches.set(row,{});
+      const patch=patches.get(row);
+      if(['building_unit','floor_apartment'].includes(key)){
+        patch.building_unit??=cellValue(row,'building_unit',locationMap);
+        patch.floor_apartment??=cellValue(row,'floor_apartment',locationMap);
+        patch.location_id=null;
+      }
+      if(key==='recognition' && val==='incremental' && row.carried_forward&&row.recognition==='cumulative')
+        patch.progress??='0';
+      patch[key]=val;
+    }
+    if(!patches.size)return 'unchanged';
+    const next=currentRows.current.map(row=>patches.has(row)?{...row,...patches.get(row)}:row);
+    if(patches.has(additionRow.current)){
+      next.push({...additionRow.current,...patches.get(additionRow.current)});
+      additionRow.current=emptyLine();
+    }
+    change(next,replace);
+  }
+  function clearSheet(){
+    if(!selectedRange)return;
+    const cells=[];
+    for(let r=selectedRange.rowStart;r<=selectedRange.rowEnd;r++)
+      for(let c=selectedRange.colStart;c<=selectedRange.colEnd;c++)cells.push({r,c,value:''});
+    writeSheet(cells,false);
+  }
   const selectedValues=useMemo(()=>selectedRange?displayRows.slice(selectedRange.rowStart,selectedRange.rowEnd+1).filter(row=>row!==additionRow.current)
     .flatMap(row=>selectionColumns.slice(selectedRange.colStart,selectedRange.colEnd+1).map(key=>cellValue(row,key,locationMap))):[],[displayRows,selection,columns,locationMap]);
   const cutMap=useMemo(()=>{const result=new Map();for(const cell of clipboard.current?.kind==='cut'?clipboard.current.cells:[]){const keys=result.get(cell.id)||new Set();keys.add(cell.key);result.set(cell.id,keys);}return result;},[clipboardTick]);
   const tableWidth=72+columns.reduce((sum,col)=>sum+(widths[col.key]||col.width||105),0);
   const menuSource = rows.find((row) => row._gridId === rowMenu);
-  return <section className={`pc-grid-section${fullScreen ? " pc-grid-fullscreen" : ""}`} data-history={historyTick}
+  return <section dir={locale==="ar"?"rtl":"ltr"} className={`pc-grid-section${fullScreen ? " pc-grid-fullscreen" : ""}`} data-history={historyTick}
     onKeyDown={(event) => { if(event.key==='Escape'&&contextMenu){event.preventDefault();setContextMenu(null);}
       else if (event.key === "Escape" && fullScreen && !event.defaultPrevented) toggleFullScreen(); }}>
     <div className="pc-toolbar pc-grid-toolbar">
       <h3>{t("بنود الأعمال", "Work rows")}</h3>
+      {paymentPlan&&<span className="pc-caption">{t('مراحل الدفع · الكميات التراكمية حتى تاريخه','Payment stages · Enter totals to date')} · {paymentPlan.sequential?t('بالتتابع','Sequential'):t('مستقلة','Independent')}</span>}
       <button type="button" aria-pressed={fullReadView} onClick={() => { setFullReadView(!fullReadView); setSuggestionCell(null); }}>
         {fullReadView ? t("عرض مختصر", "Compact view") : t("جميع الأعمدة", "All columns")}
       </button>
@@ -674,11 +853,7 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
       {!readOnly && <>
         <button type="button" onClick={addRow} disabled={!canAdd}><Plus size={16} />{t("بند", "Add row")}</button>
         <button type="button" disabled={!editable||!selectedRowIds().length} onClick={()=>askDelete()}>{t('حذف الصفوف','Delete rows')}</button>
-        <button type="button" title={t("تراجع", "Undo")} aria-label={t("تراجع", "Undo")} disabled={!editable || !history.current.past.length} onClick={() => historyMove("past")}><Undo2 size={17} /></button>
-        <button type="button" title={t("إعادة", "Redo")} aria-label={t("إعادة", "Redo")} disabled={!editable || !history.current.future.length} onClick={() => historyMove("future")}><Redo2 size={17} /></button>
-        {navigator.clipboard?.readText && <button type="button" title={t("لصق", "Paste")} aria-label={t("لصق", "Paste")} disabled={!editable || !selection} onClick={() => navigator.clipboard.readText().then((value) => paste(value, selection.focusCell)).catch(() => {})}><Clipboard size={17} /></button>}
       </>}
-      <button type="button" onClick={()=>setSearchOpen(true)}><Search size={16}/>{t('بحث في الجدول','Find in table')} <kbd>Ctrl+F</kbd></button>
       <select aria-label={t("ترتيب العرض", "Display order")} value={sortedView ? sortBy : ""} onChange={(event) => { setSortBy(event.target.value); setSortedView(Boolean(event.target.value)); setPage(0); }}>
         <option value="">{t("ترتيب الإدخال", "Entry order")}</option><option value="work_type">{t("نوع الأعمال", "Work type")}</option><option value="description">{t("الوصف", "Description")}</option><option value="work_item">{t("رمز البند", "Item code")}</option>
       </select>
@@ -686,12 +861,35 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
     {sortedView && !readOnly && <div className="pc-toolbar pc-grid-sort-note"><span>{t("العرض مرتب مؤقتًا.", "This view is sorted temporarily.")}</span><button type="button" onClick={() => { change(reorderVisibleRows(rows,viewRows)); setSortedView(false); }}>{t("اعتماد الترتيب", "Keep this order")}</button></div>}
     {!!Object.keys(filters).length&&<div className="pc-toolbar"><span>{t('الصفوف الظاهرة','Visible rows')}: <bdi>{viewRows.length} / {rows.length}</bdi></span>
       <button type="button" onClick={()=>{setFilters({});setPage(0);setSelection(null);forcedVisible.current.clear();}}>{t('إزالة كل التصفيات','Clear all filters')}</button></div>}
+    {conflict && <div className="pc-toolbar pc-problem" role="alert" data-progress-limit="">
+      <strong>{t('لا يمكن تجاوز نسبة 100%','Progress cannot exceed 100%')}</strong>
+      <span>{t('بند','Row')} {conflict.index+1} · {t('السابق','Previous')} <bdi>{conflict.split.previous}%</bdi>
+        {' · '}{t('المتاح لهذه الفترة','Remaining this period')} <bdi>{conflict.split.remaining}%</bdi></span>
+      {conflict.split.canUseTarget && editable && <button type="button" onClick={()=>edit(conflict.row._gridId,'recognition','cumulative')}>
+        {t('اعتبار النسبة تراكمية','Use as cumulative')} <bdi>{conflict.split.entered}%</bdi>
+      </button>}
+      {editable&&<button type="button" onClick={()=>{
+        setFilters({});focusCell({rowId:conflict.row._gridId,columnKey:'progress'},conflict.index);
+      }}>{t('تعديل النسبة','Edit progress')}</button>}
+      {overclaims.length>1&&<span>{t('بنود تحتاج مراجعة','Rows to review')} · {overclaims.length}</span>}
+    </div>}
     {message && <p className="pc-problem" role="status">{message}</p>}
+    <SheetStrip host={grid} t={t} pickers range={selectedRange} editing={!!editor} disabled={!editable}
+      focus={selectedRange&&{r:displayRows.findIndex(row=>row._gridId===selection.focusCell.rowId),c:selectionColumns.indexOf(selection.focusCell.columnKey)}}
+      rowCount={displayRows.length} colCount={selectionColumns.length}
+      read={({r,c})=>cellValue(displayRows[r],selectionColumns[c],locationMap)}
+      allowed={writable} write={writeSheet}
+      serializable={({c})=>!cellChoices(columns[c].kind,t,stages)}
+      identity={({r,c})=>displayRows[r]?._gridId+":"+selectionColumns[c]}
+      select={(a,b)=>setSelection({anchorCell:sheetPoint(a),focusCell:sheetPoint(b)})}
+      canUndo={!!history.current.past.length} canRedo={!!history.current.future.length}
+      actions={{closeMenu:()=>setContextMenu(null),undo:()=>historyMove('past'),redo:()=>historyMove('future'),find:()=>setSearchOpen(true),
+        insert:canAdd?insertAbove:null,edit:()=>beginEditing(selection.focusCell),clear:clearSheet,
+        list:!editor&&selection&&cellChoices(columns.find(c=>c.key===selection.focusCell.columnKey)?.kind,t,stages)?()=>beginEditing(selection.focusCell):false}}/>
     <div ref={grid} className="pc-grid-scroll" tabIndex={0} aria-label={t("جدول بنود المستخلص", "Certificate work grid")}
       onKeyDown={onKeyDown}
       onScroll={(event) => {
         if (fullScreen) setViewport({top:event.currentTarget.scrollTop,height:event.currentTarget.clientHeight});
-        if (suggestionCell) setSuggestionCell(null);
       }}
       onPointerDown={onCellPointerDown}
       onPointerMove={extendPointerSelection}
@@ -756,10 +954,10 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
           const absolute = start + index;
           const selected = selectedRange && absolute >= selectedRange.rowStart && absolute <= selectedRange.rowEnd
             ? selectionColumns.slice(selectedRange.colStart, selectedRange.colEnd + 1) : null;
-          return <WorkRow key={row._gridId} row={row} rowIndex={absolute} columns={columns} t={t} readOnly={!editable} locations={locationMap}
+          return <WorkRow gridKeys={gridKeys} onStage={edit} key={row._gridId} row={row} rowIndex={absolute} columns={columns} t={t} percentagePrecision={percentagePrecision} readOnly={!editable} locations={locationMap}
             editor={editor?.rowId === row._gridId ? editor : null}
             focus={selection?.focusCell.rowId === row._gridId ? selection.focusCell.columnKey : null}
-            onInput={updateEditor} onSelectRow={rowSelection} onMenu={setRowMenu} selected={selected} cutKeys={cutMap.get(row._gridId)} error={errors.has(String(row.id)) || errors.has(String(row.identity))}
+            stages={stages} onInput={updateEditor} onSelectRow={rowSelection} onMenu={setRowMenu} selected={selected} cutKeys={cutMap.get(row._gridId)} error={errors.has(String(row.id)) || errors.has(String(row.identity))}
             locale={locale} addition={canAdd && row === additionRow.current} query={searchOpen?search:''}
             currentSearchColumn={searchOpen&&currentMatch?.rowId===row._gridId?currentMatch.columnKey:null}/>;
         })}
@@ -769,10 +967,10 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
       {!displayRows.length && <p className="pc-grid-empty">{t("لا توجد بنود بعد.", "No work rows yet.")}</p>}
     </div>
     <SelectionStatus values={selectedValues} uiLanguage={locale}/>
-    {searchOpen&&<TableSearchPanel initialQuery={search} results={matches} currentIndex={matchIndex} columnLabel={key=>t(...GRID_COLUMNS.find(col=>col.key===key).label)}
+    {searchOpen&&<TableSearchPanel initialQuery={search} results={matches} currentIndex={matchIndex} columnLabel={key=>t(...allColumns.find(col=>col.key===key).label)}
       ownerRef={grid} onReplace={editable?(query,replacement,match)=>replaceSearch(query,replacement,match):undefined} onReplaceAll={editable?replaceSearch:undefined}
       onSearchChange={setSearch} onClose={()=>{setSearchOpen(false);if(selection?.focusCell)focusCell(selection.focusCell);}} onPrevious={()=>moveMatch(-1)} onNext={()=>moveMatch(1)} onJump={(_match,index)=>moveMatch(0,index)} uiLanguage={locale}/>}
-    {columnMenu&&<ColumnFilter column={t(...GRID_COLUMNS.find(col=>col.key===columnMenu.key).label)} values={filterValues} selected={filters[columnMenu.key]}
+    {columnMenu&&<ColumnFilter column={t(...allColumns.find(col=>col.key===columnMenu.key).label)} values={filterValues} selected={filters[columnMenu.key]}
       t={t} position={{left:columnMenu.left,top:columnMenu.top}} onClose={closeFilter} onApply={values=>{
         setFilters(previous=>{const next={...previous};if(values)next[columnMenu.key]=values;else delete next[columnMenu.key];return next;});
         forcedVisible.current.clear();setColumnMenu(null);setSelection(null);setPage(0);if(grid.current)grid.current.scrollTop=0;
@@ -789,8 +987,8 @@ export default function CertificateGrid({ rows, onChange, readOnly, t, locale, l
       <p>{t(`حذف ${deleting.length} من الصفوف المحددة بالكامل؟`,`Delete ${deleting.length} selected rows completely?`)}</p>
       <div className="pc-toolbar"><button type="button" className="danger" onClick={deleteSelected}>{t('تأكيد الحذف','Confirm deletion')}</button>
         <button type="button" onClick={()=>setDeleting(null)}>{t('إلغاء','Cancel')}</button></div></Dialog>}
-    {suggestionCell && suggestionsForCell.length > 0 && <div className="pc-grid-suggestions" role="listbox"
-      style={{width:suggestionCell.width,left:suggestionCell.left,top:suggestionCell.top,bottom:suggestionCell.bottom}}>
+    {suggestionCell && suggestionsForCell.length > 0 && <div className="pc-grid-suggestions" dir={locale==="ar"?"rtl":"ltr"} role="listbox"
+      style={{width:suggestionCell.width,left:suggestionCell.left,top:suggestionCell.top,bottom:suggestionCell.bottom,maxHeight:suggestionCell.maxHeight}}>
       {suggestionsForCell.map(({key,label},index) => <div role="option" key={key} aria-selected={suggestionIndex === index} dir="auto"
         onMouseDown={(event) => event.preventDefault()} onClick={() => finishEditing({value:key,restore:true})}>{label}</div>)}
     </div>}

@@ -72,7 +72,7 @@ function New-ReleaseAssetInfo {
     downloadUrl = $AssetName
     sha256 = $hash
     size = [int64]$file.Length
-    required = $false
+    required = $policy.mandatory
   }
 }
 
@@ -80,8 +80,9 @@ Push-Location $root
 try {
   $env:AM_BUILD_VERSION = $version
   $env:VITE_APP_VERSION = $version
-  Invoke-CheckedNative npm run dist:win
-  Invoke-CheckedNative npm run android:debug
+  Invoke-CheckedNative npm.cmd run dist:win
+  Invoke-CheckedNative npm.cmd run android:release
+  Invoke-CheckedNative node scripts/cloudflare.cjs verify
 }
 finally {
   Remove-Item Env:\AM_BUILD_VERSION -ErrorAction SilentlyContinue
@@ -94,7 +95,7 @@ $env:VITE_APP_VERSION = $version
 try {
   Push-Location $root
   try {
-    Invoke-CheckedNative npm run build:web:raw
+    Invoke-CheckedNative npm.cmd run build:web:raw
     Invoke-CheckedNative node scripts/verify_built_assets.cjs dist
   }
   finally {
@@ -108,6 +109,8 @@ finally {
 
 $installerRoot = Join-Path $root "dist-installer"
 $androidRoot = Join-Path $root "dist-android"
+$legacy=(Get-Content -Raw -Encoding UTF8 config/release.json | ConvertFrom-Json).androidTrack -eq 'legacy'
+$androidAssetName=if ($legacy) {"EasyCommercial-Android-Legacy-v$version.apk"} else {"EasyCommercial-Android-v$version.apk"}
 $currentInstallerDir = Join-Path $installerRoot "EasyCommercial"
 
 $setupInstallers = Get-ChildItem -Path $currentInstallerDir -Filter "EasyCommercial-Setup-$version.exe" -Recurse -ErrorAction SilentlyContinue |
@@ -126,7 +129,7 @@ if ($latestYml) { $windowsUpdateAssets += $latestYml }
 $setupBlockmap = Get-ChildItem -Path $currentInstallerDir -Filter "EasyCommercial-Setup-$version.exe.blockmap" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($setupBlockmap) { $windowsUpdateAssets += $setupBlockmap }
 
-$apks = Get-ChildItem -Path $androidRoot -Filter "*-v$version-debug.apk" -ErrorAction SilentlyContinue |
+$apks = Get-ChildItem -Path $androidRoot -Filter $androidAssetName -ErrorAction SilentlyContinue |
   Where-Object { $_.Name -notlike "AMManager-*" -and $_.Name -notlike "AMController-*" } |
   Sort-Object Name
 
@@ -137,17 +140,14 @@ if (-not $latestYml -or -not $setupBlockmap) {
   throw "Windows update metadata is incomplete. Expected latest.yml and EasyCommercial-Setup-$version.exe.blockmap under $currentInstallerDir."
 }
 if (-not $apks.Count) {
-  throw "No Android APK files were found for version $version under $androidRoot. Run npm run android:debug and check the build output."
+  throw "No Android APK files were found for version $version under $androidRoot. Run npm run android:release and check the build output."
 }
 
 New-Item -ItemType Directory -Force -Path $releaseRoot | Out-Null
 New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
 New-Item -ItemType Directory -Force -Path $winDir | Out-Null
 New-Item -ItemType Directory -Force -Path $apkDir | Out-Null
-Get-ChildItem -LiteralPath $releaseDir -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
-Get-ChildItem -LiteralPath $winDir -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
-Get-ChildItem -LiteralPath $apkDir -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
-Remove-Item -Force -ErrorAction SilentlyContinue $zipPath
+if(Test-Path -LiteralPath $zipPath){throw "Existing release archive $zipPath. Keep it and use a higher version."}
 New-Item -ItemType Directory -Force -Path $releaseWinDir | Out-Null
 New-Item -ItemType Directory -Force -Path $releaseApkDir | Out-Null
 
@@ -178,19 +178,19 @@ if ($mainInstaller) {
   Copy-NamedArtifact -File $mainInstaller -Directory $releaseDir
 }
 if ($mainApk) {
-  Copy-NamedArtifact -File $mainApk -Directory $releaseDir -Name "EasyCommercial-Android-v$version.apk"
-  Copy-NamedArtifact -File $mainApk -Directory $apkDir -Name "EasyCommercial-Android-v$version.apk"
-  Copy-NamedArtifact -File $mainApk -Directory $releaseApkDir -Name "EasyCommercial-Android-v$version.apk"
+  Copy-NamedArtifact -File $mainApk -Directory $releaseDir -Name $androidAssetName
+  Copy-NamedArtifact -File $mainApk -Directory $apkDir -Name $androidAssetName
+  Copy-NamedArtifact -File $mainApk -Directory $releaseApkDir -Name $androidAssetName
 }
 
 $manifestPath = Join-Path $releaseDir "easy-commercial-update.json"
 $windowsAssetPath = if ($mainInstaller) { Join-Path $releaseDir $mainInstaller.Name } else { "" }
-$androidAssetName = "EasyCommercial-Android-v$version.apk"
 $androidAssetPath = Join-Path $releaseDir $androidAssetName
 $windowsAsset = if ($mainInstaller) { New-ReleaseAssetInfo -Path $windowsAssetPath -AssetName $mainInstaller.Name } else { $null }
 $androidAsset = if (Test-Path -LiteralPath $androidAssetPath) { New-ReleaseAssetInfo -Path $androidAssetPath -AssetName $androidAssetName } else { $null }
-$releaseNoteAr = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("2KfZhNmF2LPYqtiu2YTYtdin2Kog2YjYp9mE2KrYrdi12YrZhNin2Kog2YjYqtit2LPZitmGINiz2LHYudipINin2YTYqti02LrZitmELg=="))
-$releaseNoteEn = "Progress Certificates & Collections, a more compact workspace, and faster startup."
+$policy=Get-Content -Encoding UTF8 -Raw config/release.json|ConvertFrom-Json
+$releaseNoteAr=$policy.notes.ar
+$releaseNoteEn=$policy.notes.en
 $manifest = [ordered]@{
   version = $version
   channel = "stable"
@@ -202,23 +202,24 @@ $manifest = [ordered]@{
     ar = "Easy Commercial ${version}: $releaseNoteAr"
     en = "Easy Commercial ${version}: $releaseNoteEn"
   }
+  androidLegacy = if ($legacy) { $androidAsset } else { $null }
   windows = if ($windowsAsset) {
     [ordered]@{
       version = $version
       downloadUrl = $windowsAsset.downloadUrl
       sha256 = $windowsAsset.sha256
       size = $windowsAsset.size
-      required = $false
+      required = $policy.mandatory
     }
   } else { $null }
-  android = if ($androidAsset) {
+  android = if ($androidAsset -and !$legacy) {
     [ordered]@{
       versionName = $version
       versionCode = $androidVersionCode
       downloadUrl = $androidAsset.downloadUrl
       sha256 = $androidAsset.sha256
       size = $androidAsset.size
-      required = $false
+      required = $policy.mandatory
     }
   } else { $null }
 }

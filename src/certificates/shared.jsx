@@ -1,3 +1,4 @@
+import {useUnsavedChanges,confirmDiscard} from '../unsaved-changes.js';
 import { cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState } from "react";
 import { normalizeSmartNumericClipboardValue, normalizeSmartSearchText } from "../smart-table-clipboard.mjs";
 
@@ -11,7 +12,7 @@ export function useCertificateApi(api, session) {
       headers: { Authorization: `Bearer ${session}` },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    if(method!=='GET')window.dispatchEvent(new Event('easycommercial-finance-updated'));
+    if(method!=='GET'&&!/\/report-(templates|settings)$/.test(path))window.dispatchEvent(new Event('easycommercial-finance-updated'));
     return result;
   }, [api, session]);
 }
@@ -21,21 +22,21 @@ export function queryString(fields) {
   return params.size ? `?${params}` : "";
 }
 
-export function ReportGroupingChecks({ values, onChange, t }) {
+export function ReportGroupingChecks({ values, onChange, t, studio=false }) {
   const checks = [
     ["show_building_subtotals", "إجماليات المباني", "Building subtotals"],
-    ["show_unit_subtotals", "إجماليات الوحدات", "Unit subtotals"],
+    ["show_unit_subtotals", "إجماليات الغرف والوحدات", "Room and unit subtotals"],
     ["group_work_types", "تجميع حسب نوع الأعمال", "Group by work type"],
     ["show_work_type_subtotals", "إجماليات أنواع الأعمال", "Work type subtotals"],
     ['show_summary_building','المباني في الملخص','Buildings in summary'],
     ['show_summary_work_type','أنواع الأعمال في الملخص','Work types in summary'],
     ['show_summary_quantities','إجمالي الكميات في الملخص','Quantity totals in summary'],
     ['show_summary_rate','سعر الوحدة في الملخص','Unit rate in summary'],
-    ['show_summary_progress','الإنجاز التراكمي في الملخص','Cumulative progress in summary'],
+    ['show_summary_progress','النسبة التراكمية في الملخص','Cumulative progress in summary'],
     ['show_detail_quantities','إجمالي الكميات في التفاصيل','Quantity totals in details'],
   ];
   return <div className="pc-report-checks pc-span" role="group" aria-label={t("تجميع التقرير", "Report grouping")}>
-    {checks.map(([key,ar,en]) => <label className="pc-check" key={key}>
+    {checks.filter(([key])=>!studio||!key.startsWith('show_summary_')).map(([key,ar,en]) => <label className="pc-check" key={key}>
       <input type="checkbox" checked={['show_summary_rate','show_summary_progress'].includes(key)?values[key]===true:key.startsWith('show_summary_')||key==='show_detail_quantities'?values[key]!==false:Boolean(values[key])} disabled={key === "show_work_type_subtotals" && !values.group_work_types}
         onChange={(event) => onChange(key,event.target.checked)} />{t(ar,en)}
     </label>)}
@@ -125,14 +126,14 @@ export function Money({ value, locale, currency }) {
   const options = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
   if (/^[A-Z]{3}$/.test(currency || "")) Object.assign(options, { style: "currency", currency });
   const formatted = new Intl.NumberFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", options).format(Number(value));
-  return <bdi className="pc-money">{formatted}</bdi>;
+  return <bdi dir={locale==="ar" && currency ? "rtl" : "ltr"} className="pc-money">{formatted}</bdi>;
 }
 
 export function Status({ value, t }) {
   const labels = {
     draft: ["مسودة", "Draft"], in_review: ["قيد المراجعة", "In review"],
     submitted: ["قيد المراجعة", "In review"], review: ["قيد المراجعة", "In review"],
-    unapproved: ["غير معتمد", "Unapproved"], approved: ["معتمد", "Approved"], issued: ["صادر", "Issued"],
+    unapproved: ["غير معتمد", "Unapproved"], approved: ["Internally Approved", "Internally Approved"], issued: ["صادر", "Issued"],
     legacy: ["صادر", "Issued"], historical: ["صادر", "Issued"], imported: ["صادر", "Issued"],
     void: ["ملغى", "Void"], voided: ["ملغى", "Voided"],
     superseded: ["مستبدل", "Superseded"], ready: ["جاهز", "Ready"],
@@ -155,6 +156,7 @@ export function Problem({ error, t }) {
   const text = error.status === 401 ? t("انتهت جلسة المستخلصات. سجّل الدخول مجددًا.", "Your certificate session ended. Sign in again.")
     : error.status === 403 ? t("الصلاحية المطلوبة غير متوفرة لهذا السجل.", "Your access does not allow this action for the selected record.")
     : error.status === 409 ? conflict || t("تغير السجل أو الإعدادات أثناء العمل. راجع آخر نسخة قبل المتابعة.", "The record or settings changed. Review the latest version before continuing.")
+    : error.status === 503 ? t("تعذّر إكمال الطلب الآن. حاول مرة أخرى.", "The request could not be completed. Please retry.")
     : error.message || String(error);
   return <div className="pc-problem" role="alert">{text}</div>;
 }
@@ -171,11 +173,11 @@ export function Combobox({ label, selected, options, onSelect, onSearch, onAdd, 
     setValue(selectedLabel);
     setOpen(false);
   }, [selectedId, selectedLabel, resetKey]);
-  const normalized = searchText(value);
+  const normalized = value === selectedLabel ? "" : searchText(value);
   const matches = options.filter((option) => !normalized ||
     [optionLabel(option),option.customer_name,option.alternate_name,option.code,option.customer_project_code,option.contract_ref,option.address,...(option.search_aliases || [])]
       .some((part) => searchText(part).includes(normalized))).slice(0, 30);
-  const canAdd = onAdd && value.trim() && !matches.some((option) => searchText(optionLabel(option)) === normalized);
+  const canAdd = onAdd && value !== selectedLabel && value.trim() && !matches.some((option) => searchText(optionLabel(option)) === normalized);
   const choices = matches.length + (canAdd ? 1 : 0);
   const shown = !disabled && isOpen && choices > 0;
   useEffect(() => {
@@ -185,7 +187,7 @@ export function Combobox({ label, selected, options, onSelect, onSearch, onAdd, 
   function choose(index) {
     const match = matches[index];
     setOpen(false);
-    if (match) onSelect(match);
+    if (match) { setActive(-1); setValue(selectedLabel); onSearch?.(""); onSelect(match); }
     else if (canAdd) onAdd(value.trim());
   }
 
@@ -193,7 +195,8 @@ export function Combobox({ label, selected, options, onSelect, onSearch, onAdd, 
     if (!event.currentTarget.contains(event.relatedTarget)) {
       setOpen(false);
       setValue(selectedLabel);
-      onSearch?.(selectedLabel);
+      setActive(-1);
+      onSearch?.("");
     }
   }}>
     <label id={`${id}-label`} htmlFor={id}>{label}</label>
@@ -203,10 +206,12 @@ export function Combobox({ label, selected, options, onSelect, onSearch, onAdd, 
         role="combobox" aria-controls={`${id}-choices`} aria-expanded={shown}
         aria-autocomplete="list" aria-activedescendant={shown && active >= 0 ? `${id}-${active}` : undefined}
         value={value}
-        onFocus={(event) => { event.target.select(); setOpen(true); onSearch?.(value); }}
+        onFocus={(event) => { event.target.select(); setOpen(true); onSearch?.(value === selectedLabel ? "" : value); }}
         onChange={(event) => { setValue(event.target.value); setActive(-1); setOpen(true); onSearch?.(event.target.value); }}
         onKeyDown={(event) => {
-          if (event.key === "Escape") { setOpen(false); setValue(selectedLabel); return; }
+          if (event.key === "Escape" && (isOpen || value !== selectedLabel)) {
+            event.preventDefault(); event.stopPropagation(); setOpen(false); setActive(-1); setValue(selectedLabel); onSearch?.(""); return;
+          }
           if ((event.key === "ArrowDown" || event.key === "ArrowUp") && choices) {
             event.preventDefault();
             setOpen(true);
@@ -240,17 +245,20 @@ export function useDebounce(value, delay = 180) {
   return debounced;
 }
 
-export function Dialog({ title, onClose, children, t, wide = false }) {
+export function Dialog({ title, onClose, children, t, wide = false, dirty }) {
   const ref = useRef(null);
-  const titleId = useId();
+  const titleId = useId(),[touched,setTouched]=useState(false);
+  const pending=dirty??touched;useUnsavedChanges(pending);
+  useEffect(()=>{const node=ref.current,clear=()=>setTouched(false);node?.addEventListener('draft-saved',clear);return()=>node?.removeEventListener('draft-saved',clear);},[]);
+  const close=()=>{if(!pending||confirmDiscard())onClose();};
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
     return () => dialog?.close();
   }, []);
-  return <dialog ref={ref} className={`pc-dialog ${wide ? "pc-dialog-wide" : ""}`} aria-labelledby={titleId}
-    onCancel={(event) => { event.preventDefault(); onClose(); }}>
-    <header><h2 id={titleId}>{title}</h2><button type="button" onClick={onClose} aria-label={t("إغلاق", "Close")}>×</button></header>
+  return <dialog ref={ref} dir={t("rtl","ltr")} className={`pc-dialog ${wide ? "pc-dialog-wide" : ""}`} aria-labelledby={titleId}
+    onInputCapture={()=>setTouched(true)} onChangeCapture={()=>setTouched(true)} onCancel={(event) => { event.preventDefault(); close(); }}>
+    <header><h2 id={titleId}>{title}</h2><button type="button" onClick={close} aria-label={t("إغلاق", "Close")}>×</button></header>
     {children}
   </dialog>;
 }

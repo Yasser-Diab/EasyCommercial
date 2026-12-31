@@ -35,6 +35,7 @@ function projectDefault(db,project,description,category,system){
     [project,description,category||'',category||'',system||'',system||'']);
 }
 function rememberProjectSpecification(db,item,user){
+  if(item.technical?.hd_selection)return;
   const description=openingDescription(item);
   if(!description.trim()||!item.system)return;
   const technical={...reusableTechnical(item.technical)};

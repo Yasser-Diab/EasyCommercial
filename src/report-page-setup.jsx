@@ -5,8 +5,11 @@ export const paperSizes={A3:[297,420],A4:[210,297],A5:[148,210],Letter:[215.9,27
 export const initialPageSetup={paper:'A4',orientation:'portrait',width:210,height:297,margins:{top:12,right:12,bottom:20,left:12}};
 export function pageSetupFromResponse(response){try{return JSON.parse(response.headers.get('X-Report-Page-Setup'))||null;}catch{return null;}}
 export function pageSetupQuery(setup){return setup?{page_setup:JSON.stringify(setup)}:{};}
+export function savedPageSetup(key){
+  try{return JSON.parse(localStorage.getItem('reportPageSetupV1:'+key))||null;}catch{return null;}
+}
 export function useReportPageSetup(key){
-  const read=()=>{try{return JSON.parse(localStorage.getItem('reportPageSetupV1:'+key))||null;}catch{return null;}};
+  const read=()=>savedPageSetup(key);
   const [value,setValue]=useState(read);
   useEffect(()=>setValue(read()),[key]);
   const set=next=>{setValue(next);try{if(next)localStorage.setItem('reportPageSetupV1:'+key,JSON.stringify(next));else localStorage.removeItem('reportPageSetupV1:'+key);}catch{}};

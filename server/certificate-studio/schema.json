@@ -1,0 +1,611 @@
+{
+  "labels": {
+    "cover": [
+      "الأعمال المطالب بها",
+      "Claimed work"
+    ],
+    "finance": [
+      "التسوية المالية",
+      "Financial summary"
+    ],
+    "summary": [
+      "ملخص الكميات",
+      "Quantity summary"
+    ],
+    "detail": [
+      "حصر الأعمال",
+      "Detailed measurements"
+    ],
+    "support": [
+      "المستندات المؤيدة",
+      "Supporting documents"
+    ],
+    "approvals": [
+      "الاعتمادات",
+      "Approvals"
+    ],
+    "project": [
+      "المشروع",
+      "Project"
+    ],
+    "customer": [
+      "العميل",
+      "Client"
+    ],
+    "location": [
+      "الموقع",
+      "Location"
+    ],
+    "contract_ref": [
+      "مرجع العقد",
+      "Contract reference"
+    ],
+    "contract_date": [
+      "تاريخ العقد",
+      "Contract date"
+    ],
+    "period": [
+      "فترة المستخلص",
+      "Certificate period"
+    ],
+    "project_code": [
+      "كود المشروع",
+      "Project code"
+    ],
+    "customer_code": [
+      "كود العميل",
+      "Client code"
+    ],
+    "customer_project_code": [
+      "كود المشروع لدى العميل",
+      "Client project code"
+    ],
+    "previous_ref": [
+      "المستخلص السابق",
+      "Previous certificate"
+    ],
+    "payment_due": [
+      "موعد السداد",
+      "Payment due"
+    ],
+    "site": [
+      "عنوان المشروع",
+      "Site address"
+    ],
+    "attention": [
+      "عناية",
+      "Attention"
+    ],
+    "address": [
+      "عنوان العميل",
+      "Client address"
+    ],
+    "tax_no": [
+      "الرقم الضريبي",
+      "Tax number"
+    ],
+    "registration": [
+      "السجل التجاري",
+      "Registration"
+    ],
+    "collection_cutoff": [
+      "التحصيلات حتى",
+      "Collections through"
+    ],
+    "payment_details_through": [
+      "تفاصيل الدفعات حتى",
+      "Payments through"
+    ],
+    "title": [
+      "المرجع",
+      "Reference"
+    ],
+    "notes": [
+      "ملاحظات",
+      "Notes"
+    ],
+    "revision": [
+      "المراجعة",
+      "Revision"
+    ],
+    "currency": [
+      "العملة",
+      "Currency"
+    ],
+    "work_type": [
+      "بند التعاقد",
+      "BOQ item"
+    ],
+    "work_item": [
+      "البند",
+      "Item code"
+    ],
+    "building_unit": [
+      "المبنى",
+      "Building"
+    ],
+    "floor_apartment": [
+      "الوحدة / الشقة",
+      "Unit / apartment"
+    ],
+    "unit": [
+      "الوحدة",
+      "Unit"
+    ],
+    "rate": [
+      "سعر الوحدة",
+      "Unit rate"
+    ],
+    "current_progress": [
+      "نسبة المطالبة",
+      "Claimed %"
+    ],
+    "cumulative_progress": [
+      "النسبة التراكمية",
+      "Cumulative %"
+    ],
+    "previous_progress": [
+      "النسبة السابقة",
+      "Previous %"
+    ],
+    "stage": [
+      "مرحلة الاستحقاق",
+      "Payment stage"
+    ],
+    "quantity": [
+      "الكمية والوحدة",
+      "Quantity & unit"
+    ],
+    "count": [
+      "العدد",
+      "Count"
+    ],
+    "previous": [
+      "السابق",
+      "Previous"
+    ],
+    "current": [
+      "الحالي",
+      "Current"
+    ],
+    "cumulative": [
+      "التراكمي",
+      "Cumulative"
+    ],
+    "last_current": [
+      "المستخلص السابق فقط",
+      "Last certificate only"
+    ],
+    "description": [
+      "الأعمال",
+      "Description"
+    ],
+    "width": [
+      "العرض",
+      "Width"
+    ],
+    "height": [
+      "الارتفاع",
+      "Height"
+    ],
+    "actual_area": [
+      "مساحة فعلية",
+      "Actual area"
+    ],
+    "billed_quantity": [
+      "الكمية المحاسبية",
+      "Billed quantity"
+    ],
+    "agreed_amount": [
+      "القيمة المتفق عليها",
+      "Agreed amount"
+    ],
+    "note": [
+      "ملاحظات",
+      "Notes"
+    ],
+    "label": [
+      "البيان",
+      "Description"
+    ],
+    "basis": [
+      "أساس الحساب",
+      "Calculation basis"
+    ],
+    "received_date": [
+      "التاريخ",
+      "Date"
+    ],
+    "reference": [
+      "التفاصيل",
+      "Details"
+    ],
+    "method": [
+      "الطريقة",
+      "Method"
+    ],
+    "status": [
+      "الحالة",
+      "Status"
+    ],
+    "amount": [
+      "المبلغ",
+      "Amount"
+    ],
+    "receipts": [
+      "الدفعات",
+      "Payment details"
+    ],
+    "advance_receipts": [
+      "دفعة مقدمة",
+      "Advance payment"
+    ],
+    "advance_recovery": [
+      "استرداد الدفعة المقدمة",
+      "Advance recovery"
+    ],
+    "ordinary_collections": [
+      "التحصيلات",
+      "Collections"
+    ],
+    "reversed_advance_recovery": [
+      "رد الاسترداد",
+      "Reversed recovery"
+    ],
+    "vat": [
+      "ضريبة القيمة المضافة",
+      "VAT"
+    ],
+    "other": [
+      "تسوية",
+      "Adjustment"
+    ],
+    "works_insurance": [
+      "تأمين أعمال",
+      "Retention"
+    ],
+    "final_insurance": [
+      "تأمين نهائي",
+      "Final retention"
+    ],
+    "social_insurance": [
+      "التأمينات الاجتماعية",
+      "Social insurance"
+    ],
+    "signers": [
+      "التوقيعات",
+      "Signatures"
+    ],
+    "stamp": [
+      "ختم الشركة",
+      "Company stamp"
+    ],
+    "company": [
+      "بيانات الشركة",
+      "Company identity"
+    ],
+    "contractor": [
+      "شعار المقاول",
+      "Contractor logo"
+    ],
+    "consultant": [
+      "شعار الاستشاري",
+      "Consultant logo"
+    ],
+    "client": [
+      "شعار العميل",
+      "Client logo"
+    ],
+    "projectLogo": [
+      "شعار المشروع",
+      "Project logo"
+    ],
+    "qr": [
+      "رمز التحقق",
+      "Verification QR"
+    ],
+    "website": [
+      "الموقع الإلكتروني",
+      "Website"
+    ],
+    "pages": [
+      "ترقيم الصفحات",
+      "Page numbers"
+    ],
+    "software": [
+      "إصدار التطبيق",
+      "App version"
+    ],
+    "document": [
+      "مرجع المستند",
+      "Document reference"
+    ],
+    "prepared": [
+      "إعداد وتاريخ الطباعة",
+      "Prepared by & time"
+    ],
+    "position": [
+      "الموقف التنفيذي",
+      "Financial position"
+    ],
+    "stages": [
+      "جدول مراحل العقد",
+      "Contract stages"
+    ],
+    "words": [
+      "المبلغ بالحروف",
+      "Amount in words"
+    ],
+    "balances": [
+      "تسوية الرصيد",
+      "Balance reconciliation"
+    ],
+    "holds": [
+      "المحتجزات",
+      "Retention balances"
+    ],
+    "contract": [
+      "بيانات التعاقد",
+      "Contract data"
+    ],
+    "letter": [
+      "خطاب تقديم المستخلص",
+      "Payment Certificate Submission Letter"
+    ]
+  },
+  "groups": [
+    "work_type",
+    "work_item",
+    "building_unit",
+    "floor_apartment",
+    "unit",
+    "rate",
+    "current_progress",
+    "cumulative_progress",
+    "stage"
+  ],
+  "sets": {
+    "sections": [
+      "cover",
+      "letter",
+      "finance",
+      "summary",
+      "detail",
+      "support",
+      "approvals"
+    ],
+    "header": [
+      "project",
+      "customer",
+      "location",
+      "contract_ref",
+      "contract_date",
+      "period",
+      "project_code",
+      "customer_code",
+      "customer_project_code",
+      "previous_ref",
+      "payment_due",
+      "site",
+      "attention",
+      "address",
+      "tax_no",
+      "registration",
+      "collection_cutoff",
+      "payment_details_through",
+      "title",
+      "notes",
+      "revision",
+      "currency"
+    ],
+    "cover": [
+      "work_type",
+      "quantity",
+      "rate",
+      "current_progress",
+      "current",
+      "stage",
+      "work_item",
+      "building_unit",
+      "floor_apartment",
+      "cumulative_progress",
+      "count"
+    ],
+    "summary": [
+      "work_type",
+      "work_item",
+      "building_unit",
+      "floor_apartment",
+      "quantity",
+      "count",
+      "rate",
+      "current_progress",
+      "cumulative_progress",
+      "stage",
+      "previous",
+      "current",
+      "cumulative"
+    ],
+    "finance": [
+      "label",
+      "basis",
+      "previous",
+      "current",
+      "cumulative"
+    ],
+    "detail": [
+      "work_item",
+      "description",
+      "stage",
+      "width",
+      "height",
+      "count",
+      "actual_area",
+      "billed_quantity",
+      "unit",
+      "rate",
+      "agreed_amount",
+      "previous_progress",
+      "current_progress",
+      "cumulative_progress",
+      "last_current",
+      "previous",
+      "current",
+      "cumulative",
+      "note"
+    ],
+    "receipts": [
+      "received_date",
+      "reference",
+      "method",
+      "status",
+      "amount"
+    ]
+  },
+  "flags": [
+    "company",
+    "contractor",
+    "client",
+    "projectLogo",
+    "consultant",
+    "qr",
+    "position",
+    "stages",
+    "balances",
+    "words",
+    "holds",
+    "signers",
+    "stamp",
+    "pages",
+    "document",
+    "website",
+    "prepared",
+    "software"
+  ],
+  "defaults": {
+    "coverGroups": [
+      "work_type",
+      "unit",
+      "rate",
+      "current_progress",
+      "stage"
+    ],
+    "summaryGroups": [
+      "work_type",
+      "work_item",
+      "building_unit",
+      "unit",
+      "rate",
+      "current_progress",
+      "stage"
+    ],
+    "consolidate": true,
+    "flags": {
+      "prepared": false,
+      "software": false
+    },
+    "accent": "#956f32",
+    "text": "#212326",
+    "line": "#c9cacc",
+    "head": "#e6e6e6",
+    "row": "#ffffff",
+    "total": "#f1f1f1",
+    "font": "Arial",
+    "size": 10,
+    "weight": 600,
+    "padding": 0.95,
+    "border": 0.18,
+    "logoHeight": 15,
+    "logoWidth": 34,
+    "hideZeros": true,
+    "stageBelow": true,
+    "stageDisplay": "both",
+    "stagePeriod": "current",
+    "showStageNotes": false,
+    "zeroStages": true,
+    "stageHistory": false,
+    "stageHistoryCount": false,
+    "letter": {
+      "language": "report",
+      "size": 11,
+      "align": "start",
+      "signature": "end",
+      "stamp": false,
+      "bodyEn": "Dear {recipient},\n\nPlease find enclosed Payment Certificate No. {number} for {project}{contractClause}.\n\n{amounts}\n\nPlease review and approve this certificate and arrange payment of the net amount in accordance with the contract.\n\nYours faithfully,",
+      "bodyAr": "السادة / {recipient} المحترمون\nتحية طيبة وبعد،\n\nنرفق لسيادتكم مستخلص الأعمال رقم {number} عن مشروع {project}{contractClause}.\n\n{amounts}\n\nنرجو التكرم بمراجعة المستخلص واعتماده وصرف صافي المستحق وفقًا لشروط التعاقد.\nوتفضلوا بقبول فائق الاحترام والتقدير،",
+      "recipient": "",
+      "amounts": true
+    },
+    "coverStageDisplay": "both",
+    "detailStageDisplay": "both",
+    "stageHeader": {
+      "names": true,
+      "weights": true,
+      "rate": true,
+      "labels": true,
+      "units": true,
+      "period": true
+    }
+  },
+  "hidden": {
+    "finance": [
+      "basis"
+    ],
+    "cover": [
+      "count"
+    ],
+    "summary": [
+      "count"
+    ],
+    "header": [
+      "currency"
+    ],
+    "sections": [
+      "letter"
+    ]
+  },
+  "coverLabels": {
+    "work_type": [
+      "نوع الأعمال",
+      "Work type"
+    ],
+    "quantity": [
+      "الكمية",
+      "Quantity"
+    ],
+    "rate": [
+      "سعر الوحدة",
+      "Unit rate"
+    ],
+    "current_progress": [
+      "النسبة",
+      "Percentage"
+    ],
+    "current": [
+      "قيمة المستخلص",
+      "Certificate value"
+    ]
+  },
+  "stageModes": {
+    "count": [
+      "عدد القطع",
+      "Completed count"
+    ],
+    "measured": [
+      "الكمية المقاسة",
+      "Measured quantity"
+    ],
+    "value": [
+      "القيمة",
+      "Certified value"
+    ],
+    "both": [
+      "الكمية المقاسة والقيمة",
+      "Measured quantity and value"
+    ],
+    "countValue": [
+      "العدد والقيمة",
+      "Count and value"
+    ]
+  }
+}

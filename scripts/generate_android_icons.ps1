@@ -28,10 +28,14 @@ try {
     $directory = Join-Path $resourceRoot ("mipmap-" + $density[0])
     Write-LauncherImage (Join-Path $directory "ic_launcher.png") $density[1] 0.78 $false $false
     Write-LauncherImage (Join-Path $directory "ic_launcher_round.png") $density[1] 0.70 $false $true
-    # Android adaptive foregrounds are 108 dp. Keep the mark inside the 66 dp safe zone.
-    Write-LauncherImage (Join-Path $directory "ic_launcher_foreground.png") $density[2] (64.0 / 108.0) $true $false
+    # The EC mark reaches 56.2% of the image width from its centre diagonally.
+    # Keep even its corners inside the 66 dp circular adaptive-icon safe zone.
+    Write-LauncherImage (Join-Path $directory "ic_launcher_foreground.png") $density[2] (56.0 / 108.0) $true $false
   }
-  Write-LauncherImage (Join-Path $resourceRoot "mipmap-anydpi-v26\ic_launcher_foreground.png") 432 (64.0 / 108.0) $true $false
+  # anydpi is for the adaptive XML wrappers. A raster at that qualifier
+  # shadows every correctly scaled foreground on Android 8+ launchers.
+  $obsolete = Join-Path $resourceRoot "mipmap-anydpi-v26\ic_launcher_foreground.png"
+  if (Test-Path -LiteralPath $obsolete -PathType Leaf) { Remove-Item -LiteralPath $obsolete }
   [System.IO.File]::WriteAllText((Join-Path $resourceRoot "values\ic_launcher_background.xml"), '<?xml version="1.0" encoding="utf-8"?><resources><color name="ic_launcher_background">#F3F6F5</color></resources>', (New-Object System.Text.UTF8Encoding($false)))
 } finally { $source.Dispose() }
 Write-Output "Generated density-specific legacy and adaptive Easy Commercial launcher icons."

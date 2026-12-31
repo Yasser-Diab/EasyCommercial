@@ -13,10 +13,13 @@ function stageImport(database, row, body, user) {
   if (row.status !== "draft") fail(409, "Select an editable draft");
   const source = body.rows;
   if (!Array.isArray(source) || !source.length || source.length > 2500) fail(400, "Provide up to 2,500 input rows");
+  const plan=row.rules_version&&!parse(row.header_json)?.direct_only?
+    require('./certificate-projects.cjs').getProfile(database,row.project_id,undefined,row.rules_version).settings.payment_stages:null;
+  const stageKeys=plan?.enabled?plan.stages.map(s=>'stage_'+s.id):[];
   const mapping = {};
-  for (const key of IMPORT_FIELDS) {
+  for (const key of [...IMPORT_FIELDS,...stageKeys]) {
     const supplied = body.mapping?.[key];
-    if (typeof supplied === "number" && Number.isInteger(supplied) && supplied >= 0 && supplied < 200)
+    if (typeof supplied === "number" && Number.isInteger(supplied) && supplied >= 0 && supplied < (stageKeys.length?200+stageKeys.length:200))
       mapping[key] = supplied;
     else if (typeof supplied === "string" && supplied.trim()) mapping[key] = str(supplied, 150);
     else if (!body.mapping && typeof source[0] === "object" && !Array.isArray(source[0])) mapping[key] = key;
@@ -25,8 +28,10 @@ function stageImport(database, row, body, user) {
   const externalId = str(body.source_id, 200);
   const amountType = ["previous","current","cumulative"].includes(body.amount_type) ? body.amount_type : null;
   const fixed = {quantity_unit:str(body.quantity_unit),dimension_unit:str(body.dimension_unit),default_mode:str(body.default_mode)};
+  const progressType=['cumulative','incremental'].includes(body.progress_type)?body.progress_type:undefined;
   const fingerprint = hash({source,mapping,label,externalId,amountType,fixed});
-  const batchId = hash({revision_id:row.id,fingerprint});
+  // Choosing a different basis must not change the work's identity.
+  const batchId = hash({revision_id:row.id,fingerprint,progressType});
   const locations = projectLocations(database,row.project_id);
   const entries = [];
   let skipped = 0;
@@ -46,7 +51,7 @@ function stageImport(database, row, body, user) {
       return candidate && [item.label,item.name,item.code].some((value) => lookup(value) === candidate);
     });
     const problems = [];
-    for (const field of NUMERIC_FIELDS) {
+    for (const field of [...NUMERIC_FIELDS,...stageKeys]) {
       if (mapped[field] !== undefined && decimal(mapped[field]) === null) problems.push({field,message:"Enter a valid number"});
     }
     if (mapped.location && selected.length !== 1)
@@ -57,13 +62,19 @@ function stageImport(database, row, body, user) {
       dimension_unit:mapped.dimension_unit || fixed.dimension_unit,unit:mapped.unit || fixed.quantity_unit,
       source:label};
     delete line.amount;
+    if(stageKeys.length&&mode!=='adjustment'){
+      if(mapped.progress!=null||mapped.amount!=null)fail(400,'Map payment stage quantities instead of a direct claim');
+      line.stage_quantities=Object.fromEntries(stageKeys.filter(k=>mapped[k]!=null).map(k=>[k.slice(6),mapped[k]]));
+      for(const k of stageKeys)delete line[k];
+    }
+    if(mapped.progress!=null)line.recognition=progressType??'cumulative';
     if (mapped.amount !== undefined) {
       if (!amountType) problems.push({field:"amount",message:"Identify the source amount as prior, current or cumulative"});
       else if (amountType === "previous") problems.push({field:"amount",message:"Prior values must come from an issued baseline"});
       else if (mode === "lump") {
         line.recognition = amountType === "cumulative" ? "cumulative" : "incremental";
         line.claim_amount = mapped.amount;
-      } else if (amountType === "cumulative") {
+      } else if (amountType === "cumulative" && !progressType) {
         line.recognition = "cumulative";
       }
     }
@@ -76,7 +87,7 @@ function stageImport(database, row, body, user) {
   }
   database.run(`INSERT OR IGNORE INTO cert_import_batches
     (id,revision_id,user_id,source_label,mapping_json,source_json) VALUES (?,?,?,?,?,?)`,
-  [batchId,row.id,user.id,label,encode({mapping,amount_type:amountType,source_id:externalId,fixed}),encode({entries,source,skipped})]);
+  [batchId,row.id,user.id,label,encode({mapping,amount_type:amountType,progress_type:progressType,source_id:externalId,fixed}),encode({entries,source,skipped})]);
   return {batch_id:batchId,rows:entries,recognized:entries.length,skipped,
     unresolved:entries.filter(({validation}) => validation.length).length};
 }
@@ -109,7 +120,8 @@ function commitImport(database, row, body, access) {
       positions.set(line.identity,lines.length);
       lines.push(line);
     } else if (replacements.has(entry.id)) {
-      lines[position] = {...lines[position],...line,id:lines[position].id};
+      lines[position] = {...lines[position],...line,id:lines[position].id,
+        ...(line.stage_quantities?{stage_quantities:{...lines[position].stage_quantities,...line.stage_quantities}}:{})};
     }
   }
   const updated = saveDraft(database,row,{version:body.version,lines},access.user,access);

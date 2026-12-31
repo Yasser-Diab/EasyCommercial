@@ -10,7 +10,7 @@ function normalize(value){
   if(!paper)invalid('Choose a supported paper size');
   const orientation=value.orientation==='landscape'?'landscape':'portrait';
   const number=(input,min,max)=>{const n=Number(input);if(!Number.isFinite(n)||n<min||n>max)invalid('Paper size or margins are outside the supported range');return Math.round(n*100)/100;};
-  const base=paper==='Custom'?[number(value.width,80,1200),number(value.height,80,1200)]:sizes[paper];
+  const base=paper==='Custom'?[number(value.width,20,1200),number(value.height,20,1200)]:sizes[paper];
   const [width,height]=orientation==='landscape'?[Math.max(...base),Math.min(...base)]:[Math.min(...base),Math.max(...base)];
   const margins=Object.fromEntries(['top','right','bottom','left'].map(key=>[key,number(value.margins?.[key]??12,0,200)]));
   if(width-margins.left-margins.right<40||height-margins.top-margins.bottom<40)invalid('Margins must leave at least 40 mm of usable page space');

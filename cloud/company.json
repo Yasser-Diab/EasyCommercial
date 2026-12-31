@@ -1,0 +1,45 @@
+{
+  "name": "ec-company-store",
+  "account_id": "b66ed1366e699f6a4945ee5bd301219d",
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_date": "2026-12-28",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "main": "import.mjs",
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.02,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "COMPANIES",
+        "class_name": "Company"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Company"
+      ]
+    }
+  ],
+  "vars": {
+    "SCHEMA_SHA": "87ce168da85d36f0db88592d2425444177aef3090506ef1788c602bb9844c0b7",
+    "SNAPSHOT_SHA": "d09f2ad2d77f1e5522b595d33cb3618787bf11111a8c51e3c14d8d5039085d24",
+    "DAY_BUDGET": "74000",
+    "IMPORT_WINDOW": "2026-12-28"
+  }
+}

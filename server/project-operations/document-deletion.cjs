@@ -18,14 +18,15 @@ function deleteDocumentEverywhere(db,document,user){
     if(document.document_type==='invoice'&&projects.some(project=>!/^موقوف$|^on hold$|^paused$|^inactive$/i.test(parse(project.details,{}).status||'')))
       fail(409,'Set the project status to موقوف before deleting its invoice');
   }
-  const items=db.all(`SELECT id,project_id FROM ops_items WHERE source_document_id=? OR source_line_id IN
-    (SELECT id FROM work_items WHERE document_id=?)`,[document.id,document.id]);
+  const items=db.all(`WITH RECURSIVE affected(id) AS(SELECT id FROM ops_items WHERE source_document_id=? OR source_line_id IN
+    (SELECT id FROM work_items WHERE document_id=?) UNION SELECT i.id FROM ops_items i JOIN affected a ON i.appendix_origin_item_id=a.id)
+    SELECT i.id,i.project_id FROM ops_items i JOIN affected a ON a.id=i.id`,[document.id,document.id]);
   const ids=encode(items.map(item=>item.id));
   const changes=db.all('SELECT id,adjustment_id FROM ops_changes WHERE item_id IN (SELECT value FROM json_each(?))',[ids]);
   const adjustments=[...new Set(changes.map(change=>change.adjustment_id).filter(Boolean))];
   const orderRows=db.all('SELECT id,order_id FROM ops_order_items WHERE item_id IN (SELECT value FROM json_each(?))',[ids]);
   const rowIds=encode(orderRows.map(row=>row.id)),orderIds=[...new Set([...orderRows.map(row=>row.order_id),
-    ...db.all('SELECT id FROM ops_orders WHERE source_document_id=?',[document.id]).map(row=>row.id)])];
+    ...db.all('SELECT id FROM ops_orders WHERE source_document_id=?',[document.id]).map(row=>row.id)])].sort((a,b)=>b-a);
   db.run('DELETE FROM ops_load_lines WHERE order_item_id IN (SELECT value FROM json_each(?))',[rowIds]);
   db.run('DELETE FROM ops_load_parts WHERE order_item_id IN (SELECT value FROM json_each(?))',[rowIds]);
   db.run('DELETE FROM ops_order_items WHERE id IN (SELECT value FROM json_each(?))',[rowIds]);
@@ -37,7 +38,7 @@ function deleteDocumentEverywhere(db,document,user){
     }
 
     db.run('DELETE FROM ops_loads WHERE order_id=? AND NOT EXISTS(SELECT 1 FROM ops_load_lines l WHERE l.load_id=ops_loads.id) AND NOT EXISTS(SELECT 1 FROM ops_load_parts p WHERE p.load_id=ops_loads.id)',[orderId]);
-    db.run('DELETE FROM ops_orders WHERE id=? AND NOT EXISTS(SELECT 1 FROM ops_order_items i WHERE i.order_id=ops_orders.id)',[orderId]);
+    db.run('DELETE FROM ops_orders WHERE id=? AND NOT EXISTS(SELECT 1 FROM ops_order_items i WHERE i.order_id=ops_orders.id) AND NOT EXISTS(SELECT 1 FROM ops_orders child WHERE child.parent_order_id=ops_orders.id)',[orderId]);
   }
   for(const loadId of loadIds)if(!db.get('SELECT 1 FROM ops_loads WHERE id=?',[loadId])){db.run("DELETE FROM document_edit_history WHERE kind='delivery' AND document_id=?",[loadId]);db.run("DELETE FROM document_edit_locks WHERE kind='delivery' AND document_id=?",[loadId]);}
   for(const orderId of orderIds)if(!db.get('SELECT 1 FROM ops_orders WHERE id=?',[orderId])){db.run("DELETE FROM document_edit_history WHERE kind IN('order','installation') AND document_id=?",[orderId]);db.run("DELETE FROM document_edit_locks WHERE kind IN('order','installation') AND document_id=?",[orderId]);}

@@ -1,5 +1,6 @@
 const originalCatalogue = require("./catalogue.json");
-const catalogue={...originalCatalogue,categories:[...originalCatalogue.categories,require('./maintenance.cjs').category]};
+const systems=require('./operating-systems.cjs');
+const catalogue={...originalCatalogue,categories:[...originalCatalogue.categories.map(systems.extend),require('./maintenance.cjs').category,...systems.categories]};
 const {date, encode, fail, parse, str} = require("../certificate-access.cjs");
 
 const directions = ["right","left","top","bottom"];
@@ -7,11 +8,13 @@ const approvalParts = ["measurement","profile","glass","accessories","finish","d
 const panels = ["sliding","hinged","fixed","other","items","screens"];
 const labels={screen:"السلك",screen_type:"نوع السلك",screen_material:"خامة السلك",screen_configuration:"تفصيلة السلك",
   coating_direction:"اتجاه العاكس",viewing:"تحديد اليمين والشمال من",glass_thickness:"سمك الزجاج (مم)",profile:"نوع القطاع",
-  infill:"تكوين الزجاج / الحشو",lock_right:"التسكيك يمين",lock_left:"التسكيك شمال",
+  infill:"تكوين الزجاج / الحشو",lock:"تسكيك الضلفة",lock_right:"التسكيك يمين",lock_left:"التسكيك شمال",
   hinge_side:"جهة المفصلات / اتجاه الفتح",opening_direction:"الفتح للداخل / للخارج",
   layers:"عدد طبقات الزجاج",spacer_thickness:"سمك فاصل الزجاج (مم)",cavity:"نوع الغاز / التجويف",perimeter:"البرور"};
-const named=(field)=>({...field,...(labels[field.key]?{ar:labels[field.key]}:{}),
+const named=(field)=>({...field,...({mounting:{ar:'تثبيت القاعدة',en:'Base fixation'},handrail_profile:{ar:'نوع المسكة العلوية',en:'Top rail type'}}[field.key]||{}),...(labels[field.key]?{ar:labels[field.key]}:{}),
+  ...(field.key==='lock'?{en:'Leaf lock'}:{}),
   ...(field.key==='opening_direction'?{options:['Inward','Outward']}:{}),
+  ...(field.key==='fixed_position'?{options:['Upper','Lower','Right','Left','Both sides','Upper and right','Upper and left','Upper and both sides','Upper and lower']}:{}),
   ...({vent_opening:{ar:"شفاط",en:"Vent"},vent_position:{ar:"مكان الشفاط",en:"Vent position",options:["Right","Left","Centre","In leaf"]},
     vent_width:{populatedOnly:true},vent_height:{populatedOnly:true},vent_direction:{populatedOnly:true}}[field.key]||{})});
 const common = catalogue.common.filter(({key}) => !["item_code","project_code","customer_code","system","area","production_ref"].includes(key)).map(named);
@@ -31,14 +34,14 @@ const tagsByCategory = {
 const conditional = {
   windows:{
     hinge_side:"hinged", opening_direction:"hinged tilt", hinge:"hinged", tracks:"sliding", slide_direction:"sliding",
-    roller:"sliding", lock_right:"sliding", lock_left:"sliding", central_lock_handle:"sliding",
+    roller:"sliding", lock_right:"side_lock", lock_left:"side_lock", lock:"hinged tilt sliding", sided_locks:"hinged tilt", central_lock_handle:"sliding",
     tilt_mode:"tilt", tilt_fixed:"tilt", tilt_arm:"tilt", tilt_arm_45:"tilt", tilt_hinges:"tilt",
     interlock_right:"sliding", interlock_right_mm:"sliding", interlock_left:"sliding", interlock_left_mm:"sliding",
     fixed_position:"fixed fixed_panel",top_fixed_height:"fixed fixed_panel",bottom_fixed_height:"fixed fixed_panel",vent_position:"fixed fixed_panel",
   },
   doors:{
     active_leaf:"hinged sliding",hinge_side:"hinged",opening_angle:"hinged",hinge:"hinged",closer:"hinged",
-    lock_right:"sliding",lock_left:"sliding",central_lock_handle:"sliding",
+    lock_right:"side_lock",lock_left:"side_lock",lock:"hinged tilt sliding pivot",sided_locks:"hinged tilt pivot",central_lock_handle:"sliding",
     motor:"automatic",panic_bar:"panic",escape_direction:"panic fire",fire_seal:"fire",fire_rating:"fire",
   },
   curtain_walls:{cap:"capped",cap_size:"capped",spider:"point",structural_silicone:"structural"},
@@ -51,6 +54,7 @@ const conditional = {
   maintenance:{service_component:'factory',screen_material:'flyscreen',glass_type:'glass',infill:'glass',glass_thickness:'glass'},
 };
 const dependencies = {
+  doors:{screen_type:'screen',screen_material:'screen',screen_configuration:'screen'},
   windows:{screen_type:"screen",screen_material:"screen",screen_configuration:"screen",
     georgian_configuration:"georgian",vent_position:"vent_opening",vent_size:"vent_opening",vent_width:"vent_opening",vent_height:"vent_opening",vent_direction:"vent_opening"},
   curtain_walls:{opening_type:"opening_unit"},
@@ -68,8 +72,9 @@ const panelMeasurements=[
   {key:'leaf_height_mm',ar:'ارتفاع الضلفة المتحركة (مم)',en:'Operable leaf height (mm)',type:'number',panelBasis:'Operable leaf'},
 ];
 const slidingLocks=[
-  {key:"lock_right",en:"Right lock",ar:"التسكيك يمين",minLeaves:2,type:"text"},
-  {key:"lock_left",en:"Left lock",ar:"التسكيك شمال",minLeaves:2,type:"text"},
+  {key:"sided_locks",en:"Specify right / left locks",ar:"تحديد تسكيك يمين / شمال",type:"boolean"},
+  {key:"lock_right",en:"Right lock",ar:"التسكيك يمين",type:"text"},
+  {key:"lock_left",en:"Left lock",ar:"التسكيك شمال",type:"text"},
   {key:"central_lock_handle",en:"Central locking handle type",ar:"نوع يد القفل الوسطى",minLeaves:3,type:"text"},
 ];
 const coating={key:"coating_direction",en:"Reflective coating direction",ar:"اتجاه العاكس",type:"text",options:["للخارج","للداخل","داخل الكتلة"]};
@@ -78,8 +83,13 @@ const glassType={key:"glass_type",en:"Glass type",ar:"نوع الزجاج",type:
   options:["Float","Tempered","Heat-strengthened","Laminated","Low-E","Reflective","Tinted","Low-iron","Fire-rated","Acoustic","Switchable"]};
 const glassCompositionKeys=new Set(["layers","outside_glass","outside_thickness","spacer_thickness","cavity","inside_glass","inside_thickness","interlayer"]);
 const glassCompositionFields=categories.get("glass").fields.filter(({key})=>glassCompositionKeys.has(key));
-const categoryFields=(kind)=>[...(categories.get(kind)?.fields||[]).filter(({key})=>!["coating_direction","glass_type","interlock_right","interlock_left"].includes(key)).map(named),
-  ...(kind==="doors"?doorExtras:[]),...(openings.has(kind)?trimFields:[]),...(kind==="windows"?[{key:"vent_size",ar:"مقاس الشفاط (مم)",en:"Vent size (mm)",type:"text"}]:[]),...(openings.has(kind)?[...slidingLocks,
+const meshFields=categories.get('windows').fields.filter(f=>['screen','screen_type','screen_material','screen_configuration'].includes(f.key)).map(f=>f.key==='screen'?{...named(f),options:['لا','Fixed','Sliding','Inset hinged leaf']}:named(f));
+const categoryFields=(kind)=>[...(openings.has(kind)?meshFields:[]),
+  ...(kind==='railings'?[{key:'has_top_rail',type:'boolean',ar:'مسكة علوية',en:'Top rail'}]:[]),
+  ...(categories.get(kind)?.fields||[]).filter(({key})=>!(openings.has(kind)&&meshFields.some(f=>f.key===key))&&!["coating_direction","glass_type","interlock_right","interlock_left"].includes(key)).map(named),
+  ...(kind==='louvers'?systems.shutterFields.map(field=>({...field,shutterOnly:true})):[]),
+  ...(kind==='doors'?[{key:'opening_direction',ar:'الفتح للداخل / للخارج',en:'Opening direction',options:['Inward','Outward']},{key:'fixed_position',ar:'موضع الثوابت',en:'Fixed panel arrangement',options:['Upper','Lower','Right','Left','Both sides']}]:[]),
+  ...(kind==="windows"?[{key:"lock",en:"Leaf lock",ar:"تسكيك الضلفة",type:"text"}]:[]),...(kind==="doors"?doorExtras:[]),...(openings.has(kind)?trimFields:[]),...(kind==="windows"?[{key:"vent_size",ar:"مقاس الشفاط (مم)",en:"Vent size (mm)",type:"text"}]:[]),...(openings.has(kind)?[...slidingLocks,
     {key:"frames_per_opening",ar:"عدد الحلوق لكل فتحة",en:"Frames per opening",type:"number"}]:[]),
   ...(glassCategories.has(kind)?[glassType]:[]),
   ...(glassCategories.has(kind)&&kind!=="windows"?[{key:"glazing",en:"Glazing",ar:"نوع التزجيج",type:"text",options:["Single","Double","Triple"]}]:[]),
@@ -104,7 +114,7 @@ function configuration(db, category, id) {
   if (!stored) fail(400,"Select a configuration from the selected category");
   const seed=categories.get(category)?.systems.find(system=>system.id===id);
   const defaults=seedsById.get(id);
-  return {...stored,ar:seed?.ar||stored.ar,tags:[...new Set([...parse(stored.tags,[]),...(defaults?.tags||[])])],fields:parse(stored.fields,[])};
+  return {...stored,ar:seed?.ar||stored.ar,en:seed?.en||stored.en,defaults:defaults?.defaults||{},tags:[...new Set([...parse(stored.tags,[]),...(defaults?.tags||[])])],fields:parse(stored.fields,[])};
 }
 
 function openingDefaults(category,input={}){
@@ -113,6 +123,7 @@ function openingDefaults(category,input={}){
 
 function fieldsFor(category, system, data = {}, includePopulated = false) {
   const tags = new Set(system?.tags || []);
+  if(data.sided_locks===true||tags.has("sliding")&&Number(data.leaves)>=2)tags.add("side_lock");
   if(category==='maintenance'&&data.maintenance_mode==='Factory')tags.add('factory');
   if (Number(data.fixed_panels)>0) tags.add("fixed_panel");
   if(Number(data.top_fixed_height)>0||Number(data.bottom_fixed_height)>0||/upper|lower|علوي|سفلي/i.test(data.tilt_fixed||""))tags.add("fixed_panel");
@@ -120,7 +131,9 @@ function fieldsFor(category, system, data = {}, includePopulated = false) {
   if (/laminat|مصفح|رقائقي/i.test(data.glass_type||"")) tags.add("laminated");
   const specific = [...categoryFields(category),...(system?.fields||[])];
   return [...common,...specific].filter((field)=>{
-    if(category==='maintenance'&&categories.get(category).hidden_common.includes(field.key)&&!specific.includes(field))return false;
+    if(categories.get(category)?.hidden_common?.includes(field.key)&&!specific.includes(field))return false;
+    if(category==='railings'&&data.has_top_rail===false&&['handrail_profile','handrail_shape'].includes(field.key))return false;
+    if(field.shutterOnly&&!tags.has('roller_shutter')||!systems.visible(field,data))return false;
     if((field.requiresFixed||field.panelBasis)&&!(tags.has('fixed_panel')||tags.has('fixed')))return false;
     if(field.panelBasis&&data.panel_measurement_basis!==field.panelBasis)return false;
     if(trimFields.some(item=>item.key===field.key)&&(!Array.isArray(data.perimeter)||!data.perimeter.length))return false;
@@ -140,7 +153,7 @@ function catalogueForClient(db) {
     categories:catalogue.categories.map((category)=>({
       ...category,fields:categoryFields(category.id),
       systems:systems.filter((s)=>s.category===category.id).map((s)=>({
-        ...category.systems.find((entry)=>entry.id===s.id), ...s, ar:category.systems.find(entry=>entry.id===s.id)?.ar||s.ar,
+        ...category.systems.find((entry)=>entry.id===s.id), ...s, ar:category.systems.find(entry=>entry.id===s.id)?.ar||s.ar,en:category.systems.find(entry=>entry.id===s.id)?.en||s.en,
         tags:configuration(db,category.id,s.id).tags,fields:parse(s.fields,[]),
       })),
     })),
@@ -172,13 +185,13 @@ function cleanFrame(frame) {
   return {sides, status:frame.status};
 }
 
-function cleanTechnical(db, category, system, input = {}, nested = false) {
-  input=openingDefaults(category,require('./customer-defaults.cjs').normalizeLocks(input));
+function cleanTechnical(db, category, system, input = {}, nested = false, projectId=null) {
+  input=openingDefaults(category,{...system?.defaults,...require('./customer-defaults.cjs').normalizeLocks(input)});
   if(category==='maintenance'&&!['On site','Factory'].includes(input.maintenance_mode))fail(400,'Select on-site or factory maintenance');
   const result = {};
   for (const {key,type,en} of fieldsFor(category,system,input)) {
     if (input[key] == null || input[key] === "") continue;
-    if (type === "number") result[key] = number(input[key],en,{integer:counts.has(key)});
+    if (type === "number") result[key] = number(input[key],en,{integer:counts.has(key)&&!(category==='accessories'&&key==='quantity')});
     else if (type === "date") result[key] = date(input[key],true);
     else if (type === "boolean") {
       if (typeof input[key] !== "boolean") fail(400,"Select yes or no for " + en);
@@ -196,6 +209,13 @@ function cleanTechnical(db, category, system, input = {}, nested = false) {
     if (frame) result.subframe = frame;
     if (typeof input.rubber_bar==="boolean") result.rubber_bar = input.rubber_bar;
   }
+  if(!nested){
+    if(input.product_kind)result.product_kind=input.product_kind;
+    if(input.hd_selection)result.hd_selection=input.hd_selection;
+    if(category==='flyscreens'&&!result.product_kind)result.product_kind='flyscreen';
+    if(openings.has(category)&&['لا','None','No'].includes(result.screen))delete result.screen_leaves;
+    require('../integrations/hendasa/products.cjs').validate(db,projectId,category,system,result);
+  }
   if (result.coating_direction)
     result.coating_direction=({"Inside":"للداخل","Outside":"للخارج","Inward":"للداخل","Outward":"للخارج","Inside cavity":"داخل الكتلة",
       "من الداخل":"للداخل","من الخارج":"للخارج"})[result.coating_direction]||result.coating_direction;
@@ -206,6 +226,7 @@ function cleanTechnical(db, category, system, input = {}, nested = false) {
   if (input.panel_counts && typeof input.panel_counts === "object")
     result.panel_counts = Object.fromEntries(panels.filter((kind)=>input.panel_counts[kind] !== "" && input.panel_counts[kind] != null)
       .map((kind)=>[kind,number(input.panel_counts[kind],"panel count",{integer:true})]));
+  if(systems.isShutter(category,system))for(const key of ['remote_channels','remote_count','switch_count','receiver_count','hanger_count','guide_count','end_count'])if(result[key]!=null)result[key]=number(result[key],key,{integer:true,max:10000});
   for(const key of ["viewing","perimeter"])if(input[key]===null||input[key]==="")result[key]=null;
   return result;
 }
@@ -248,6 +269,8 @@ function perimeterDescription(value,locale) {
 }
 
 function loadingQuantities(category, system, technical, quantity) {
+  if(category==='flyscreens')return {screens:quantity};
+  if(systems.isShutter(category,system)||category==='accessories')return {items:quantity};
   if(category==='maintenance'){
     if(technical.maintenance_mode!=='Factory')return {};
     const kind={'Flyscreen leaf':'screens','Operable leaf':'other',Frame:'frames','Glass panel':'fixed','Complete opening':'items','Other item':'items'}[technical.service_component];
@@ -263,6 +286,7 @@ function loadingQuantities(category, system, technical, quantity) {
       ...(frames?{frames}:{}),...(screens?{screens}:{})});
   if (!openings.has(category)) return {items:quantity};
   const tags = new Set(system?.tags || []);
+
   const moving = ["sliding","hinged","other_panels"].filter((tag)=>tags.has(tag));
   if (moving.length>1 || (!moving.length && !tags.has("fixed")))
     fail(400,"Enter panel counts per opening for this configuration");

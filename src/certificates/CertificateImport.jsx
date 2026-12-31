@@ -3,7 +3,7 @@ import { GRID_COLUMNS } from "./CertificateGrid.jsx";
 import { Dialog, Field, Money, optionLabel, Problem, queryString, useResource } from "./shared.jsx";
 
 const importableKeys = new Set(["building_unit","floor_apartment","work_type","work_item","description","mode","width","height","dimension_unit","count","quantity","unit","rate","agreed_amount","progress","note"]);
-const mappings = GRID_COLUMNS.filter((item) => importableKeys.has(item.key));
+const baseMappings = GRID_COLUMNS.filter((item) => importableKeys.has(item.key));
 const amountField = { key: "amount", label: ["القيمة المسجلة", "Recorded amount"] };
 const locationField = { key: "location", label: ["اسم الموقع", "Location name"] };
 
@@ -29,12 +29,18 @@ function splitSource(value) {
 }
 
 export default function CertificateImport({ certificate, request, t, locale, onClose, onCommit, canImport, canAddLocation, locations, currency }) {
+  const plan=certificate.rule_settings?.payment_stages;
+  const mappings=plan?.enabled?[...baseMappings.filter(c=>c.key!=='progress'),...plan.stages.map(s=>{
+    const label=s.name+' · '+s.percent+'%';
+    return {key:'stage_'+s.id,label:[label,label]};
+  })]:baseMappings;
   const [source, setSource] = useState("measurements");
   const [sourceId, setSourceId] = useState("");
   const [pasted, setPasted] = useState("");
   const [fileRows, setFileRows] = useState(null);
   const [fileName, setFileName] = useState("");
   const [firstRowHeader, setFirstRowHeader] = useState(true);
+  const [progressType,setProgressType]=useState('cumulative');
   const [amountType, setAmountType] = useState("");
   const [quantityUnit, setQuantityUnit] = useState("");
   const [dimensionUnit, setDimensionUnit] = useState("");
@@ -96,9 +102,9 @@ export default function CertificateImport({ certificate, request, t, locale, onC
       let label = fileName || "Pasted measurements";
       if (source !== "measurements") {
         rows = (record?.lines || []).filter((line) => line.mode !== "adjustment").map((line) => ({
-          ...line, quantity: line.mode === "direct" ? 0 : undefined,
+          ...line,...(plan?.enabled?{progress:undefined,amount:undefined,...Object.fromEntries(plan.stages.map(s=>['stage_'+s.id,line.stage_quantities?.[s.id]||0]))}:{quantity: line.mode === "direct" ? 0 : undefined,
           count: ["area", "linear", "count"].includes(line.mode) ? 0 : undefined,
-          amount: line.mode === "lump" ? 0 : undefined, progress: undefined,
+          amount: line.mode === "lump" ? 0 : undefined, progress: undefined}),
         }));
         chosenMapping = Object.fromEntries([...mappings, locationField, amountField, { key: "identity" }].map(({ key }) => [key, key]));
         label = record?.label || source;
@@ -106,7 +112,7 @@ export default function CertificateImport({ certificate, request, t, locale, onC
       if (!rows.length) throw new Error(t("حدد مصدرًا يحتوي على بنود.", "Select a source containing work rows."));
       if (source === "measurements" && !Object.keys(chosenMapping).length) throw new Error(t("اربط حقول المستخلص بأعمدة المصدر أولًا.", "Map certificate fields to source columns first."));
       const result = await request(`/${certificate.id}/import/stage`, { method: "POST", body: {
-        rows, mapping: chosenMapping, source_label: label, source_id: record?.id ? `${source}:${record.id}` : undefined, amount_type: source === "measurements" ? amountType : "current",
+        rows, mapping: chosenMapping, source_label: label, progress_type:source==='measurements'&&!plan?.enabled?progressType:undefined, source_id: record?.id ? `${source}:${record.id}` : undefined, amount_type: source === "measurements" ? amountType : "current",
         quantity_unit: quantityUnit, dimension_unit: dimensionUnit, default_mode: defaultMode,
       } });
       setStage(result); setExcluded({}); setResolutions({}); setReplace({});
@@ -164,7 +170,11 @@ export default function CertificateImport({ certificate, request, t, locale, onC
         <div className="pc-form">
           <Field label={t("ملف قياسات (CSV أو TSV أو XLSX)", "Measurement file (CSV, TSV, or XLSX)")}><input type="file" accept=".csv,.tsv,.txt,.xlsx" onChange={(event) => handleFile(event.target.files?.[0])} /></Field>
           <label className="pc-check"><input type="checkbox" checked={firstRowHeader} onChange={(event) => { setFirstRowHeader(event.target.checked); setMapping({}); }} />{t("السطر الأول عناوين أعمدة", "First row contains headers")}</label>
-          <Field label={t("نوع القيمة المصدرية", "Source amount meaning")}><select value={amountType} onChange={(event) => setAmountType(event.target.value)}><option value="">{t("لا توجد قيمة مالية مصدرية", "No source financial value")}</option><option value="current">{t("قيمة الفترة", "Current period amount")}</option><option value="cumulative">{t("قيمة تراكمية", "Cumulative amount")}</option></select></Field>
+          {!plan?.enabled&&<Field label={t('أساس النسبة المدخلة','Progress basis')}><select value={progressType} onChange={e=>setProgressType(e.target.value)}>
+            <option value="cumulative">{t('إجمالي الإنجاز حتى تاريخه','Cumulative progress to date')}</option>
+            <option value="incremental">{t('الزيادة عن الفترة فقط','Increase this period')}</option>
+          </select></Field>}
+          {!plan?.enabled&&<Field label={t("نوع القيمة المصدرية", "Source amount meaning")}><select value={amountType} onChange={(event) => setAmountType(event.target.value)}><option value="">{t("لا توجد قيمة مالية مصدرية", "No source financial value")}</option><option value="current">{t("قيمة الفترة", "Current period amount")}</option><option value="cumulative">{t("قيمة تراكمية", "Cumulative amount")}</option></select></Field>}
           <Field label={t("وحدة الأبعاد الافتراضية", "Default dimension unit")}><select value={dimensionUnit} onChange={(event) => setDimensionUnit(event.target.value)}><option value="">—</option><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></select></Field>
           <Field label={t("وحدة الكمية الافتراضية", "Default quantity unit")}><input value={quantityUnit} dir="auto" onChange={(event) => setQuantityUnit(event.target.value)} /></Field>
           <Field label={t("طريقة الإدخال الافتراضية", "Default entry mode")}><select value={defaultMode} onChange={(event) => setDefaultMode(event.target.value)}><option value="">—</option><option value="area">{t("مساحة", "Measured area")}</option><option value="linear">{t("طول", "Measured linear")}</option><option value="direct">{t("كمية مباشرة", "Direct quantity")}</option><option value="count">{t("عدد", "Count")}</option><option value="lump">{t("مقطوعية", "Lump sum")}</option></select></Field>
@@ -176,8 +186,8 @@ export default function CertificateImport({ certificate, request, t, locale, onC
       <div><button type="submit" className="primary" disabled={busy}>{t("معاينة الربط", "Preview mapping")}</button></div>
     </form> : <div className="pc-stack">
       <div className="pc-toolbar"><span className="pc-chip">{t("بنود مقروءة", "Recognized rows")} <bdi>&nbsp;{stage.recognized ?? stagedRows.length}</bdi></span><span className="pc-chip">{t("صفوف فارغة متجاوزة", "Blank rows skipped")} <bdi>&nbsp;{stage.skipped ?? 0}</bdi></span></div>
-      <div className="pc-table-scroll"><table className="pc-table"><thead><tr><th>{t("البند", "Work row")}</th><th>{t("الموقع", "Location")}</th><th>{t("القيمة", "Amount")}</th><th>{t("المراجعة", "Review")}</th><th>{t("الاستبعاد", "Exclusion")}</th></tr></thead><tbody>{stagedRows.map(({ id, line, validation }, index) => <tr key={id}>
-        <td><bdi>{line?.description || line?.work_item || index + 1}</bdi></td><td><bdi>{line?.location || line?.location_id || "—"}</bdi></td><td><Money value={line?.claim_amount ?? line?.adjustment_amount} locale={locale} currency={currency} /></td>
+      <div className="pc-table-scroll"><table className="pc-table"><thead><tr><th>{t("البند", "Work row")}</th><th>{t("الموقع", "Location")}</th><th>{plan?.enabled?t("كميات المراحل","Stage quantities"):t("القيمة", "Amount")}</th><th>{t("المراجعة", "Review")}</th><th>{t("الاستبعاد", "Exclusion")}</th></tr></thead><tbody>{stagedRows.map(({ id, line, validation }, index) => <tr key={id}>
+        <td><bdi>{line?.description || line?.work_item || index + 1}</bdi></td><td><bdi>{line?.location || line?.location_id || "—"}</bdi></td><td>{plan?.enabled?plan.stages.map(s=><div key={s.id}>{s.name} · <bdi>{line?.stage_quantities?.[s.id]??'—'}</bdi></div>):<Money value={line?.claim_amount ?? line?.adjustment_amount} locale={locale} currency={currency} />}</td>
         <td><div className="pc-stack">{(validation || []).map((item, problemIndex) => <div className="pc-stack" key={problemIndex}>
           <span>{labelsByKey[item.field] && <strong>{t(...labelsByKey[item.field])} </strong>}{item.message || item}</span>
           {item.field === "location" ? <>

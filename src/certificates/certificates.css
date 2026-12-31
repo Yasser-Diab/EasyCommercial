@@ -152,3 +152,29 @@ body:has(.pc-grid-fullscreen) .chat-widget { display:none; }
   .pc-grid-scroll { max-block-size: 52vh; }
   .pc-grid-toolbar h3 { width: 100%; }
 }
+
+.pc-stage-definition{display:grid;grid-template-columns:minmax(9rem,1fr) minmax(5rem,.45fr) minmax(12rem,1.5fr) auto;gap:10px;align-items:end}
+.pc-stage-plan .pc-toolbar>input{flex:1 1 10rem;max-width:19rem}
+.pc-stage-cell{display:grid;justify-items:center;gap:2px;font-variant-numeric:tabular-nums}
+.pc-stage-cell small{font-size:11px;opacity:.8}
+.pc-stage-cell input[type=checkbox]{width:18px!important;height:18px!important;min-height:0!important;cursor:pointer}
+@media(max-width:800px){.pc-stage-definition{grid-template-columns:1fr minmax(7rem,.6fr)}}
+.pc-stage-review :is(small,strong){display:block;margin-block-start:.35rem}.pc-stage-review select{max-width:100%}.pc-stage-review th small{font-weight:400}
+
+/* Keep the UI language in charge of alignment even with a Latin code first.
+   Isolate numbers without changing the order of adjacent Arabic columns. */
+:is(.pc-workspace,.pc-dialog)[dir="rtl"] :is(.pc-field,.pc-combo) > label,
+:is(.pc-workspace,.pc-dialog)[dir="rtl"] :is(.pc-field,.pc-combo) :is(input:not([type=checkbox],[type=radio]),textarea,select),
+.pc-grid-section[dir="rtl"] .pc-grid td :is(.pc-grid-cell-value,[data-cell-editor]),
+.pc-grid-section[dir="rtl"] .pc-grid-suggestions [role=option],
+.pc-dialog[dir="rtl"] .pc-combo-options [role=option] { text-align:right; }
+.pc-grid-section[dir] .pc-grid-scroll, .pc-grid-section[dir] table.pc-grid { direction:inherit; }
+.pc-grid-section .pc-grid-cell-value[dir="ltr"], .pc-money { unicode-bidi:isolate; }
+.pc-workspace .pc-grid-cell-value, .pc-dialog .pc-grid-cell-value { line-height:1.45; }
+.pc-dialog[dir="rtl"] .pc-output-actions { direction:rtl; }
+@media(max-width:600px){
+  .pc-dialog:has(.pc-studio-frame) { max-inline-size:calc(100vw - 12px); grid-template-columns:minmax(0,1fr); }
+  .pc-studio-frame .pc-output-actions { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px; }
+  .pc-studio-frame .pc-output-actions button { min-block-size:44px; white-space:normal; padding:7px; justify-content:center; }
+  .pc-studio-frame .pc-output-actions .pc-chip { grid-column:1/-1;justify-self:start; }
+}

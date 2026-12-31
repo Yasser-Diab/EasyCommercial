@@ -1,3 +1,12 @@
+import SheetStrip, {fillCorner} from './sheet-strip.jsx';
+import {useUpdates,UpdateCenter,UpdateNotice} from './update-center.jsx';
+import {RecoveryScope,useRecovery} from './workspace-recovery.js'
+import {installInputFocus,confirmationFocus,restoreInputInteractivity,isEditableFocusTarget,focusIntent,available as focusAvailable} from './input-focus.js';
+import {filterRowsForColumn} from './table-tools.mjs';
+import {useUnsavedChanges,confirmDiscard,savedDraft,hasUnsavedWork} from './unsaved-changes.js';
+import {exportContext,exportFileOptions} from './project-export-folder.jsx';
+import {ChatAttachmentTray} from "./chat-media-editor.jsx";
+import CompanyLibrary from './company-library.jsx';
 import SettingsCategory from './settings-category.jsx';
 import SignatureSettings from './signature-directory.jsx';
 import React, {
@@ -14,6 +23,8 @@ import { createRoot } from "react-dom/client";
 import { createPortal, flushSync } from "react-dom";
 import ReportPreviewFrame from "./report-preview.jsx";
 import {useReportPageSetup} from "./report-page-setup.jsx";
+import ReportSigners from "./report-signers.jsx";
+import ReportStudio from "./report-studio.jsx";
 import ReportLogos from "./report-logos.jsx";
 import {SelectionStatus,TableSearchPanel as SmartTableSearchPanel} from "./table-tools.jsx";
 import {
@@ -24,6 +35,7 @@ import {
   Building2,
   Check,
   ClipboardList,
+  Camera,
   Cloud,
   Copy,
   CornerUpLeft,
@@ -96,24 +108,44 @@ import {
   loadManagerPayments,
   loadManagerSubscriptionConfig,
   loadManagerSubscriptionStatus,
-  renderManagerPayPalCheckout,
-} from "./manager-paypal-checkout.js";
+} from "./subscription-client.js";
+import {ManualApproval} from "./ManualApproval.jsx";
+
 import "./styles.css";
+import {useCardView} from './card-view.jsx'
+import {useDesktop,DesktopHeader,Taskbar,DesktopSessions,EntryRecovery,readLocal,saveLocal,docRef,routeId} from "./desktop.jsx";
+import {allowDraftNavigation,allowTaskClose} from "./unsaved-changes.js";
+import "./desktop.css";
 import "./workspace-theme.css";
+import {CardServices} from './card-output.jsx'
+import DocumentCards,{documentRef,RecordCard,StatementCards} from './document-cards.jsx'
+import {useWorkspaceTrail,WorkspaceSection} from './workspace-trail.jsx'
+import {WorkspaceCards,workspaceTitle,operationViews} from './workspace-cards.jsx';
+import {House as HomeIcon} from 'lucide-react';
 
 const APP_NAME = "EasyCommercial";
 const APP_SLOGAN = "Quotes · Invoices · Accounts · Payments";
 const LEGACY_APP_NAMES = ["Accounting Management", "Easy Commercial", APP_NAME];
+import variantMetadata from "../config/app-variants.json";
 const APP_VERSION =
   window.priceOfferDesktop?.installedVersion ||
   import.meta.env.VITE_APP_VERSION ||
-  "2.0.0";
+  variantMetadata.version;
 const APP_RELEASE_LABEL = APP_VERSION;
 const APP_DISPLAY_VERSION = APP_RELEASE_LABEL || APP_VERSION;
 const APP_MARK = "E.C";
 const APP_BYLINE = APP_SLOGAN;
 const DEFAULT_LOCAL_HOST = "192.168.137.1";
 const DEFAULT_LOCAL_PORT = 4181;
+import cloudTarget from '../electron/cloud-target.json';
+const cloudOrigin = import.meta.env.MODE==='cloud-trial' && ['127.0.0.1','localhost'].includes(location.hostname)
+  ? location.origin : cloudTarget.enabled ? cloudTarget.origin : '';
+import {installCloudTransport} from './cloud/transport.js';
+import {createCloudSession} from './cloud/session.js';
+const cloudSession=cloudOrigin?createCloudSession(cloudOrigin):null;
+const setCloudSession=cloudOrigin?installCloudTransport(cloudOrigin,cloudSession):null;
+const CloudEmployees=lazy(()=>import('./cloud/Employees.jsx'));
+const CloudPortal=lazy(()=>import('./cloud/CloudPortal.jsx'));
 const DEFAULT_API_BASE = `http://${DEFAULT_LOCAL_HOST}:${DEFAULT_LOCAL_PORT}`;
 const MANAGER_API_BASE = "https://manager.yasserdiab.site";
 const MANAGER_PUBLIC_URL = "https://manager.yasserdiab.site";
@@ -130,7 +162,7 @@ const UI_TRANSLATIONS = {
     "الدفعات": "Payments",
     "المقاولين": "Contractors",
     "الكميات المنتجة": "Produced Quantities",
-    "إدخال / تعديل": "Entry / Edit",
+    "ادخال جديد": "New Entry",
     "الإعدادات": "Settings",
     "التحليلات المالية والتشغيلية": "Financial and Operational Analytics",
     "بحث بيانات عميل": "Customer Data Search",
@@ -678,7 +710,7 @@ const NAV = [
   { id: "payments", label: "الدفعات", icon: WalletCards },
   { id: "contractor", label: "المقاولين", icon: ClipboardList },
   { id: "quantities", label: "الكميات المنتجة", icon: FileSpreadsheet },
-  { id: "entry", label: "إدخال / تعديل", icon: Plus },
+  { id: "entry", label: "ادخال جديد", icon: Plus },
   { id: "settings", label: "الإعدادات", icon: Settings },
 ];
 
@@ -758,6 +790,8 @@ const APP_VARIANT_ID = "main";
 const INITIAL_ACTIVE_TAB = ROUTE_INITIAL_TABS[currentRouteKey()] || APP_VARIANT.defaultTab;
 const NAV_ITEMS = NAV;
 const ProgressCertificates = lazy(() => import("./certificates/Certificates.jsx"));
+import {listenForTicket} from './project-operations/ticket-reader.mjs';
+const QuickTicket=lazy(()=>import('./project-operations/TicketScanner.jsx'));
 const ProjectOperations = lazy(() => import("./project-operations/ProjectOperations.jsx"));
 const CustomersData=lazy(()=>import('./certificates/CustomersData.jsx'));
 const Retentions=lazy(()=>import('./certificates/Retentions.jsx'));
@@ -865,6 +899,7 @@ const DEFAULT_ENTRY = {
 };
 
 function getInitialApiBase() {
+  if (cloudOrigin) return cloudOrigin;
   const currentOrigin = getCurrentOriginApiBase();
   if (shouldPinApiBaseToCurrentOrigin() && currentOrigin) return currentOrigin;
   const stored = cleanApiBase(localStorage.getItem("priceOfferApiBase"));
@@ -893,45 +928,6 @@ function formatMonetaryTotal(value) {
     maximumFractionDigits: 0,
     minimumFractionDigits: 0,
   });
-}
-
-let lastEditableFocusTarget = null;
-
-function isEditableFocusTarget(target) {
-  return (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement ||
-    (target instanceof HTMLElement && target.isContentEditable)
-  );
-}
-
-function restoreInputInteractivity(target = null) {
-  window.priceOfferDesktop?.restoreInputFocus?.().catch?.(() => {});
-  const repair = () => {
-    document.documentElement.removeAttribute("inert");
-    document.body?.removeAttribute("inert");
-    document.body?.classList.remove("input-locked", "modal-open", "is-busy");
-    if (document.body?.style.pointerEvents === "none") {
-      document.body.style.pointerEvents = "";
-    }
-    const focusTarget =
-      target && target.isConnected
-        ? target
-        : lastEditableFocusTarget?.isConnected
-          ? lastEditableFocusTarget
-          : document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
-    if (isEditableFocusTarget(focusTarget)) {
-      if (!focusTarget.disabled && !focusTarget.readOnly) {
-        focusTarget.focus({ preventScroll: true });
-      }
-    }
-  };
-  window.requestAnimationFrame(repair);
-  window.setTimeout(repair, 60);
-  window.setTimeout(repair, 180);
 }
 
 function userWithFreshSession(user = null) {
@@ -1110,9 +1106,10 @@ function localizedClientUnitLabel(unitCode, locale = "ar") {
   return UNITS.find((item) => item.value === normalized)?.label || "م²";
 }
 
+import {currentUnit} from './project-operations/length-units.mjs';
 function localizedDimensionUnitLabel(unit = "cm", locale = "ar") {
-  if (locale === "en") return unit === "m" ? "m" : "cm";
-  return unit === "m" ? "\u0645" : "\u0633\u0645";
+  if (locale === "en") return ["mm","m"].includes(unit) ? unit : "cm";
+  return unit === "mm" ? "مم" : unit === "m" ? "\u0645" : "\u0633\u0645";
 }
 
 function rowDimension(row, unit = "cm", locale = "ar") {
@@ -1124,14 +1121,14 @@ function rowDimension(row, unit = "cm", locale = "ar") {
   const unitLabel = localizedDimensionUnitLabel(unit, locale);
   if (unitCode === "sqm") {
     if (!width || !height) return "";
-    const w = unit === "m" ? money(width / 100) : money(width);
-    const h = unit === "m" ? money(height / 100) : money(height);
+    const w = money(unit === "m" ? width/100 : unit === "mm" ? width*10 : width);
+    const h = money(unit === "m" ? height/100 : unit === "mm" ? height*10 : height);
     const start=locale==='ar'?'\u2067':'\u2066';
     return `${start}\u2066${w}${PDI} \u00d7 \u2066${h}${PDI} ${FSI}${unitLabel}${PDI}${PDI}`;
   }
   if (unitCode === "lm") {
     if (!width) return "";
-    const w = unit === "m" ? money(width / 100) : money(width);
+    const w = money(unit === "m" ? width/100 : unit === "mm" ? width*10 : width);
     return `${FSI}${w} ${unitLabel}${PDI}`;
   }
   return "";
@@ -1766,6 +1763,7 @@ async function discoverApiBase(preferred = "") {
 }
 
 function shouldRecoverLocalConnection(error, apiBase) {
+  if(cloudOrigin)return false;
   if (!error?.isNetworkError) return false;
   return connectionModeForApiBase(apiBase) !== "remote";
 }
@@ -1878,6 +1876,20 @@ async function isNativeApp() {
   }
 }
 
+async function saveStudioReport(response,extension,share,kind,apiBase,t){
+    const blob=await response.blob(),fileName=fileNameFromDisposition(response.headers.get("Content-Disposition"),kind+"."+extension);
+    if(share)return shareNativeReport(blob,fileName)
+    if(window.priceOfferDesktop?.saveReportFile){
+      const result=await window.priceOfferDesktop.saveReportFile({fileName,format:extension,reportType:kind,bytes:new Uint8Array(await blob.arrayBuffer()),...exportFileOptions(exportContext(response),apiBase)});
+      if(result?.canceled)return "";
+      if(!result?.savedPath)throw new Error(t("تعذر حفظ الملف","File was not saved"));
+      return result.savedPath;
+    }
+    if(await isNativeApp())await saveNativeReport(blob,fileName);
+    else downloadBlob(blob,fileName);
+    return t("تم التصدير","Exported")+" · "+fileName;
+  }
+
 async function saveNativeReport(blob, fileName, options = {}) {
   const { Filesystem, Directory } = await import("@capacitor/filesystem");
   const data = await blobToBase64(blob);
@@ -1893,28 +1905,23 @@ async function saveNativeReport(blob, fileName, options = {}) {
 }
 
 async function shareNativeReport(blob, fileName) {
-  const { Directory } = await import("@capacitor/filesystem");
-  const { Share } = await import("@capacitor/share");
-  const uri = await saveNativeReport(blob, fileName, {
-    directory: Directory.Cache,
-    folder: `${APP_NAME} Share`,
-  });
-  try {
-    await Share.share({
-      title: fileName,
-      text: fileName,
-      files: [uri],
-      dialogTitle: "Share report",
-    });
-  } catch (fileError) {
-    await Share.share({
-      title: fileName,
-      text: fileName,
-      url: uri,
-      dialogTitle: "Share report",
-    });
+  if (window.priceOfferDesktop?.sharePdf) {
+    return window.priceOfferDesktop.sharePdf({fileName,bytes:new Uint8Array(await blob.arrayBuffer())});
   }
-  return uri;
+  if (window.Capacitor?.isNativePlatform?.()) {
+    const { Directory } = await import("@capacitor/filesystem");
+    const { Share } = await import("@capacitor/share");
+    const uri = await saveNativeReport(blob,fileName,{directory:Directory.Cache,folder:`${APP_NAME} Share/${Date.now()}`});
+    return Share.share({title:fileName, files:[uri], dialogTitle:"Share PDF"});
+  }
+  const files=[new File([blob],fileName,{type:'application/pdf'})];
+  if (!navigator.share || (navigator.canShare&&!navigator.canShare({files}))) {
+    throw Error(document.documentElement.dir==='rtl'?'مشاركة ملفات PDF غير متاحة على هذا المتصفح':'This browser cannot share PDF files.');
+  }
+  return navigator.share({files,title:fileName});
+}
+function fileSharingAvailable(){
+  return Boolean(window.priceOfferDesktop?.sharePdf||window.Capacitor?.isNativePlatform?.()||navigator.share);
 }
 
 function saveNativeCertificate(blob, fileName) {
@@ -2044,7 +2051,7 @@ function TermsGate({ onAccept }) {
         </p>
         <div className="terms-gate-list">
           <span>Use is limited by the active subscription plan and user limit.</span>
-          <span>Payment activation depends on backend PayPal verification and capture.</span>
+          <span>Company activation and renewals require approval after payment is arranged by email.</span>
           <span>Company admins are responsible for their users, reports, and exported files.</span>
           <span>Non-private operational data may be sent to the owner manager for support.</span>
         </div>
@@ -2099,6 +2106,7 @@ function SubscriptionGateModal({ state, onClose, onSubscribe }) {
                 : "App access is paused"}
         </h2>
         <p>{state.message || `Subscribe to continue using ${APP_NAME}.`}</p>
+        {blocked && <ManualApproval pending={state.status==="pending"} />}
         {dateText && <strong>{String(dateText).slice(0, 10)}</strong>}
         <button type="button" className="primary" onClick={onSubscribe}>
           <WalletCards size={18} /> Open subscription settings
@@ -2108,7 +2116,7 @@ function SubscriptionGateModal({ state, onClose, onSubscribe }) {
   );
 }
 
-function SubscriptionBlockedNotice({ state, onPay }) {
+function SubscriptionBlockedNotice({ state, onPay, en }) {
   const expiredAt =
     state?.expired_at ||
     state?.subscription_expires_at ||
@@ -2119,16 +2127,13 @@ function SubscriptionBlockedNotice({ state, onPay }) {
     <section className="panel subscription-blocked-notice" dir="ltr">
       <div>
         <AlertTriangle size={22} />
-        <span>App access is blocked</span>
+        <span>{en?"Subscription status":"حالة الاشتراك"}</span>
       </div>
-      <h2>Pay to continue using the app benefits</h2>
-      <p>
-        {state?.message ||
-          `Payment is required before ${APP_NAME} can be used again.`}
-      </p>
+      <ManualApproval en={en} company={state?.account?.company_name} pending={["pending","pending-approval","pending_approval"].includes(state?.status)} />
+
       {expiredAt && <strong>Expired: {String(expiredAt).slice(0, 10)}</strong>}
       <button type="button" className="primary" onClick={onPay}>
-        <WalletCards size={18} /> Open payment control
+        <WalletCards size={18} /> {en?"Subscription details":"تفاصيل الاشتراك"}
       </button>
     </section>
   );
@@ -2156,7 +2161,21 @@ function mapRowToForm(row) {
   };
 }
 
-function App() {
+async function removeCommercialDocument(api,user,id){
+  const result=await api.request('/api/documents/'+id,{method:'DELETE',
+    headers:{Authorization:'Bearer '+(user?.certificate_session||'')},body:JSON.stringify({requester_user_id:user?.id})})
+  window.dispatchEvent(new CustomEvent('easycommercial-document-deleted',{detail:{id,document_ids:result?.removed?.document_ids}}))
+  return result
+}
+function deleteDocumentWarning(doc,language){
+  const ar=language==='ar',ref=documentRef(doc)
+  return {danger:true,title:ar?'حذف المستند نهائياً':'Permanently delete document',
+    confirmLabel:ar?'حذف نهائي':'Delete permanently',
+    message:ar?`سيتم حذف المستند ${ref} وبنوده وبيانات التشغيل والفحص والتحميل المرتبطة به نهائيًا. لا يمكن التراجع عن هذا الإجراء.`:
+      `Permanently delete document ${ref}, its entries, and linked operations, inspections and loading records? This cannot be undone.`}
+}
+
+function App({workspace,onCloudLogout,onCompanies}) {
   const [apiBase, setApiBaseState] = useState(getInitialApiBase);
   const [showSplash, setShowSplash] = useState(true);
   const [themeMode, setThemeMode] = useState(
@@ -2169,11 +2188,15 @@ function App() {
     () => localStorage.getItem("easyCommercialDefaultReportLanguage") || "ar",
   );
   const [resolvedDark, setResolvedDark] = useState(false);
-  const [activeTab, setActiveTab] = useState(
-    () => currentRouteKey() === "progress-certificates"
-      ? INITIAL_ACTIVE_TAB
-      : localStorage.getItem("easyCommercialActiveTab") || INITIAL_ACTIVE_TAB,
+  const [activeTab, showTab] = useState(
+    () => INITIAL_ACTIVE_TAB,
   );
+  const [scope,setScope]=useState(null)
+  const [destination,setDestination]=useState(null)
+  const [resumeHD,setResumeHD]=useState('')
+  const [visitedEntry,setVisitedEntry]=useState(false)
+  useEffect(()=>{if(activeTab==='entry')setVisitedEntry(true)},[activeTab])
+
   const [health, setHealth] = useState(null);
   const [bootstrap, setBootstrap] = useState(null);
   const [lookups, setLookups] = useState({
@@ -2198,6 +2221,7 @@ function App() {
   );
   const [editingId, setEditingId] = useState(null);
   const [entryDirty, setEntryDirty] = useState(false);
+  useUnsavedChanges(entryDirty);
   const [editorContext, setEditorContext] = useState(null);
   const [reportContexts, setReportContexts] = useState({});
   const [paymentFocus, setPaymentFocus] = useState(null);
@@ -2233,6 +2257,8 @@ function App() {
 
   useEffect(() => {
     if (activeTab) localStorage.setItem("easyCommercialActiveTab", activeTab);
+    const panel=document.querySelector(".ec-shell>.workspace")
+    if(panel)panel.scrollTop=0
   }, [activeTab]);
 
   const newEntryDefaults = useCallback(
@@ -2291,9 +2317,8 @@ function App() {
   }, []);
   const [busy, setBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [updateInfo, setUpdateInfo] = useState(null);
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [currentUser, setCurrentUser] = useState(() => {
+    if (cloudOrigin) return userWithFreshSession(workspace.user);
     try {
       return userWithFreshSession(
         JSON.parse(
@@ -2373,45 +2398,10 @@ function App() {
   }, [appServerConnected]);
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (cloudOrigin || !currentUser) return;
     sessionStorage.setItem("priceOfferUser", JSON.stringify(currentUser));
     localStorage.setItem("priceOfferUser", JSON.stringify(currentUser));
   }, [currentUser]);
-
-  useEffect(() => {
-    const rememberEditableFocus = (event) => {
-      const target = event.target;
-      if (isEditableFocusTarget(target) && !target.disabled && !target.readOnly) {
-        lastEditableFocusTarget = target;
-      }
-    };
-    const recoverTextFocus = (event) => {
-      const target = event.target;
-      if (!isEditableFocusTarget(target))
-        return;
-      if (target.disabled || target.readOnly) return;
-      lastEditableFocusTarget = target;
-      window.requestAnimationFrame(() => {
-        if (!target.isConnected || target.disabled || target.readOnly) return;
-        const active = document.activeElement;
-        if (
-          active &&
-          active !== target &&
-          active !== document.body &&
-          active !== document.documentElement
-        ) {
-          return;
-        }
-        if (document.activeElement !== target) target.focus({ preventScroll: true });
-      });
-    };
-    document.addEventListener("focusin", rememberEditableFocus, true);
-    document.addEventListener("pointerdown", recoverTextFocus, true);
-    return () => {
-      document.removeEventListener("focusin", rememberEditableFocus, true);
-      document.removeEventListener("pointerdown", recoverTextFocus, true);
-    };
-  }, []);
 
   useEffect(() => {
     const scrollNumberHost = (event, target) => {
@@ -2480,7 +2470,7 @@ function App() {
       button.classList.remove("visible");
     };
     const position = () => {
-      if (!activeField || !canClear(activeField)) {
+      if (!activeField || activeField !== document.activeElement || !canClear(activeField)) {
         hide();
         return;
       }
@@ -2507,18 +2497,19 @@ function App() {
     };
     const clear = (event) => {
       event.preventDefault();
-      if (!activeField) return;
+      if (!activeField || activeField !== document.activeElement || !focusAvailable(activeField)) return hide();
       const proto =
         activeField instanceof HTMLTextAreaElement
           ? HTMLTextAreaElement.prototype
           : HTMLInputElement.prototype;
       const descriptor = Object.getOwnPropertyDescriptor(proto, "value");
       descriptor?.set?.call(activeField, "");
-      activeField.dispatchEvent(new Event("input", { bubbles: true }));
-      activeField.dispatchEvent(new Event("change", { bubbles: true }));
-      activeField.focus({ preventScroll: true });
+      const input = activeField;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
       hide();
     };
+    document.addEventListener("focusout", hide, true);
     document.addEventListener("focusin", focusIn, true);
     document.addEventListener("input", update, true);
     document.addEventListener("change", update, true);
@@ -2526,6 +2517,7 @@ function App() {
     window.addEventListener("resize", position);
     button.addEventListener("pointerdown", clear);
     return () => {
+      document.removeEventListener("focusout", hide, true);
       document.removeEventListener("focusin", focusIn, true);
       document.removeEventListener("input", update, true);
       document.removeEventListener("change", update, true);
@@ -2539,6 +2531,7 @@ function App() {
   useEffect(() => {
     let cancelled = false;
     async function restoreNativeSettings() {
+      if(cloudOrigin)return;
       const settings = await loadNativeSettings();
       if (cancelled) return;
       if (settings.apiBase) {
@@ -2597,9 +2590,11 @@ function App() {
   }, [themeMode]);
 
   const certificateSession = currentUser?.certificate_session;
+  useEffect(()=>{setScope(null);setDestination(null);setResumeHD('');setVisitedEntry(false);setVisitedCertificates(false);setVisitedOperations(false)},[currentUser?.id,apiBase])
   const api = useMemo(
     () => ({
       async request(path, options = {}) {
+        const draftOrigin=document.activeElement?.closest('.pc-dialog,.settings-category');
         let response;
         try {
           response = await fetch(buildUrl(apiBase, path), {
@@ -2650,6 +2645,7 @@ function App() {
           }
           throw error;
         }
+        if(!path.startsWith("/api/update/"))savedDraft(draftOrigin,path,options.method);
         return data ?? {};
       },
     }),
@@ -2671,14 +2667,16 @@ function App() {
       access = { error: error.status || "unavailable" };
     }
     if (!signal?.aborted && request === certificateAccessRequest.current) {
-      setCertificateAccessResult({ api, userId: certificateUserId, access });
+      setCertificateAccessResult(previous=>access.error && (access.error==="unavailable"||Number(access.error)>=500) &&
+        previous?.api===api && previous?.userId===certificateUserId && previous.access?.capabilities ?
+        previous : { api, userId: certificateUserId, access });
     }
   }, [api, certificateUserId]);
 
   useEffect(() => {
     const controller = new AbortController();
     refreshCertificateAccess(controller.signal);
-    const timer = window.setInterval(() => refreshCertificateAccess(controller.signal), 45000);
+    const timer = window.setInterval(() => refreshCertificateAccess(controller.signal), cloudOrigin ? 180000 : 45000);
     return () => {
       controller.abort();
       window.clearInterval(timer);
@@ -2689,6 +2687,11 @@ function App() {
     certificateAccess.capabilities?.includes("view");
   const canViewOperations = certificateSession && certificateAccess?.capabilities?.includes("ops_view");
   const canViewRetentions=certificateSession&&certificateAccess?.capabilities?.includes('view_collections');
+  const [scannedTicket,openTicket]=useState('');
+  useEffect(()=>{
+    if(canViewOperations&&activeTab!=='project-operations')return listenForTicket(openTicket);
+  },[activeTab,canViewOperations]);
+  useEffect(()=>openTicket(''),[certificateSession]);
   const [visitedOperations,setVisitedOperations]=useState(false);
   useEffect(()=>{
     if (activeTab==="project-operations" && canViewOperations) setVisitedOperations(true);
@@ -2738,53 +2741,9 @@ function App() {
     );
   }
 
-  const checkForUpdates = useCallback(
-    async (silent = true) => {
-      setCheckingUpdate(true);
-      const currentVersion = APP_VERSION;
-      const normalizeVersion = (value) => {
-        const clean = String(value || currentVersion || "0.0.0").replace(
-          /^v/i,
-          "",
-        );
-        return `v${clean}`;
-      };
-      try {
-        const data = window.priceOfferDesktop?.checkForUpdates
-          ? await window.priceOfferDesktop.checkForUpdates()
-          : await api.request(
-              `/api/update/latest?platform=${encodeURIComponent(updatePlatform)}&installed_version=${encodeURIComponent(APP_VERSION)}`,
-            );
-        const normalized = {
-          ...data,
-          installedVersion: normalizeVersion(APP_VERSION),
-          currentVersion: normalizeVersion(APP_VERSION),
-          latestVersion: data.latestVersion
-            ? normalizeVersion(data.latestVersion)
-            : "",
-        };
-        setUpdateInfo(normalized);
-        if (!silent && !normalized.updateAvailable) {
-          setMessage(
-            `${APP_NAME} is up to date (${normalized.currentVersion}).`,
-          );
-        }
-        return normalized;
-      } catch (error) {
-        setUpdateInfo({
-          status: "error",
-          updateAvailable: false,
-          currentVersion: normalizeVersion(currentVersion),
-          error: error.message,
-        });
-        if (!silent) setMessage(`تعذر فحص التحديثات: ${error.message}`);
-        return null;
-      } finally {
-        setCheckingUpdate(false);
-      }
-    },
-    [api, updatePlatform],
-  );
+  const {updateInfo,checkingUpdate,checkForUpdates,openUpdateDownload,policy:updatePolicy}=useUpdates({
+    api,apiBase,user:currentUser,platform:updatePlatform,version:APP_VERSION,language:uiLanguage,setMessage
+  });
 
   const refreshAll = useCallback(async (options = {}) => {
     const {
@@ -2931,7 +2890,7 @@ function App() {
       if (document.visibilityState === "visible") checkSubscriptionAccess();
     };
     checkSubscriptionAccess();
-    const timer = window.setInterval(checkSubscriptionAccess, 60 * 1000);
+    const timer = window.setInterval(checkSubscriptionAccess, cloudOrigin ? 300000 : 60 * 1000);
     window.addEventListener("focus", checkSubscriptionAccess);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
@@ -2956,7 +2915,7 @@ function App() {
           company: bootstrap?.company?.company_name || "",
         });
         const results=await Promise.allSettled([
-          api.request(`/api/events?${query.toString()}`),
+          cloudOrigin?Promise.resolve({events:[]}):api.request(`/api/events?${query.toString()}`),
           canViewRetentions?api.request(`/api/certificates/retentions/notices?locale=${uiLanguage}`,{headers:{Authorization:`Bearer ${certificateSession}`}}):Promise.resolve({events:[]}),
         ]);
         const events=results.flatMap(result=>result.status==='fulfilled'?result.value?.events||[]:[])
@@ -2997,7 +2956,7 @@ function App() {
       }
     };
     loadEvents();
-    const timer = window.setInterval(loadEvents, 60 * 1000);
+    const timer = window.setInterval(loadEvents, cloudOrigin ? 300000 : 60 * 1000);
     const onFocus = () => loadEvents();
     window.addEventListener("focus", onFocus);
     window.addEventListener('easycommercial-finance-updated',onFocus);
@@ -3015,42 +2974,6 @@ function App() {
     currentUser?.username,
     canViewRetentions,certificateSession,uiLanguage,refreshKey,
   ]);
-
-  useEffect(() => {
-    if (!currentUser) return undefined;
-    if (window.priceOfferDesktop?.getUpdateState) {
-      let cancelled = false;
-      const normalizeDesktopState = (state = {}) => {
-        const normalize = (value) =>
-          `v${String(value || APP_VERSION).replace(/^v/i, "")}`;
-        return {
-          ...state,
-          installedVersion: normalize(APP_VERSION),
-          currentVersion: normalize(APP_VERSION),
-          latestVersion: state.latestVersion ? normalize(state.latestVersion) : "",
-        };
-      };
-      window.priceOfferDesktop.getUpdateState().then((state) => {
-        if (!cancelled) setUpdateInfo(normalizeDesktopState(state));
-      }).catch(() => null);
-      const unsubscribe = window.priceOfferDesktop.onUpdateState?.((state) => {
-        if (cancelled) return;
-        const normalized = normalizeDesktopState(state);
-        setUpdateInfo(normalized);
-        setCheckingUpdate(normalized.status === "checking");
-      });
-      return () => {
-        cancelled = true;
-        unsubscribe?.();
-      };
-    }
-    checkForUpdates(true);
-    const timer = window.setInterval(
-      () => checkForUpdates(true),
-      6 * 60 * 60 * 1000,
-    );
-    return () => window.clearInterval(timer);
-  }, [currentUser?.id, checkForUpdates]);
 
   useEffect(() => {
     if (!currentUser?.id) return undefined;
@@ -3092,6 +3015,7 @@ function App() {
       };
     };
     const ping = () => {
+      if(cloudOrigin&&document.hidden)return;
       api.request(`/api/users/${currentUser.id}/presence`, {
         method: "POST",
         body: JSON.stringify(
@@ -3104,7 +3028,7 @@ function App() {
           if (data?.user) {
             setCurrentUser((user) =>
               user && user.id === data.user.id
-                ? userWithFreshSession({ ...data.user, certificate_session: user.certificate_session })
+                ? userWithFreshSession({ ...data.user, ...(cloudOrigin?{company_admin:user.company_admin}:{}), certificate_session: user.certificate_session })
                 : user,
             );
           }
@@ -3112,8 +3036,9 @@ function App() {
         .catch(() => {});
     };
     ping();
-    const timer = window.setInterval(ping, 45 * 1000);
+    const timer = window.setInterval(ping, cloudOrigin ? 120000 : 45 * 1000);
     const markOffline = () => {
+      if(cloudOrigin)return;
       api.request("/api/auth/logout", {
         method: "POST",
         headers: { Authorization: "" },
@@ -3144,30 +3069,6 @@ function App() {
   ]);
 
   useEffect(() => {
-    if (!currentUser) return;
-    const params = new URLSearchParams(window.location.search);
-    const paymentId = params.get("payment_id");
-    const orderId = params.get("token") || params.get("paypal_order_id");
-    if (!paymentId && !orderId) return;
-    const captureKey = `paypalCapture:${paymentId || "paypal"}:${orderId || "return"}`;
-    if (sessionStorage.getItem(captureKey)) return;
-    sessionStorage.setItem(captureKey, "1");
-    api.request("/api/subscription/status")
-      .then((status) => {
-        setSubscriptionState({
-          ...status,
-          can_use_app: status.can_use_app !== false && status.has_access !== false,
-        });
-        setMessage("تم تحديث حالة الاشتراك من السيرفر المحلي.", {
-          type: "success",
-        });
-      })
-      .catch((error) => {
-        setMessage(`تعذر تحديث حالة الاشتراك: ${error.message}`);
-      });
-  }, [api, currentUser?.id, setMessage]);
-
-  useEffect(() => {
     if (!currentUser || !subscriptionState?.status) return;
     if (subscriptionState.status === "owner-local" || subscriptionState.status === "active")
       return;
@@ -3186,40 +3087,8 @@ function App() {
     }
   }, [currentUser?.id, subscriptionState?.status, subscriptionState?.can_use_app]);
 
-  async function openUpdateDownload() {
-    if (window.priceOfferDesktop?.installUpdate) {
-      if (updateInfo?.canInstall) {
-        setMessage("سيتم إغلاق التطبيق وتثبيت التحديث الذي تم تنزيله.");
-        await window.priceOfferDesktop.installUpdate();
-        return;
-      }
-      if (["available", "downloading"].includes(updateInfo?.status)) {
-        setMessage(
-          updateInfo?.status === "downloading"
-            ? `جاري تنزيل التحديث (${Math.round(updateInfo.downloadPercent || 0)}%).`
-            : "تم العثور على التحديث وبدأ تنزيله. سيظهر زر إعادة التشغيل بعد اكتمال التنزيل.",
-        );
-        return;
-      }
-      await checkForUpdates(false);
-      return;
-    }
-    const info = updateInfo?.downloadUrl
-      ? updateInfo
-      : await checkForUpdates(false);
-    const url = info?.downloadUrl || info?.releaseUrl;
-    if (!url) return;
-    if (window.priceOfferDesktop?.openExternal) {
-      window.priceOfferDesktop.openExternal(url);
-    } else {
-      window.open(url, "_blank", "noopener,noreferrer");
-    }
-    setMessage(
-      `Update ${info.latestVersion || ""} is opening for download. Run the downloaded installer/APK to complete installation.`,
-    );
-  }
-
   function setApiBase(value, options = {}) {
+    if(cloudOrigin)return;
     const clean = safeApiBaseForCurrentPage(value, apiBase || DEFAULT_API_BASE);
     const connectionMode = connectionModeForApiBase(
       clean,
@@ -3324,7 +3193,7 @@ function App() {
         lastUsername: credentials.username || "",
       });
       setMessage(`تم تسجيل الدخول: ${user.display_name}`);
-      if (loginApiBase === apiBase) await refreshAll();
+      // Session changes re-create api and trigger the authenticated refresh effect.
     } finally {
       setBusy(false);
       restoreInputInteractivity();
@@ -3372,6 +3241,11 @@ function App() {
   }
 
   async function logout() {
+    if(cloudOrigin){
+      await cloudSession.logout();
+      onCloudLogout();
+      return;
+    }
     if (currentUser?.id) {
       const now = new Date();
       const sessionStartedAt =
@@ -3396,6 +3270,140 @@ function App() {
     restoreInputInteractivity();
   }
 
+  const [pendingCardDelete,setPendingCardDelete]=useState(null)
+  const route={tab:activeTab,scope,destination,paymentFocus,report:destination?.detail||activeTab==='statement'||activeTab==='contractor'?reportContexts[activeTab]:null}
+  const canOpenTab=tab=>(!APP_VARIANT.allowedTabs||APP_VARIANT.allowedTabs.includes(tab))&&
+    (tab==='project-operations'?!!canViewOperations:['customers','customer-data','progress-certificates'].includes(tab)?!!canViewCertificates:tab==='retentions'?!!canViewRetentions:true)
+  const desk=useDesktop(currentUser?.id?apiBase+'/'+(cloudOrigin?workspace.company+'/':'')+currentUser.id:null,route,canOpenTab)
+  const draftKey=desk.key&&desk.key+':entry'
+  const [draftOwner,setDraftOwner]=useState(null)
+  const [resetId,resetEntry]=useState(0)
+  const enUI=uiLanguage==='en'
+  useEffect(()=>{
+    setDraftOwner(draftKey)
+    const draft=draftKey&&readLocal(draftKey)
+    setEditorContext(null);setEditingId(null);setEntryDirty(false);setReportContexts({});setPaymentFocus(null)
+    setEntryForm(variantEntryDefaults({report_language:defaultReportLanguage}))
+    if(draft?.form&&Array.isArray(draft.rows)){
+      setEntryForm(draft.form);setEditorContext({...draft.context,recovered:draft})
+      setEntryDirty(true);setVisitedEntry(true)
+    }
+  },[draftKey])
+  useEffect(()=>{if(draftOwner===draftKey&&draftKey&&!entryDirty)saveLocal(draftKey,null)},[draftOwner,draftKey,entryDirty])
+  function restoreTask(target){
+    if(subscriptionState?.can_use_app===false&&target.tab!=="settings")return requestTabChange(target.tab)
+    if(!canOpenTab(target.tab))return openWorkspace('dashboard')
+    if(target.report)setReportContexts(all=>({...all,[target.tab]:target.report}))
+    showTab(target.tab);setScope(target.scope||null);setDestination(target.destination||null)
+    setPaymentFocus(target.paymentFocus||null)
+  }
+  const trail=useWorkspaceTrail({...route,editing:entryForm.document_id&&entryForm.operation_no},restoreTask,uiLanguage,apiBase+'/'+currentUser?.id)
+  function resumeTask(task){
+    if(!allowDraftNavigation())return
+    trail.push();restoreTask(task)
+  }
+  function minimizeTask(){
+    if(activeTab!=='dashboard'&&allowDraftNavigation())openWorkspace('dashboard')
+  }
+  function closeTask(target=route){
+    const id=routeId(target),active=id===desk.id
+    if(!allowTaskClose(id,active))return
+    if(target.tab==='entry'){
+      if(entryDirty&&!confirmDiscard())return
+      saveLocal(draftKey,null);setEditorContext(null);setEditingId(null);setEntryDirty(false);setVisitedEntry(false)
+      setEntryForm(newEntryDefaults());resetEntry(i=>i+1)
+    }
+    desk.drop(id)
+    if(active)openWorkspace('dashboard')
+    else trail.forget(item=>routeId(item)===id)
+  }
+  function openOps(target){
+    if(!canViewOperations)return
+    trail.push()
+    setDestination({...target,tab:'project-operations',view:operationViews[target.key]||'projects'})
+    showTab('project-operations')
+  }
+  function openContractor(panel,customer,doc){
+    trail.push()
+    const caption=(customer?.display_name||'')+' · '+(panel==='claims'?(enUI?'Claims':'المستخلصات'):(enUI?'Payments':'الدفعات'))
+    setDestination({tab:'contractor',key:'contractor',panel,customer,caption:customer?caption:caption.slice(3),docId:doc?.id,detail:!!doc,number:doc&&documentRef(doc)})
+    if(panel==='claims')setReportContexts(all=>({...all,contractor:{workflowId:'contractor',party:customer,
+       partySearch:customer?.display_name||'',partyId:String(customer?.id||''),document:doc,documentId:String(doc?.id||''),documents:doc?[doc]:[]}}))
+    showTab('contractor')
+  }
+  function openResult(r){
+    if(subscriptionState?.can_use_app===false)return requestTabChange(r.kind)
+    const customer=r.partyId?{id:r.partyId,display_name:r.customer,base_name:r.customer,code:r.customerCode,role:r.role}:null
+    const project=r.projectId?{id:r.projectId,name:r.project,code:r.projectCode,customer_id:r.partyId}:null
+    const key=r.kind==='projects'?'project-operations':r.kind
+    const doc={id:r.id,party_id:r.partyId,customer_name:r.customer,project:r.project,document_no:r.docNo||r.ref,operation_no:r.ref,status:r.status,document_type:r.type,report_language:r.language}
+    if(operationViews[key])return openOps({key,customer,project,caption:key==='project-operations'?r.project:r.ref,
+      orderId:key==='work'?r.id:null,selectedId:key==='delivery'?r.id:null,
+      selection:key==='loading'?{kind:r.source,id:r.id,project_id:r.projectId,order_id:r.orderId,reference:r.ref}:null})
+    if(key==='contractor'||key==='claim'||r.role==='contractor')return openContractor(key==='payments'?'payments':'claims',customer,key==='claim'?doc:null)
+    if(key==='customers')return openWorkspace(key,{customer})
+    if(!canOpenTab(key))return
+    trail.push()
+    const detail=['offer','invoice'].includes(key)
+    if(detail)setReportContexts(all=>({...all,[key]:{workflowId:key,fromWorkspace:true,party:customer,partyId:String(r.partyId||''),partySearch:r.customer||'',document:doc,documentId:String(r.id),documents:[doc],reportLanguage:r.language||defaultReportLanguage}}))
+    setDestination({tab:key,key,detail,number:r.ref,docId:r.id,caption:r.ref,customer,project,certId:key==='progress-certificates'?r.id:null})
+    if(key==='payments')setPaymentFocus({party:customer,project:r.project,paymentDocumentId:r.id})
+    showTab(key)
+  }
+  const listing=['invoice','offer'].includes(activeTab)&&!(destination?.tab===activeTab&&destination.detail)
+  function setActiveTab(tab) {
+    if(tab===activeTab)return
+    if(tab==='dashboard')trail.reset()
+    else trail.push()
+    setDestination({tab,key:tab})
+    showTab(tab)
+  }
+  function openReportTools(doc,party){
+    const tab=activeTab
+    trail.push()
+    const customer=party||destination?.customer
+    setReportContexts(all=>({...all,[tab]:{
+      workflowId:tab,party:customer,partyId:customer?.id?String(customer.id):'',
+      partySearch:customer?.display_name||'',document:doc||null,
+      documentId:doc?String(doc.id):'',documents:doc?[doc]:[],
+      workspaceProject:destination?.project?.name||'',fromWorkspace:true,
+      reportLanguage:doc?.report_language||defaultReportLanguage,
+    }}))
+    setDestination({...destination,tab,key:tab,detail:true,docId:doc?.id,number:doc&&documentRef(doc)})
+  }
+  async function deleteCard(yes){
+    const doc=pendingCardDelete
+    setPendingCardDelete(null)
+    if(!yes||!doc)return
+    setBusy(true)
+    try{
+      await removeCommercialDocument(api,currentUser,doc.id)
+    }catch(error){setMessage(error.message,{type:'error'})}
+    finally{setBusy(false)}
+  }
+  function openWorkspace(key, origin=null, resume=false) {
+    if(subscriptionState?.can_use_app===false&&key!=='settings')return requestTabChange(key)
+    if(APP_VARIANT.allowedTabs&&!APP_VARIANT.allowedTabs.includes(operationViews[key]?'project-operations':key))return
+    if(key==='dashboard')trail.reset()
+    else trail.push()
+    if(key==='customers'||key==='dashboard')setScope(origin||null)
+    const customer=origin?.customer, project=origin?.project
+    const tab=operationViews[key]?'project-operations':key
+    setDestination({key,tab,customer,project,resume,view:operationViews[key]})
+    if(['offer','invoice','statement'].includes(key)){
+      setReportContexts(all=>{
+        if(!customer&&!all[key]?.fromWorkspace)return all
+        const updated={...all}
+        if(!customer)delete updated[key]
+        else updated[key]={workflowId:key,fromWorkspace:true,partyId:String(customer.id),
+          partySearch:customer.display_name,party:customer,projectFilter:project?.name||'',
+          projectFilters:project?[project.name]:[],workspaceProject:project?.name||''}
+        return updated
+      })
+    }
+    if(key==='payments')setPaymentFocus(customer?{party:customer,project:project?.name||''}:null)
+    showTab(tab)
+  }
   function requestTabChange(nextTab) {
     if (subscriptionState?.can_use_app === false && nextTab !== "settings") {
       setSubscriptionModalVisible(true);
@@ -3416,10 +3424,10 @@ function App() {
   useEffect(() => {
     const unsubscribe = window.priceOfferDesktop?.onNavigate?.((section) => {
       if (typeof section !== "string") return;
-      requestTabChange(section);
+      openWorkspace(section);
     });
     return () => unsubscribe?.();
-  }, [subscriptionState?.can_use_app]);
+  }, [subscriptionState?.can_use_app,activeTab,destination,scope]);
 
   function updateEntryForm(next) {
     setEntryDirty(true);
@@ -3459,7 +3467,7 @@ function App() {
       if (partyObject?.id) query.set("party_id", partyObject.id);
       if (doc.project) query.set("project", doc.project);
     } else {
-      query.set("document_id", String(doc.id));
+      query.set("document_id", String(doc.id));query.set("exact_id","1");
     }
     if (currentUser?.display_name)
       query.set("user_name", currentUser.display_name);
@@ -3490,6 +3498,8 @@ function App() {
       previewKey: `${workflow.reportType}?${query.toString()}#${Date.now()}`,
     });
     switchToTab(workflowId);
+    if(['offer','invoice','statement'].includes(workflowId)&&(!APP_VARIANT.allowedTabs||APP_VARIANT.allowedTabs.includes(workflowId)))
+      setDestination({tab:workflowId,key:workflowId,detail:true,number:documentRef(doc)})
     setMessage(
       `Preview opened for ${doc.operation_no || doc.document_no || doc.id}.`,
     );
@@ -3549,7 +3559,7 @@ function App() {
         display_name: doc.customer_name,
         base_name: "",
       };
-      const query = new URLSearchParams({ document_id: String(doc.id) });
+      const query = new URLSearchParams({ document_id: String(doc.id), exact_id: "1" });
       if (currentUser?.display_name)
         query.set("user_name", currentUser.display_name);
       setBusy(true);
@@ -3663,11 +3673,7 @@ function App() {
           reportData,
         });
         setEntryDirty(false);
-        setActiveTab(
-          doc.document_type === "contractor_certificate"
-            ? "contractor"
-            : "entry",
-        );
+      setActiveTab("entry");
         setMessage(
           `تم فتح ${documentTypeLabel(doc.document_type)} ${doc.operation_no || doc.document_no || ""} للتعديل.`,
         );
@@ -3710,6 +3716,7 @@ function App() {
           reportData,
         });
         setActiveTab("statement");
+        setDestination({tab:"statement",key:"statement",detail:true,number:doc.project||partyObject.display_name})
         setMessage(
           `تم فتح كشف حساب ${doc.project || "عام"} للمعاينة والتصدير.`,
         );
@@ -3787,7 +3794,7 @@ function App() {
     try {
       let reportData = loadedReport;
       if (!reportData?.rows?.length) {
-        const query = new URLSearchParams({ document_id: String(doc.id) });
+        const query = new URLSearchParams({ document_id: String(doc.id), exact_id: "1" });
         reportData = await api.request(
           `/api/documents/${workflow.reportType}?${query.toString()}`,
         );
@@ -3912,7 +3919,7 @@ function App() {
           name: customer.display_name || customer.base_name || mention,
           stamp: Date.now(),
         });
-        switchToTab("dashboard");
+        switchToTab("analytics");
         setMessage(`Opened customer @${customer.display_name || mention}.`);
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
@@ -3965,7 +3972,7 @@ function App() {
   },[]);
 
   function handleDocumentSaved(savedDocument = {}) {
-    const workflowId = workflowForDocument(savedDocument);
+    const workflowId=savedDocument.document_type==='price_offer'?'offer':workflowForDocument(savedDocument);
     const partyObject = savedDocument.party_id
       ? {
           id: savedDocument.party_id,
@@ -4009,9 +4016,16 @@ function App() {
       reportData: null,
       previewUrl: "",
       previewKey: "",
+      reportLanguage:savedDocument.report_language||defaultReportLanguage,
+      openStudioId:['offer','invoice'].includes(workflowId)?documentObject.id:null
     });
-    if (!APP_VARIANT.allowedTabs || APP_VARIANT.allowedTabs.includes(workflowId))
-      setActiveTab(workflowId);
+    if (!APP_VARIANT.allowedTabs || APP_VARIANT.allowedTabs.includes(workflowId)){
+      if(activeTab==='entry'){saveLocal(draftKey,null);desk.drop('entry');setVisitedEntry(false);resetEntry(i=>i+1)}
+      else trail.push()
+      setDestination({key:workflowId,tab:workflowId,customer:partyObject,detail:true,docId:documentObject.id,
+        number:documentRef(documentObject),panel:workflowId==='contractor'?'claims':undefined})
+      showTab(workflowId)
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -4155,6 +4169,7 @@ function App() {
   }
 
   function newRowFromContext(workflow, party, document) {
+    if(subscriptionState?.can_use_app===false)return requestTabChange("entry")
     if (entryDirty) {
       const ok = window.confirm(
         "تحذير: إنشاء مستند جديد سيستبدل الإدخال غير المحفوظ الحالي. هل تريد المتابعة؟",
@@ -4197,7 +4212,7 @@ function App() {
           )?.[0] || "offer"
         ]?.reportData || null,
     });
-    setActiveTab(type === "contractor_certificate" ? "contractor" : "entry");
+    resetEntry(i=>i+1);setActiveTab("entry");
   }
 
   async function createBackup() {
@@ -4298,11 +4313,12 @@ function App() {
                 </button>
               </div>
             </header>
-            {renderDeveloperDataStrip()}
+            <UpdateNotice info={updateInfo} policy={updatePolicy} open={openUpdateDownload} l={(ar,en)=>enUI?en:ar}/>
+          {renderDeveloperDataStrip()}
             <NoticeCenter notices={notices} onClose={closeNotice} />
             <SubscriptionBlockedNotice
               state={subscriptionState}
-              onPay={focusSubscriptionPanel}
+              en={uiLanguage==="en"} onPay={focusSubscriptionPanel}
             />
             <SettingsView
               api={api}
@@ -4344,8 +4360,9 @@ function App() {
     NAV_ITEMS.find((tab) => tab.id === activeTab) ||
     NAV.find((tab) => tab.id === activeTab)
   )?.label;
-  const localizedActiveNavLabel = activeTab==="project-operations" && uiLanguage==="en"
-    ? "Project Operations" : uiText(activeNavLabel, uiLanguage);
+  const localizedActiveNavLabel = activeTab==="dashboard"?uiText("لوحة التحكم",uiLanguage):
+    workspaceTitle(activeTab,uiLanguage==="en")||uiText(activeNavLabel,uiLanguage)
+
   const activeServerAddress = cleanApiBase(
     apiBase ||
       window.priceOfferDesktop?.apiBase ||
@@ -4357,33 +4374,13 @@ function App() {
   return (
     <>
       {showSplash && <SplashScreen />}
-      <main className="shell" dir={uiDir}>
-        <aside className="sidebar">
-          <div className="brand">
-            <AppBrandMark small />
-            <div>
-              <strong>{APP_VARIANT.name}</strong>
-              <span>{APP_BYLINE}</span>
-            </div>
-          </div>
-          <nav className="main-nav" data-localized>
-            {NAV_ITEMS.filter(({id})=>id==='project-operations'?canViewOperations:id==='customer-data'?canViewCertificates:id==='retentions'?canViewRetentions:true).map(({ id, label, sidebarLabelEn, icon: Icon }) => (
-              <button
-                key={id}
-                data-nav-id={id}
-                aria-current={activeTab === id ? "page" : undefined}
-                className={activeTab === id ? "active" : ""}
-                onClick={() => requestTabChange(id)}
-              >
-                <Icon size={18} />
-                <span>{uiLanguage === "en" && sidebarLabelEn ? sidebarLabelEn : uiText(label, uiLanguage)}</span>
-              </button>
-            ))}
-          </nav>
-        </aside>
-
-        <section className="workspace">
+      <CardServices.Provider value={{apiBase,desktopKey:desk.key,session:certificateSession,defaultReportLanguage,
+        saveNative:window.Capacitor?.isNativePlatform?.()?saveNativeReport:null,share:shareNativeReport}}>
+      <main className={'shell ec-shell ec-desktop'+(desk.wide?' ec-wide':'')} dir={uiDir}>
+        <DesktopHeader desk={desk} en={enUI} home={activeTab==='dashboard'} brand={<img src={companyHeaderLogo} alt=""/>}
+           bar={trail.bar} enter={()=>newRowFromContext(WORKFLOWS.offer,null,{report_language:defaultReportLanguage})} minimize={minimizeTask} close={closeTask}>
           <header className="topbar">
+            <button type="button" className="ec-home" data-nav-id="dashboard" onClick={()=>openWorkspace("dashboard")}><HomeIcon size={19}/>{uiLanguage==="ar"?"الرئيسية":"Home"}</button>
             <div className="title-stack">
               <h1 data-localized>{localizedActiveNavLabel}</h1>
               <button
@@ -4492,6 +4489,9 @@ function App() {
               >
                 <RefreshCw size={18} />
               </button>
+              {onCompanies&&<button className="icon-button" title={uiLanguage==="ar"?"شركاتي":"My companies"} aria-label={uiLanguage==="ar"?"شركاتي":"My companies"} onClick={()=>{if(!hasUnsavedWork()||confirmDiscard())onCompanies()}}>
+                <Building2 size={18} />
+              </button>}
               <button className="icon-button" title={uiText("خروج", uiLanguage)} onClick={logout}>
                 <LogOut size={18} />
               </button>
@@ -4500,9 +4500,17 @@ function App() {
               </span>
             </div>
           </header>
-
+        </DesktopHeader>
+        <RecoveryScope.Provider value={desk.key}><section className="workspace" data-section={activeTab}>
+          <UpdateNotice info={updateInfo} policy={updatePolicy} open={openUpdateDownload} l={(ar,en)=>enUI?en:ar}/>
           {renderDeveloperDataStrip()}
 
+
+          {(activeTab==='dashboard'||activeTab==='customers')&&
+            (activeTab!=='customers'||canViewCertificates)&&<WorkspaceCards key={desk.key+activeTab} prefsKey={desk.key+':cards'} canOpenTab={canOpenTab} api={api} session={certificateSession} uiLanguage={uiLanguage} scope={scope}
+              setScope={setScope} selectCustomer={next=>{trail.push({scope:{term:next.term,offset:next.offset,loaded:next.loaded}});setScope(next)}} canOps={canViewOperations} canCert={canViewCertificates} canRetain={canViewRetentions} open={openWorkspace}
+              directory={activeTab==='customers'} entryDirty={entryDirty} resumeHD={resumeHD}/>}
+          {activeTab==='customers'&&!canViewCertificates&&<p>{uiLanguage==='ar'?'يلزم إذن عرض العملاء':'Customer access required'}</p>}
           {!showSplash && busy && <LoadingOverlay />}
 
           <NoticeCenter notices={notices} onClose={closeNotice} />
@@ -4518,10 +4526,9 @@ function App() {
             />
           )}
 
-          {(activeTab === "progress-certificates" || visitedCertificates) && canViewCertificates && (
-            <div hidden={activeTab !== "progress-certificates"}>
+          {canViewCertificates&&<DesktopSessions key={desk.key+'cert'} desk={desk} route={route} tab="progress-certificates">{(dest,active)=>(
               <Suspense fallback={<LoadingOverlay />}>
-                <ProgressCertificates
+                <WorkspaceSection value={active?trail.register:null}><ProgressCertificates destination={dest} active={active}
                   key={certificateSession}
                   api={api}
                   apiBase={apiBase}
@@ -4532,11 +4539,10 @@ function App() {
                   refreshKey={refreshKey}
                   onAccessChanged={refreshCertificateAccess}
                   saveNativeReport={window.Capacitor?.isNativePlatform?.() ? saveNativeCertificate : undefined}
-                  shareNativeReport={window.Capacitor?.isNativePlatform?.() ? shareNativeReport : undefined}
-                />
+                  shareNativeReport={fileSharingAvailable()?shareNativeReport:undefined}
+                /></WorkspaceSection>
               </Suspense>
-            </div>
-          )}
+          )}</DesktopSessions>}
           {activeTab === "progress-certificates" && !canViewCertificates && (
             <Suspense fallback={<LoadingOverlay />}>
               <CertificateAccessPanel
@@ -4553,30 +4559,41 @@ function App() {
             </Suspense>
           )}
 
-          {(activeTab === "project-operations" || visitedOperations) && canViewOperations && (
-            <div hidden={activeTab !== "project-operations"}>
+          {canViewOperations&&scannedTicket&&<Suspense fallback={<LoadingOverlay/>}>
+            <QuickTicket initialCode={scannedTicket} api={api} apiBase={apiBase} session={certificateSession}
+              uiLanguage={uiLanguage} t={(ar,en)=>uiLanguage==='ar'?ar:en}
+              can={key=>certificateAccess.capabilities.includes('ops_'+key)}
+              onDismiss={()=>openTicket('')} reload={()=>window.dispatchEvent(new Event('ec-shipment-saved'))}
+              saveNativeReport={window.Capacitor?.isNativePlatform?.()?saveNativeReport:undefined}
+              shareNativeReport={fileSharingAvailable()?shareNativeReport:undefined}/>
+          </Suspense>}
+          {canViewOperations&&<DesktopSessions key={desk.key+'ops'} desk={desk} route={route} tab="project-operations">{(dest,active)=>(
               <Suspense fallback={<LoadingOverlay/>}>
-                <ProjectOperations key={certificateSession} api={api} apiBase={apiBase} session={certificateSession}
-                  access={certificateAccess} uiLanguage={uiLanguage} active={activeTab==="project-operations"}
+                <WorkspaceSection value={active?trail.register:null}><ProjectOperations destination={dest} onNavigate={openOps} onOrderRemoved={()=>{
+                  desk.drop(routeId({tab:'project-operations',destination:dest}))
+                  if(!active)return
+                  if(trail.hasParent)trail.back()
+                  else restoreTask({tab:'project-operations',destination:{key:dest.key,tab:'project-operations',view:'projects',customer:dest.customer,project:dest.project}})
+                }} onHDResume={setResumeHD} key={certificateSession} api={api} apiBase={apiBase} session={certificateSession}
+                  access={certificateAccess} uiLanguage={uiLanguage} active={active}
                   onOpenOffers={()=>requestTabChange("offer")}
                   saveNativeReport={window.Capacitor?.isNativePlatform?.() ? (blob,name)=>saveNativeReport(blob,name,{folder:"Project Operations"}) : undefined}
-                  shareNativeReport={window.Capacitor?.isNativePlatform?.() ? shareNativeReport : undefined}
+                  shareNativeReport={fileSharingAvailable()?shareNativeReport:undefined}
                   onOpenDocument={(doc,party)=>openDocumentPreview(doc,{...party,display_name:party.name})
-                    .catch((error)=>setMessage(error.message))}/>
+                    .catch((error)=>setMessage(error.message))}/></WorkspaceSection>
               </Suspense>
-            </div>
-          )}
+          )}</DesktopSessions>}
           {activeTab==="project-operations"&&!canViewOperations&&<div className="notice">
             {uiLanguage==="ar"?"يلزم إذن عرض عمليات المشروعات.":"Project Operations viewing permission is required."}
           </div>}
 
-          {activeTab==='customer-data'&&canViewCertificates&&<Suspense fallback={<LoadingOverlay/>}><CustomersData {...{api,session:certificateSession,access:certificateAccess,uiLanguage}}/></Suspense>}
+          {activeTab==='customer-data'&&canViewCertificates&&<Suspense fallback={<LoadingOverlay/>}><CustomersData initialCustomer={destination?.customer} {...{api,session:certificateSession,access:certificateAccess,uiLanguage}}/></Suspense>}
           {activeTab==='retentions'&&canViewRetentions&&<Suspense fallback={<LoadingOverlay/>}><Retentions {...{api,apiBase,session:certificateSession,access:certificateAccess,uiLanguage,refreshKey}}
             saveNativeReport={window.Capacitor?.isNativePlatform?.()?(blob,name)=>saveNativeReport(blob,name,{folder:'Retentions'}):undefined}
-            shareNativeReport={window.Capacitor?.isNativePlatform?.()?shareNativeReport:undefined}/></Suspense>}
+            shareNativeReport={fileSharingAvailable()?shareNativeReport:undefined}/></Suspense>}
           {['customer-data','retentions'].includes(activeTab)&&!(activeTab==='customer-data'?canViewCertificates:canViewRetentions)&&<div className="notice">
             {uiLanguage==='ar'?'يلزم إذن عرض هذا القسم.':'Viewing permission is required.'}</div>}
-          {activeTab === "dashboard" && (
+          {activeTab === "analytics" && (
             <section className="panel certificate-entry" data-localized>
               <div className="certificate-entry-copy">
                 <h2><FileCheck size={20} aria-hidden="true" />{uiText("المستخلصات والتحصيلات", uiLanguage)}</h2>
@@ -4589,7 +4606,7 @@ function App() {
               </button>
             </section>
           )}
-          {activeTab === "dashboard" && (
+          {activeTab === "analytics" && (
             <Dashboard
               api={api}
               apiBase={apiBase}
@@ -4610,9 +4627,18 @@ function App() {
               uiLanguage={uiLanguage}
             />
           )}
-          {activeTab === "offer" && (
+          {listing && <DocumentCards key={activeTab} kind={activeTab} api={api} workflow={WORKFLOWS[activeTab]}
+            language={uiLanguage} customer={destination?.customer} project={destination?.project}
+            view={destination?.listView} setView={listView=>setDestination(old=>({...old,listView}))}
+            refreshKey={refreshKey} canDelete={canUser(currentUser,'can_change_status')}
+            canCreate={activeTab!=='invoice'||canUser(currentUser,'can_create_invoices')}
+            onNew={()=>newRowFromContext(WORKFLOWS[activeTab],destination?.customer,{project:destination?.project?.name||'',report_language:defaultReportLanguage})}
+            onOpen={openReportTools} onTools={()=>openReportTools()} onEdit={openCustomerDocument} onCopy={copyDocumentAsNew}
+            onDelete={setPendingCardDelete} saveStudioFile={(response,extension,share)=>saveStudioReport(response,extension,share,activeTab,apiBase,(ar,en)=>uiLanguage==="ar"?ar:en)}/>}
+          <ConfirmationLayer dialog={pendingCardDelete?deleteDocumentWarning(pendingCardDelete,uiLanguage):null} onResult={deleteCard}/>
+          {!listing && activeTab === "offer" && (
             <ReportWorkspace
-              workflowId="offer"
+              key={desk.id} workflowId="offer"
               locked
               api={api}
               apiBase={apiBase}
@@ -4631,9 +4657,9 @@ function App() {
               uiLanguage={uiLanguage}
             />
           )}
-          {activeTab === "invoice" && (
+          {!listing && activeTab === "invoice" && (
             <ReportWorkspace
-              workflowId="invoice"
+              key={desk.id} workflowId="invoice"
               locked
               api={api}
               apiBase={apiBase}
@@ -4652,7 +4678,19 @@ function App() {
               uiLanguage={uiLanguage}
             />
           )}
-          {activeTab === "statement" && (
+          {activeTab==='statement'&&!destination?.detail&&<StatementCards api={api} language={uiLanguage}
+            customer={destination?.customer} project={destination?.project} term={destination?.term||''}
+            setTerm={term=>setDestination(d=>({...d,term}))} onSelect={customer=>{
+              trail.push()
+              setDestination({key:'statement',tab:'statement',customer,caption:customer.display_name})
+            }} onOpen={projectFilter=>{
+              trail.push()
+              const party=destination?.customer
+              setReportContexts(all=>({...all,statement:{workflowId:'statement',party,partyId:party?.id?String(party.id):'',
+                partySearch:party?.display_name||'',projectFilter,fromWorkspace:true}}))
+              setDestination({...destination,tab:'statement',detail:true,number:projectFilter||party?.display_name})
+            }}/>}
+          {activeTab === "statement" && destination?.detail && (
             <ReportWorkspace
               workflowId="statement"
               locked
@@ -4673,60 +4711,13 @@ function App() {
               uiLanguage={uiLanguage}
             />
           )}
-          {activeTab === "contractor" && (
-            <div className="page-stack">
-              <ContractorsView
-                api={api}
-                currentUser={currentUser}
-                setMessage={setMessage}
-                refreshKey={refreshKey}
-                uiLanguage={uiLanguage}
-              />
-              <section className="panel contractor-entry-launcher">
-                <div>
-                  <h2>{uiText("أعمال ودفعات المقاولين", uiLanguage)}</h2>
-                  <p>{uiText("إدخال المستخلصات والأعمال والدفعات الخاصة بالمقاولين من هذا القسم فقط.", uiLanguage)}</p>
-                </div>
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => newRowFromContext(WORKFLOWS.contractor, null, null)}
-                >
-                  <Plus size={17} /> {uiText("إدخال مستخلص / أعمال مقاول", uiLanguage)}
-                </button>
-              </section>
-              {editorContext?.workflowId === "contractor" && (
-                <EntryEditor
-                  api={api}
-                  lookups={lookups}
-                  entryForm={entryForm}
-                  setEntryForm={updateEntryForm}
-                  setEntryDirty={setEntryDirty}
-                  editingId={editingId}
-                  setEditingId={setEditingId}
-                  saveEntry={saveEntry}
-                  editorContext={editorContext}
-                  onEditRow={editRow}
-                  onDeleteRow={deleteEntry}
-                  setMessage={setMessage}
-                  onCloseContext={() => {
-                    setEditorContext(null);
-                    setEditingId(null);
-                    setEntryDirty(false);
-                    setEntryForm(newEntryDefaults());
-                    setActiveTab("contractor");
-                  }}
-                  onBack={() => setActiveTab("contractor")}
-                  defaultReportLanguage={defaultReportLanguage}
-                  uiLanguage={uiLanguage}
-                  busy={busy}
-                  currentUser={currentUser}
-                  refreshAll={refreshLocalData}
-                  onDocumentSaved={handleDocumentSaved}
-                  scopeRole="contractor"
-                />
-              )}
-              <ReportWorkspace
+          {activeTab==="contractor"&&<div className="page-stack ec-contractor" key={desk.id}>
+            {!destination?.panel?<ContractorsView {...{api,currentUser,setMessage,refreshKey,uiLanguage}} open={openContractor} create={party=>newRowFromContext(WORKFLOWS.contractor,party,null)}/>:
+             <div className="ec-party-head" data-localized><div><small>{enUI?'Contractor':'المقاول'} {destination.customer?.id}</small><h2>{destination.customer?.display_name}</h2></div>
+               <button className="primary" onClick={()=>newRowFromContext(WORKFLOWS.contractor,destination.customer,null)}><Plus size={16}/>{enUI?'New claim':'مستخلص جديد'}</button>
+               <button onClick={()=>openContractor(destination.panel==='claims'?'payments':'claims',destination.customer)}>{destination.panel==='claims'?(enUI?'Payments':'الدفعات'):(enUI?'Claims':'المستخلصات')}</button>
+             </div>}
+            {destination?.panel==='claims'&&!destination?.docId&&destination.customer?<ContractorClaims api={api} party={destination.customer} en={enUI} open={doc=>openContractor('claims',destination.customer,doc)} edit={openCustomerDocument} copy={copyDocumentAsNew} refreshKey={refreshKey}/>:destination?.panel==='claims'&&<ReportWorkspace
                 workflowId="contractor"
                 locked
                 api={api}
@@ -4744,8 +4735,8 @@ function App() {
                 setContext={(patch) => updateReportContext("contractor", patch)}
                 defaultReportLanguage={defaultReportLanguage}
                 uiLanguage={uiLanguage}
-              />
-              <PaymentsView
+            />}
+            {destination?.panel==='payments'&&<PaymentsView focus={destination.customer?{party:destination.customer}:null}
                 api={api}
                 lookups={lookups}
                 currentUser={currentUser}
@@ -4754,9 +4745,9 @@ function App() {
                 refreshAll={refreshLocalData}
                 partyRole="contractor"
                 uiLanguage={uiLanguage}
-              />
+            />}
             </div>
-          )}
+          }
           {activeTab === "quantities" && (
             <ProductiveQuantitiesView
               api={api}
@@ -4774,13 +4765,14 @@ function App() {
               refreshKey={refreshKey}
               setMessage={setMessage}
               refreshAll={refreshLocalData}
-              focus={paymentFocus}
+              key={desk.id} focus={paymentFocus}
               partyRole="customer"
               uiLanguage={uiLanguage}
             />
           )}
-          {editorContext?.workflowId !== "contractor" && (
-          <div className="entry-state-host" hidden={activeTab !== "entry"}>
+          {(activeTab==="entry"||visitedEntry||editorContext)&&draftOwner===draftKey&&(
+          <div className={'entry-state-host'+(editorContext?.workflowId==='contractor'?' ec-claim-editor':'')} key={draftKey+':'+resetId+':'+(editorContext?.workflowId||'')} hidden={activeTab !== "entry"}>
+           <EntryRecovery.Provider value={{key:draftKey,dirty:entryDirty}}>
             <EntryEditor
               api={api}
               lookups={lookups}
@@ -4803,6 +4795,7 @@ function App() {
                   )
                 )
                   return;
+                desk.drop('entry');setVisitedEntry(false);saveLocal(draftKey,null)
                 const targetTab =
                   editorContext?.workflowId && WORKFLOWS[editorContext.workflowId]
                     ? editorContext.workflowId
@@ -4812,7 +4805,7 @@ function App() {
                 setEntryDirty(false);
                 setEntryForm(newEntryDefaults());
                 setMessage("");
-                setActiveTab(targetTab);
+                if(trail.hasParent)trail.back();else setActiveTab(targetTab);
               }}
               onBack={() => {
                 if (
@@ -4827,7 +4820,7 @@ function App() {
                 setEntryDirty(false);
                 setEntryForm(newEntryDefaults());
                 setMessage("");
-                setActiveTab("dashboard");
+                if(trail.hasParent)trail.back();else setActiveTab("dashboard");
               }}
               defaultReportLanguage={defaultReportLanguage}
               uiLanguage={uiLanguage}
@@ -4835,9 +4828,9 @@ function App() {
               currentUser={currentUser}
               refreshAll={refreshLocalData}
               onDocumentSaved={handleDocumentSaved}
-              scopeRole="customer"
+              scopeRole={editorContext?.workflowId==='contractor'?'contractor':'customer'}
             />
-          </div>
+           </EntryRecovery.Provider></div>
           )}
           {activeTab === "settings" && (
             <SettingsView
@@ -4873,7 +4866,8 @@ function App() {
               onCertificateAccessChanged={refreshCertificateAccess}
             />
           )}
-        </section>
+        </section></RecoveryScope.Provider>
+        <Taskbar key={desk.key} en={enUI} desk={desk} api={api} session={certificateSession} dirty={entryDirty} go={resumeTask} home={minimizeTask} select={openResult} close={closeTask}/>
         <ChatWidget
           api={api}
           apiBase={apiBase}
@@ -4883,6 +4877,7 @@ function App() {
           uiLanguage={uiLanguage}
         />
       </main>
+      </CardServices.Provider>
     </>
   );
 }
@@ -6194,972 +6189,6 @@ function ManagerEventsAdmin({ api, ownerName, adminPassword, setMessage }) {
   );
 }
 
-function ManagerPortal({ api, apiBase, setApiBase, setMessage, message }) {
-  const [publicData, setPublicData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [checkoutBusy, setCheckoutBusy] = useState(false);
-  const [checkoutResult, setCheckoutResult] = useState(null);
-  const [ownerName, setOwnerName] = useState("");
-  const [form, setForm] = useState({
-    company_name: "",
-    contact_name: "",
-    email: "",
-    phone: "",
-    country: "",
-    city: "",
-    requested_users: 3,
-    billing_cycle: "monthly",
-    selected_plan_id: "",
-    payment_method_id: "",
-    local_host: "",
-    tunnel_provider: "",
-    tunnel_url: "",
-    notes: "",
-  });
-  const [adminPassword, setAdminPassword] = useState("");
-  const [adminData, setAdminData] = useState(null);
-  const [adminSettings, setAdminSettings] = useState(null);
-  const [adminPaymentSettings, setAdminPaymentSettings] = useState(null);
-  const [adminPlans, setAdminPlans] = useState([]);
-  const [adminBusy, setAdminBusy] = useState(false);
-  const [selectedSubscriberId, setSelectedSubscriberId] = useState("");
-  const [companyEdits, setCompanyEdits] = useState({});
-
-  const settings = publicData?.settings || {};
-  const plans = publicData?.plans || [];
-  const activePlan =
-    plans.find((plan) => plan.id === form.selected_plan_id) ||
-    plans.find((plan) => Number(plan.users || 0) >= Number(form.requested_users || 1)) ||
-    plans[0];
-  const methods = settings.paymentMethods || [];
-  const selectedMethod =
-    methods.find((method) => method.id === form.payment_method_id) || methods[0];
-  const planAmount = activePlan
-    ? Number(
-        form.billing_cycle === "annually"
-          ? activePlan.annually || activePlan.monthly
-          : activePlan.monthly,
-      )
-    : 0;
-  const planCurrency = activePlan?.currency || "USD";
-  const subscribers = adminData?.subscribers || [];
-  const selectedSubscriber =
-    subscribers.find((subscriber) => String(subscriber.id) === String(selectedSubscriberId)) ||
-    subscribers[0] ||
-    null;
-  const selectedPayments = selectedSubscriber
-    ? (adminData?.payments || []).filter(
-        (payment) => Number(payment.subscription_id) === Number(selectedSubscriber.id),
-      )
-    : [];
-  const currencies = ["USD"];
-
-  function paymentLast4(payment = {}) {
-    const raw = String(
-      payment.external_payment_id ||
-        payment.payer_email ||
-        payment.reference ||
-        "",
-    ).replace(/\s+/g, "");
-    return raw ? raw.slice(-4) : "-";
-  }
-
-  const loadPublic = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await api.request("/api/manager/public");
-      setPublicData(data);
-      setForm((current) => ({
-        ...current,
-        selected_plan_id:
-          current.selected_plan_id || data.plans?.[0]?.id || "",
-        payment_method_id:
-          current.payment_method_id || data.settings?.paymentMethods?.[0]?.id || "",
-      }));
-    } catch (error) {
-      setMessage?.(`Manager portal failed to load: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  }, [api, setMessage]);
-
-  useEffect(() => {
-    loadPublic();
-  }, [loadPublic]);
-
-  useEffect(() => {
-    setCompanyEdits({
-      free_access_until: selectedSubscriber?.free_access_until
-        ? String(selectedSubscriber.free_access_until).slice(0, 10)
-        : "",
-      subscription_note: selectedSubscriber?.subscription_note || "",
-    });
-  }, [selectedSubscriber?.id, selectedSubscriber?.free_access_until, selectedSubscriber?.subscription_note]);
-
-  function updateForm(key, value) {
-    setCheckoutResult(null);
-    setForm((current) => ({ ...current, [key]: value }));
-  }
-
-  async function startCheckout(event) {
-    event.preventDefault();
-    if (!activePlan || !selectedMethod) {
-      setMessage?.("Choose a plan and payment method first.");
-      return;
-    }
-    setCheckoutBusy(true);
-    try {
-      const data = await api.request("/api/payments/create-checkout", {
-        method: "POST",
-        body: JSON.stringify({
-          ...form,
-          plan_id: activePlan.id,
-          selected_plan_id: activePlan.id,
-          payment_method: "paypal",
-        }),
-      });
-      setCheckoutResult(data);
-      setMessage?.(
-        data.checkout_url
-          ? "PayPal checkout created."
-          : "PayPal checkout could not be created.",
-      );
-    } catch (error) {
-      setMessage?.(`Could not create payment order: ${error.message}`);
-    } finally {
-      setCheckoutBusy(false);
-    }
-  }
-
-  async function loadAdmin(event) {
-    event?.preventDefault?.();
-    if (!String(ownerName || "").trim() || !adminPassword) {
-      setMessage?.("Enter the manager email/name and password.");
-      return;
-    }
-    setAdminBusy(true);
-    try {
-      const data = await api.request(
-        `/api/manager/admin?login=${encodeURIComponent(ownerName)}&password=${encodeURIComponent(adminPassword)}`,
-      );
-      setAdminData(data);
-      setAdminSettings(data.settings || {});
-      setAdminPaymentSettings(
-        data.paymentSettings || {
-          mode: "sandbox",
-          currency: "USD",
-          paypal: {
-            client_id: "",
-            secret: "",
-            username: "",
-            password: "",
-          },
-        },
-      );
-      setAdminPlans(data.plans || []);
-      setSelectedSubscriberId(data.subscribers?.[0]?.id ? String(data.subscribers[0].id) : "");
-      setMessage?.("Manager owner controls loaded.");
-    } catch (error) {
-      setMessage?.(`Could not open owner controls: ${error.message}`);
-    } finally {
-      setAdminBusy(false);
-    }
-  }
-
-  async function saveAdminSettings(event) {
-    event.preventDefault();
-    setAdminBusy(true);
-    try {
-      const data = await api.request("/api/manager/settings", {
-        method: "PUT",
-        body: JSON.stringify({
-          login: ownerName,
-          password: adminPassword,
-          settings: adminSettings,
-        }),
-      });
-      setAdminSettings(data.settings);
-      setMessage?.("Manager payment settings saved.");
-      await loadPublic();
-    } catch (error) {
-      setMessage?.(`Could not save manager settings: ${error.message}`);
-    } finally {
-      setAdminBusy(false);
-    }
-  }
-
-  async function savePaymentSettings(event) {
-    event.preventDefault();
-    setAdminBusy(true);
-    try {
-      const data = await api.request("/api/manager/payment-settings", {
-        method: "PUT",
-        body: JSON.stringify({
-          login: ownerName,
-          password: adminPassword,
-          mode: adminPaymentSettings?.mode || "sandbox",
-          currency: "USD",
-          paypal: adminPaymentSettings?.paypal || {},
-        }),
-      });
-      setAdminPaymentSettings({
-        ...data,
-        paypal: {
-          ...(data.paypal || {}),
-          secret: "",
-          password: "",
-        },
-      });
-      setMessage?.("PayPal credentials saved.");
-    } catch (error) {
-      setMessage?.(`Could not save PayPal credentials: ${error.message}`);
-    } finally {
-      setAdminBusy(false);
-    }
-  }
-
-  async function testPayPalSettings() {
-    setAdminBusy(true);
-    try {
-      const data = await api.request("/api/manager/payment-settings/paypal/test", {
-        method: "POST",
-        body: JSON.stringify({
-          login: ownerName,
-          password: adminPassword,
-          mode: adminPaymentSettings?.mode || "sandbox",
-        }),
-      });
-      setMessage?.(data.message || "PayPal connection successful.");
-    } catch (error) {
-      setMessage?.(`PayPal test failed: ${error.message}`);
-    } finally {
-      setAdminBusy(false);
-    }
-  }
-
-  async function saveAdminPlans(event) {
-    event.preventDefault();
-    setAdminBusy(true);
-    try {
-      const data = await api.request("/api/subscription/plans", {
-        method: "PUT",
-        body: JSON.stringify({ login: ownerName, password: adminPassword, plans: adminPlans }),
-      });
-      setAdminPlans(data.plans || []);
-      setMessage?.("Manager plans saved.");
-      await loadPublic();
-    } catch (error) {
-      setMessage?.(`Could not save plans: ${error.message}`);
-    } finally {
-      setAdminBusy(false);
-    }
-  }
-
-  async function saveCompanyOverride() {
-    if (!selectedSubscriber?.id) return;
-    setAdminBusy(true);
-    try {
-      const updated = await api.request(`/api/subscriptions/${selectedSubscriber.id}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          login: ownerName,
-          password: adminPassword,
-          free_access_until: companyEdits.free_access_until
-            ? new Date(`${companyEdits.free_access_until}T23:59:59`).toISOString()
-            : "",
-          subscription_note: companyEdits.subscription_note || "",
-        }),
-      });
-      setAdminData((current) => ({
-        ...(current || {}),
-        subscribers: (current?.subscribers || []).map((subscriber) =>
-          subscriber.id === updated.id ? { ...subscriber, ...updated } : subscriber,
-        ),
-      }));
-      setMessage?.(
-        companyEdits.free_access_until
-          ? `Free access set until ${companyEdits.free_access_until}.`
-          : "Free access override cleared.",
-      );
-    } catch (error) {
-      setMessage?.(`Could not save company override: ${error.message}`);
-    } finally {
-      setAdminBusy(false);
-    }
-  }
-
-  function updateAdminSetting(key, value) {
-    setAdminSettings((current) => ({ ...(current || {}), [key]: value }));
-  }
-
-  function updatePaymentSetting(key, value) {
-    setAdminPaymentSettings((current) => ({ ...(current || {}), [key]: value }));
-  }
-
-  function updatePayPalSetting(key, value) {
-    setAdminPaymentSettings((current) => ({
-      ...(current || {}),
-      paypal: {
-        ...((current || {}).paypal || {}),
-        [key]: value,
-      },
-    }));
-  }
-
-  function updateAdminArray(section, index, key, value) {
-    setAdminSettings((current) => {
-      const rows = [...((current || {})[section] || [])];
-      rows[index] = { ...(rows[index] || {}), [key]: value };
-      return { ...(current || {}), [section]: rows };
-    });
-  }
-
-  function addAdminArrayRow(section, row) {
-    setAdminSettings((current) => ({
-      ...(current || {}),
-      [section]: [...((current || {})[section] || []), row],
-    }));
-  }
-
-  function updateAdminPlan(index, key, value) {
-    setAdminPlans((current) =>
-      current.map((plan, itemIndex) =>
-        itemIndex === index ? { ...plan, [key]: value } : plan,
-      ),
-    );
-  }
-
-  if (!adminData) {
-    return (
-      <main className="manager-page manager-locked" dir="ltr">
-        <header className="manager-header">
-          <div className="manager-brand">
-            <AppBrandMark small />
-            <div>
-              <strong>{APP_NAME}</strong>
-              <span>/manager owner access</span>
-            </div>
-        </div>
-        <div className="manager-actions">
-            <button type="button" onClick={loadPublic} disabled={loading}>
-              <RefreshCw size={17} /> Refresh
-            </button>
-          </div>
-        </header>
-        {message && <div className="manager-notice">{message}</div>}
-        <section className="manager-section manager-login-section">
-          <div className="manager-section-head">
-            <div>
-              <span>Owner only</span>
-              <h1>Manager control center</h1>
-            </div>
-            <strong>Protected</strong>
-          </div>
-          <form className="manager-owner-login manager-owner-login-large" onSubmit={loadAdmin}>
-            <Field label="Owner email or name">
-              <input
-                value={ownerName}
-                onChange={(event) => setOwnerName(event.target.value)}
-                autoComplete="username"
-              />
-            </Field>
-            <Field label="Password">
-              <input
-                type="password"
-                value={adminPassword}
-                onChange={(event) => setAdminPassword(event.target.value)}
-                autoComplete="current-password"
-              />
-            </Field>
-            <button type="submit" className="primary" disabled={adminBusy}>
-              <KeyRound size={17} /> Open manager
-            </button>
-          </form>
-        </section>
-      </main>
-    );
-  }
-
-  return (
-    <main className="manager-page" dir="ltr">
-      <header className="manager-header">
-        <div className="manager-brand">
-          <AppBrandMark small />
-          <div>
-            <strong>{settings.businessName || APP_NAME}</strong>
-            <span>{settings.publicUrl || "/manager"}</span>
-          </div>
-        </div>
-        <div className="manager-actions">
-          <button type="button" onClick={loadPublic} disabled={loading}>
-            <RefreshCw size={17} /> Refresh
-          </button>
-        </div>
-      </header>
-
-      <section className="manager-hero">
-        <div>
-          <span className="manager-kicker">Owner manager</span>
-          <h1>{APP_NAME} owner console</h1>
-          <p>Plans, payment methods, subscriber companies, activation, and security settings.</p>
-          <div className="manager-hero-actions">
-            <a href="#manager-owner">Owner settings</a>
-          </div>
-        </div>
-        <div className="manager-status-panel">
-          <MetricCard label="Plans" value={plans.length || 0} />
-          <MetricCard label="Payment methods" value={methods.length || 0} />
-          <MetricCard label="Version" value={`v${APP_DISPLAY_VERSION}`} />
-        </div>
-      </section>
-
-      {message && <div className="manager-notice">{message}</div>}
-
-      {false && (
-      <section className="manager-section" id="manager-checkout">
-        <div className="manager-section-head">
-          <div>
-            <span>For customers</span>
-            <h2>Subscribe and pay</h2>
-          </div>
-          <strong>
-            {planAmount ? `${money(planAmount)} ${planCurrency}` : "Choose a plan"}
-          </strong>
-        </div>
-
-        <div className="manager-plan-grid">
-          {plans.map((plan) => (
-            <button
-              type="button"
-              key={plan.id}
-              className={activePlan?.id === plan.id ? "manager-plan active" : "manager-plan"}
-              onClick={() => {
-                updateForm("selected_plan_id", plan.id);
-                updateForm("requested_users", plan.users || 1);
-              }}
-            >
-              <span>{plan.name}</span>
-              <strong>{plan.users} users</strong>
-              <small>
-                {money(plan.monthly)} / month · {money(plan.annually)} / year {plan.currency}
-              </small>
-            </button>
-          ))}
-        </div>
-
-        <form className="manager-checkout-grid" onSubmit={startCheckout}>
-          <div className="manager-form-panel">
-            <h3>Company details</h3>
-            <div className="form-grid">
-              <Field label="Company">
-                <input
-                  value={form.company_name}
-                  onChange={(event) => updateForm("company_name", event.target.value)}
-                  required
-                />
-              </Field>
-              <Field label="Contact">
-                <input
-                  value={form.contact_name}
-                  onChange={(event) => updateForm("contact_name", event.target.value)}
-                />
-              </Field>
-              <Field label="Email">
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(event) => updateForm("email", event.target.value)}
-                />
-              </Field>
-              <Field label="Phone">
-                <input
-                  value={form.phone}
-                  onChange={(event) => updateForm("phone", event.target.value)}
-                />
-              </Field>
-              <Field label="Country">
-                <input
-                  value={form.country}
-                  onChange={(event) => updateForm("country", event.target.value)}
-                />
-              </Field>
-              <Field label="City">
-                <input
-                  value={form.city}
-                  onChange={(event) => updateForm("city", event.target.value)}
-                />
-              </Field>
-              <Field label="Users">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={form.requested_users}
-                  onChange={(event) => updateForm("requested_users", event.target.value)}
-                />
-              </Field>
-              <Field label="Billing">
-                <select
-                  value={form.billing_cycle}
-                  onChange={(event) => updateForm("billing_cycle", event.target.value)}
-                >
-                  <option value="monthly">Monthly</option>
-                  <option value="annually">Annually</option>
-                </select>
-              </Field>
-              <Field label="Local host">
-                <input
-                  dir="ltr"
-                  value={form.local_host}
-                  placeholder="https://customer-domain.com"
-                  onChange={(event) => updateForm("local_host", event.target.value)}
-                />
-              </Field>
-              <Field label="Tunnel URL">
-                <input
-                  dir="ltr"
-                  value={form.tunnel_url}
-                  placeholder="Cloudflare / ngrok / custom"
-                  onChange={(event) => updateForm("tunnel_url", event.target.value)}
-                />
-              </Field>
-            </div>
-          </div>
-
-          <div className="manager-form-panel">
-            <h3>Payment method</h3>
-            <div className="manager-methods">
-              {methods.map((method) => (
-                <label
-                  key={method.id}
-                  className={
-                    selectedMethod?.id === method.id
-                      ? "manager-method active"
-                      : "manager-method"
-                  }
-                >
-                  <input
-                    type="radio"
-                    name="payment_method"
-                    checked={selectedMethod?.id === method.id}
-                    onChange={() => updateForm("payment_method_id", method.id)}
-                  />
-                  <span>{method.label}</span>
-                  <small>{method.instructions}</small>
-                </label>
-              ))}
-            </div>
-            <button type="submit" className="primary manager-pay-button" disabled={checkoutBusy}>
-              <WalletCards size={18} /> Create payment order
-            </button>
-          </div>
-        </form>
-
-        {checkoutResult && (
-          <section className="manager-result">
-            <div>
-              <span>Payment reference</span>
-              <strong>{checkoutResult.payment_id || "-"}</strong>
-              <small>
-                Status: {checkoutResult.payment?.status} · Amount:{" "}
-                {money(planAmount)} {planCurrency}
-              </small>
-            </div>
-            {checkoutResult.checkout_url ? (
-              <a
-                className="manager-checkout-link"
-                href={checkoutResult.checkout_url}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open PayPal checkout
-              </a>
-            ) : (
-              <span className="manager-muted">
-                PayPal did not return a checkout URL.
-              </span>
-            )}
-          </section>
-        )}
-      </section>
-      )}
-
-      <section className="manager-section" id="manager-owner">
-        <div className="manager-section-head">
-          <div>
-            <span>For owner</span>
-            <h2>PayPal payments and activation</h2>
-          </div>
-          {!adminSettings && <form className="manager-owner-login" onSubmit={loadAdmin}>
-            <input
-              value={ownerName}
-              onChange={(event) => setOwnerName(event.target.value)}
-              aria-label="Owner email or name"
-            />
-            <input
-              type="password"
-              value={adminPassword}
-              onChange={(event) => setAdminPassword(event.target.value)}
-              aria-label="Password"
-            />
-            <button type="submit" disabled={adminBusy}>
-              <KeyRound size={17} /> Open
-            </button>
-          </form>}
-        </div>
-
-        {adminSettings && (
-          <div className="manager-admin-grid">
-            <form className="manager-admin-panel" onSubmit={savePaymentSettings}>
-              <h3>PayPal Credentials</h3>
-              <div className="form-grid">
-                <Field label="Mode">
-                  <select
-                    value={adminPaymentSettings?.mode || "sandbox"}
-                    onChange={(event) => updatePaymentSetting("mode", event.target.value)}
-                  >
-                    <option value="sandbox">Sandbox</option>
-                    <option value="live">Live</option>
-                  </select>
-                </Field>
-                <Field label="Currency">
-                  <input value="USD" readOnly />
-                </Field>
-                <Field label="PayPal API Key / Client ID">
-                  <input
-                    dir="ltr"
-                    value={adminPaymentSettings?.paypal?.client_id || ""}
-                    onChange={(event) => updatePayPalSetting("client_id", event.target.value)}
-                  />
-                </Field>
-                <Field label="PayPal Secret">
-                  <input
-                    type="password"
-                    dir="ltr"
-                    placeholder={adminPaymentSettings?.paypal?.secret_masked || ""}
-                    value={adminPaymentSettings?.paypal?.secret || ""}
-                    onChange={(event) => updatePayPalSetting("secret", event.target.value)}
-                  />
-                </Field>
-                <Field label="PayPal Account Username">
-                  <input
-                    dir="ltr"
-                    value={adminPaymentSettings?.paypal?.username || ""}
-                    onChange={(event) => updatePayPalSetting("username", event.target.value)}
-                  />
-                </Field>
-                <Field label="PayPal Account Password">
-                  <input
-                    type="password"
-                    dir="ltr"
-                    placeholder={adminPaymentSettings?.paypal?.password_masked || ""}
-                    value={adminPaymentSettings?.paypal?.password || ""}
-                    onChange={(event) => updatePayPalSetting("password", event.target.value)}
-                  />
-                </Field>
-              </div>
-              <div className="action-row">
-                <button type="button" onClick={testPayPalSettings} disabled={adminBusy}>
-                  <Check size={17} /> Test PayPal Connection
-                </button>
-                <button type="submit" className="primary" disabled={adminBusy}>
-                  <Save size={17} /> Save PayPal credentials
-                </button>
-              </div>
-            </form>
-
-            <form className="manager-admin-panel" onSubmit={saveAdminSettings}>
-              <h3>Owner security</h3>
-              <div className="form-grid">
-                {[
-                  ["businessName", "Business name"],
-                  ["sellerName", "Seller name"],
-                  ["ownerLoginName", "Owner login name"],
-                  ["ownerLoginEmail", "Owner login email"],
-                  ["ownerPassword", "Owner password"],
-                  ["supportEmail", "Support email"],
-                  ["supportPhone", "Support phone"],
-                  ["publicUrl", "Manager URL"],
-                ].map(([key, label]) => (
-                  <Field key={key} label={label}>
-                    <input
-                      type={key === "ownerPassword" ? "password" : "text"}
-                      dir={key.includes("Url") || key.includes("Email") ? "ltr" : "auto"}
-                      value={adminSettings[key] || ""}
-                      onChange={(event) => updateAdminSetting(key, event.target.value)}
-                    />
-                  </Field>
-                ))}
-              </div>
-              <button type="submit" className="primary" disabled={adminBusy}>
-                <Save size={17} /> Save owner settings
-              </button>
-            </form>
-
-            <form className="manager-admin-panel" onSubmit={saveAdminPlans}>
-              <h3>Plans and prices</h3>
-              {(adminPlans || []).map((plan, index) => (
-                <div className="manager-admin-repeat compact" key={`${plan.id}-${index}`}>
-                  {[
-                    ["id", "ID"],
-                    ["name", "Name"],
-                    ["users", "Users"],
-                    ["monthly", "Monthly"],
-                    ["annually", "Annually"],
-                    ["currency", "Currency"],
-                  ].map(([key, label]) => (
-                    <Field key={key} label={label}>
-                      {key === "currency" ? (
-                        <select
-                          value={plan.currency || "USD"}
-                          onChange={(event) =>
-                            updateAdminPlan(index, key, event.target.value)
-                          }
-                        >
-                          {currencies.map((currency) => (
-                            <option key={currency} value={currency}>
-                              {currency}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          type={["users", "monthly", "annually"].includes(key) ? "number" : "text"}
-                          min={key === "users" ? "1" : "0"}
-                          value={plan[key] ?? ""}
-                          onChange={(event) =>
-                            updateAdminPlan(index, key, event.target.value)
-                          }
-                        />
-                      )}
-                    </Field>
-                  ))}
-                  <label className="check-tile">
-                    <input
-                      type="checkbox"
-                      checked={!!plan.active}
-                      onChange={(event) =>
-                        updateAdminPlan(index, "active", event.target.checked)
-                      }
-                    />
-                    <span>Active</span>
-                  </label>
-                </div>
-              ))}
-              <div className="action-row">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setAdminPlans((current) => [
-                      ...current,
-                      {
-                        id: `plan-${current.length + 1}`,
-                        name: "New plan",
-                        users: 1,
-                        monthly: 0,
-                        annually: 0,
-                        currency: "USD",
-                        active: true,
-                      },
-                    ])
-                  }
-                >
-                  <Plus size={17} /> Add plan
-                </button>
-                <button type="submit" className="primary" disabled={adminBusy}>
-                  <Save size={17} /> Save plans
-                </button>
-              </div>
-            </form>
-
-            <ManagerEventsAdmin
-              api={api}
-              ownerName={ownerName}
-              adminPassword={adminPassword}
-              setMessage={setMessage}
-            />
-
-            <section className="manager-admin-panel wide">
-              <h3>Companies</h3>
-              <div className="table-scroll compact-table">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Company</th>
-                      <th>Contact</th>
-                      <th>Users</th>
-                      <th>Plan</th>
-                      <th>Payment</th>
-                      <th>Status</th>
-                      <th>Host</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {subscribers.map((subscriber) => (
-                      <tr
-                        key={subscriber.id}
-                        className={
-                          String(selectedSubscriber?.id) === String(subscriber.id)
-                            ? "selected-row"
-                            : ""
-                        }
-                        onClick={() => setSelectedSubscriberId(String(subscriber.id))}
-                      >
-                        <td>{subscriber.company_name || "-"}</td>
-                        <td>{subscriber.contact_name || subscriber.email || subscriber.phone || "-"}</td>
-                        <td>
-                          {Number(subscriber.active_users || 0)} /{" "}
-                          {Number(subscriber.requested_users || 0)}
-                        </td>
-                        <td>{subscriber.selected_plan_id || "-"}</td>
-                        <td>{subscriber.payment_status || "-"}</td>
-                        <td>{subscriber.subscription_status || "-"}</td>
-                        <td dir="ltr">{subscriber.tunnel_url || subscriber.local_host || "-"}</td>
-                      </tr>
-                    ))}
-                    {!subscribers.length && (
-                      <tr>
-                        <td colSpan={7}>No companies yet</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-              {selectedSubscriber && (
-                <div className="manager-company-detail">
-                  <div>
-                    <span>Company</span>
-                    <strong>{selectedSubscriber.company_name || "-"}</strong>
-                    <small>
-                      {[
-                        selectedSubscriber.region,
-                        selectedSubscriber.city,
-                        selectedSubscriber.country,
-                      ]
-                        .filter(Boolean)
-                        .join(" / ") || "No region saved"}
-                    </small>
-                  </div>
-                  <div>
-                    <span>Person in charge</span>
-                    <strong>{selectedSubscriber.contact_name || "-"}</strong>
-                    <small>
-                      {[selectedSubscriber.email, selectedSubscriber.phone]
-                        .filter(Boolean)
-                        .join(" / ") || "No contact saved"}
-                    </small>
-                  </div>
-                  <div>
-                    <span>Website and address</span>
-                    <strong dir="ltr">{selectedSubscriber.company_website || "-"}</strong>
-                    <small>{selectedSubscriber.company_address || "No company address saved"}</small>
-                  </div>
-                  <div>
-                    <span>Subscription limit</span>
-                    <strong>
-                      {Number(selectedSubscriber.active_users || 0)} active /{" "}
-                      {Number(selectedSubscriber.requested_users || 0)} allowed
-                    </strong>
-                    <small>
-                      {Number(selectedSubscriber.active_users || 0) >
-                      Number(selectedSubscriber.requested_users || 0)
-                        ? "Over limit: suspend until upgrade"
-                        : "Within selected plan"}
-                    </small>
-                  </div>
-                  <div className="manager-company-override">
-                    <span>Free access override</span>
-                    <input
-                      type="date"
-                      value={companyEdits.free_access_until || ""}
-                      onChange={(event) =>
-                        setCompanyEdits((current) => ({
-                          ...current,
-                          free_access_until: event.target.value,
-                        }))
-                      }
-                    />
-                    <small>
-                      {selectedSubscriber.free_access_until
-                        ? `Current free access until ${String(selectedSubscriber.free_access_until).slice(0, 10)}`
-                        : "No free-access override"}
-                    </small>
-                  </div>
-                  <div className="manager-company-override">
-                    <span>Owner note</span>
-                    <input
-                      value={companyEdits.subscription_note || ""}
-                      onChange={(event) =>
-                        setCompanyEdits((current) => ({
-                          ...current,
-                          subscription_note: event.target.value,
-                        }))
-                      }
-                    />
-                    <button type="button" onClick={saveCompanyOverride} disabled={adminBusy}>
-                      <Save size={15} /> Save access
-                    </button>
-                  </div>
-                  <div>
-                    <span>Payment history</span>
-                    <strong>{selectedPayments.length} payment(s)</strong>
-                    <small>
-                      {selectedPayments[0]
-                        ? `${selectedPayments[0].method || selectedPayments[0].provider || "method"} ending ${paymentLast4(selectedPayments[0])}`
-                        : "No payments yet"}
-                    </small>
-                  </div>
-                  <div>
-                    <span>Server logs and errors</span>
-                    <strong>No critical logs</strong>
-                    <small>Company device/server logs will appear here when forwarded.</small>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            <section className="manager-admin-panel wide">
-              <h3>Payments and subscriptions</h3>
-              <div className="table-scroll compact-table">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Reference</th>
-                      <th>Company</th>
-                      <th>Method</th>
-                      <th>Amount</th>
-                      <th>Status</th>
-                      <th>Created</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(adminData.payments || []).map((payment) => (
-                      <tr key={payment.id}>
-                        <td dir="ltr">{payment.reference}</td>
-                        <td>{payment.company_name || "-"}</td>
-                        <td>{payment.method || payment.provider || "-"}</td>
-                        <td>
-                          {money(payment.amount)} {payment.currency}
-                        </td>
-                        <td>{payment.status}</td>
-                        <td>{formatUserDateTime(payment.created_at)}</td>
-                      </tr>
-                    ))}
-                    {!adminData.payments?.length && (
-                      <tr>
-                        <td colSpan={6}>No payments yet</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </div>
-        )}
-      </section>
-    </main>
-  );
-}
-
 function DashboardBarChart({ title, rows = [], labelKey, valueKey, color = "#4387d8" }) {
   const max = Math.max(1, ...rows.map((row) => Number(row[valueKey] || 0)));
   return (
@@ -7386,7 +6415,7 @@ function Dashboard(props) {
   const [analyticsFrom, setAnalyticsFrom] = useState("");
   const [analyticsTo, setAnalyticsTo] = useState("");
   const [analytics, setAnalytics] = useState(null);
-  const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [analyticsOpen, setAnalyticsOpen] = useState(true);
   const dashboardWorkflow = ["offer", "invoice", "contractor"].includes(
     workspaceProps.context?.workflowId,
   )
@@ -7770,7 +6799,33 @@ function CustomerExplorer({ api, setMessage, onOpenDocument, focus }) {
   );
 }
 
-function ContractorsView({ api, currentUser, setMessage, refreshKey, uiLanguage = "ar" }) {
+function ContractorClaims({api,party,en,open,edit,copy,refreshKey}){
+  const [result,setResult]=useState(null),[term,search]=useState('')
+  const t=(a,b)=>en?b:a
+  useEffect(()=>{
+    const c=new AbortController()
+    api.request('/api/documents?type=contractor_certificate&party_id='+party.id,{signal:c.signal})
+      .then(data=>{if(!c.signal.aborted)setResult({data})})
+      .catch(e=>{if(!c.signal.aborted)setResult({error:e.message})})
+    return()=>c.abort()
+  },[api,party.id,refreshKey])
+  const cards=useCardView('contractor-claims',t)
+  const matches=result?.data?.filter(d=>[d.operation_no,d.document_no,d.project,d.title,d.building_unit,d.work_type].join(' ').toLowerCase().includes(term.toLowerCase().trim()))
+  const items=cards.arrange(matches,{name:d=>d.project,date:d=>d.created_at,status:d=>d.status})
+  return <section className="ec-register" data-localized>
+    <div className="ec-party-head"><h2>{t('مستخلصات المقاول','Contractor claims')}</h2>
+      <input type="search" value={term} onChange={e=>search(e.target.value)} placeholder={t('رقم المستخلص أو المشروع','Claim number or project')}/>
+    </div>
+    {cards.tools([['approved',t('معتمد','Approved')],['draft',t('مسودة','Draft')]])}
+    {!items?.length&&<p>{result?.error||(!result?t('جارٍ التحميل…','Loading…'):t('لا توجد مستخلصات مطابقة','No matching claims'))}</p>}
+    <div className="ec-directory" data-layout={cards.layout}>{items?.map(d=><article key={d.id}>
+      <button className="ec-identity" onClick={()=>open(d)}><strong><bdi>{documentRef(d)}</bdi> · {d.project}</strong>
+        <small>{[d.building_unit,d.work_type,d.document_date||d.date,d.status==='approved'?t('معتمد','Approved'):t('مسودة','Draft')].filter(Boolean).join(' · ')}</small></button>
+      <div className="ec-shortcuts"><button onClick={()=>open(d)}>{t('عرض وإخراج','View & export')}</button><button onClick={()=>edit(d,party)}>{t('تعديل','Edit')}</button><button onClick={()=>copy(d,party)}>{t('نسخ','Copy')}</button></div>
+    </article>)}</div>
+  </section>
+}
+function ContractorsView({ api, currentUser, setMessage, refreshKey, uiLanguage = "ar", open,create }) {
   const t = (ar, en) => (uiLanguage === "en" ? en || uiText(ar, "en") : ar);
   const empty = {
     base_name: "",
@@ -7783,21 +6838,30 @@ function ContractorsView({ api, currentUser, setMessage, refreshKey, uiLanguage 
   };
   const [rows, setRows] = useState([]);
   const [search, setSearch] = useState("");
-  const [draft, setDraft] = useState(empty);
-  const [editingId, setEditingId] = useState(null);
+  const recovery=useRecovery('contractor-profile')
+  const restored=canUser(currentUser,"can_edit_company_settings")&&recovery.initial
+  const [draft, setDraft] = useState(restored?.draft||empty);
+  const [editingId, setEditingId] = useState(restored?.editingId||null);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [busy, setBusy] = useState(false);
   const canManage = canUser(currentUser, "can_edit_company_settings");
-
-  const load = useCallback(async () => {
+  const [form,setForm]=useState(!!restored),[changed,mark]=useState(!!restored)
+  const [limit,expand]=useState(36)
+  const cards=useCardView('contractors',t,['name','newest','oldest'])
+  const visible=cards.arrange(rows,{name:r=>r.display_name||r.base_name,date:r=>r.created_at,status:r=>r.phone||r.email?'contact':'missing'})
+  useUnsavedChanges(changed)
+  useEffect(()=>{if(changed)recovery.remember({draft,editingId});else recovery.clear()},[changed,draft,editingId])
+  const load = useCallback(async signal => {
     const query = new URLSearchParams({ role: "contractor" });
     if (search) query.set("q", search);
-    const data = await api.request(`/api/parties?${query.toString()}`);
-    setRows(data || []);
+    const data=await api.request('/api/parties?'+query,{signal})
+    if(!signal.aborted)setRows(data||[])
   }, [api, search]);
 
   useEffect(() => {
-    load().catch((error) => setMessage(`تعذر تحميل المقاولين: ${error.message}`));
+    const c=new AbortController()
+    const timer=setTimeout(()=>load(c.signal).catch(error=>{if(!c.signal.aborted)setMessage(error.message)}),170)
+    return()=>{clearTimeout(timer);c.abort()}
   }, [load, refreshKey, setMessage]);
 
   async function save(event) {
@@ -7821,7 +6885,7 @@ function ContractorsView({ api, currentUser, setMessage, refreshKey, uiLanguage 
           ? current.map((item) => (item.id === row.id ? row : item))
           : [row, ...current],
       );
-      setDraft(empty);
+      setDraft(empty);mark(false);setForm(false)
       setEditingId(null);
       setMessage(editingId ? "تم تعديل بيانات المقاول." : "تم إضافة المقاول.");
     } catch (error) {
@@ -7875,7 +6939,8 @@ function ContractorsView({ api, currentUser, setMessage, refreshKey, uiLanguage 
           else restoreInputInteractivity();
         }}
       />
-      <div className="panel-head">
+      {recovery.error&&<p role="alert">{t("تعذر حفظ مسودة محلية","Local recovery storage is full")}</p>}
+      {!form&&<div className="ec-party-head" data-localized>
         <h2>
           <Building2 size={19} /> {t("إدارة المقاولين", "Contractors Management")}
         </h2>
@@ -7883,13 +6948,17 @@ function ContractorsView({ api, currentUser, setMessage, refreshKey, uiLanguage 
           <Search size={16} />
           <input
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {setSearch(event.target.value);expand(36)}}
             placeholder={t("بحث بالاسم أو ID", "Search by name or ID")}
           />
         </div>
-      </div>
-      {canManage && (
-        <form className="form-grid contractor-entry-form" onSubmit={save}>
+        {canManage&&<button className="primary" onClick={()=>setForm(true)}><Plus size={17}/>{t('إضافة مقاول','Add contractor')}</button>}
+        <button onClick={()=>open('claims',null)}>{t('كل المستخلصات','All claims')}</button>
+        <button onClick={()=>open('payments',null)}>{t('كل الدفعات','All payments')}</button>
+      </div>}
+      {canManage&&form&&(
+        <form className="form-grid contractor-entry-form" onSubmit={save} onChange={()=>mark(true)}>
+          <h2>{editingId?t('بيانات المقاول','Contractor details'):t('مقاول جديد','New contractor')}</h2>
           {[
             ["base_name", t("اسم المقاول", "Contractor Name")],
             ["display_name", t("الاسم الظاهر", "Display Name")],
@@ -7916,11 +6985,12 @@ function ContractorsView({ api, currentUser, setMessage, refreshKey, uiLanguage 
             <button type="submit" className="primary" disabled={busy || !draft.base_name}>
               <Save size={16} /> {editingId ? t("حفظ التعديل", "Save Changes") : t("إضافة المقاول", "Add Contractor")}
             </button>
-            {editingId && (
+            {form && (
               <button
                 type="button"
                 onClick={() => {
-                  setEditingId(null);
+                  if(changed&&!confirmDiscard())return
+                  mark(false);setForm(false);setEditingId(null);
                   setDraft(empty);
                 }}
               >
@@ -7930,54 +7000,26 @@ function ContractorsView({ api, currentUser, setMessage, refreshKey, uiLanguage 
           </div>
         </form>
       )}
-      <div className="table-scroll compact-table">
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>{t("المقاول", "Contractor")}</th>
-              <th>{t("الهاتف", "Phone")}</th>
-              <th>{t("البريد", "Email")}</th>
-              <th>{t("الرقم الضريبي", "Tax No.")}</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>{row.id}</td>
-                <td>{row.display_name}</td>
-                <td dir="ltr">{row.phone || "-"}</td>
-                <td dir="ltr">{row.email || "-"}</td>
-                <td>{row.tax_no || "-"}</td>
-                <td className="row-actions">
-                  {canManage && (
-                    <>
-                      <button
-                        type="button"
-                        className="icon-button"
-                        onClick={() => {
-                          setEditingId(row.id);
-                          setDraft({ ...empty, ...row });
-                        }}
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-button danger"
-                        onClick={() => setPendingDelete(row)}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {!form&&cards.tools([['contact',t('بيانات اتصال متاحة','With contact details')],['missing',t('بدون بيانات اتصال','No contact details')]],()=>expand(36))}
+      {!form&&<div className="ec-directory" data-layout={cards.layout} data-localized>
+        {visible.slice(0,limit).map(row=><article key={row.id}>
+          <button className="ec-identity" type="button" onClick={()=>open('claims',row)}>
+            <small>ID · {row.id}</small><strong>{row.display_name||row.base_name}</strong>
+            <small>{[row.phone,row.email,row.tax_no].filter(Boolean).join(' · ')}</small>
+          </button>
+          <div className="ec-shortcuts">
+            <button onClick={()=>open('claims',row)}>{t('المستخلصات','Claims')}</button>
+            <button onClick={()=>open('payments',row)}>{t('الدفعات','Payments')}</button>
+            <button title={t('مستخلص جديد','New claim')} onClick={()=>create(row)}><Plus size={16}/></button>
+            {canManage&&<>
+              <button title={t('بيانات المقاول','Contractor details')} onClick={()=>{setEditingId(row.id);setDraft({...empty,...row});setForm(true);document.querySelector('.ec-shell>.workspace')?.scrollTo(0,0)}}><Pencil size={15}/></button>
+              <button title={t('حذف','Delete')} className="danger" onClick={()=>setPendingDelete(row)}><Trash2 size={15}/></button>
+            </>}
+          </div>
+        </article>)}
+        {!visible.length&&<p>{t('لا يوجد مقاولون مطابقون','No matching contractors')}</p>}
+        {visible.length>limit&&<button onClick={()=>expand(n=>n+36)}>{t('عرض المزيد','Show more')}</button>}
+      </div>}
     </section>
   );
 }
@@ -8012,6 +7054,28 @@ function ReportWorkspace({
   const workflow = WORKFLOWS[currentWorkflow];
   const [reportPageSetup,setReportPageSetup]=useReportPageSetup("commercial:"+workflow.reportType);
   const [showReportLogos,setShowReportLogos]=useState(null);
+  const [signerRevision,setSignerRevision]=useState(0);
+  const [studio,setStudio]=useState(null);
+  useEffect(()=>{
+    if(!context.openStudioId||String(context.documentId)!==String(context.openStudioId))return
+    setStudio({type:workflow.reportType,id:Number(context.openStudioId),initial:{language:context.reportLanguage||defaultReportLanguage}})
+    setContext({openStudioId:null})
+  },[context.openStudioId])
+  async function openStudio(){
+    setBusy(true);
+    try {
+      const ids=documentId?[Number(documentId)]:[...new Set(((await requestReportWithFallback()).data.rows||[]).map(row=>Number(row.document_id)))];
+      if(ids.length!==1||!ids[0])throw new Error(t("اختر مستندًا واحدًا","Select a single saved document"));
+      setStudio({type:workflow.reportType,id:ids[0],initial:{
+        language:reportLanguage,dimension:dimensionUnit,
+        ...(subtotalMode==="none"?{}:subtotalMode==="unit"?{group:"room"}:{group:"building",secondary:subtotalMode==="building"?"none":"room"}),
+        ...(reportPageSetup?{paper:reportPageSetup.paper,landscape:reportPageSetup.orientation==="landscape"}:{}),
+        ...(showReportLogos===null?{}:{partnerLogos:showReportLogos}),
+      }});
+    } catch(error){setMessage(error.message,{type:"error"})}
+    finally{setBusy(false)}
+  }
+  const saveStudioFile=(response,extension,share)=>saveStudioReport(response,extension,share,currentWorkflow,apiBase,t)
   const [partySearch, setPartySearch] = useState(context.partySearch || "");
   const [partySuggestOpen, setPartySuggestOpen] = useState(false);
   const [documentSearch, setDocumentSearch] = useState(
@@ -8054,7 +7118,7 @@ function ReportWorkspace({
     report_language: initialReportLanguage,
   });
   const [dimensionUnit, setDimensionUnit] = useState(
-    context.dimensionUnit || "cm",
+    context.dimensionUnit || currentUnit(),
   );
   const [subtotalMode, setSubtotalMode] = useState(
     encodeSubtotalMode(subtotalFlagsFromMode(context.subtotalMode || "none")),
@@ -8123,7 +7187,7 @@ function ReportWorkspace({
       saveStoredReportLanguage(currentWorkflow, nextLanguage);
     }
     if (context.dimensionUnit !== undefined)
-      setDimensionUnit(context.dimensionUnit || "cm");
+      setDimensionUnit(context.dimensionUnit || currentUnit());
     if (context.subtotalMode !== undefined)
       setSubtotalMode(
         encodeSubtotalMode(subtotalFlagsFromMode(context.subtotalMode || "none")),
@@ -8189,11 +7253,13 @@ function ReportWorkspace({
         return;
       }
       const query = new URLSearchParams({ party_id: partyId });
+      if (context.workspaceProject && String(partyId)===String(context.party?.id)) query.set('workspace_project',context.workspaceProject);
       if (workflow.documentType) query.set("type", workflow.documentType);
       if (workflow.documentStatus) query.set("status", workflow.documentStatus);
       try {
         const data = await api.request(`/api/documents?${query.toString()}`);
         if (!cancelled) {
+          if(context.document?.id && String(context.document.id)===String(documentId)&&!data.some(d=>String(d.id)===String(documentId)))data.push(context.document)
           setDocuments(data);
           const searchText = String(documentSearch || partySearch || "").trim();
           const searchId = firstDocumentToken(searchText);
@@ -8239,6 +7305,7 @@ function ReportWorkspace({
     setMessage,
     isStatementWorkflow,
     isContractorWorkflow,
+    context.workspaceProject,
   ]);
 
   useEffect(()=>setShowReportLogos(null),[documentId,partyId]);
@@ -8246,7 +7313,7 @@ function ReportWorkspace({
   const selectedParty = parties.find(
     (item) => String(item.id) === String(partyId),
   );
-  const selectedDocument = documents.find(
+  const selectedDocument = documents.find(item=>String(item.id)===String(documentId))||documents.find(
     (item) =>
       String(item.id) === String(documentId) ||
       (documentSearchId &&
@@ -8461,7 +7528,10 @@ function ReportWorkspace({
       if (partyId) query.set("party_id", partyId);
       if (projectFilter) query.set("project", projectFilter);
     } else {
-      if (resolvedDocumentKey) query.set("document_id", resolvedDocumentKey);
+      if (resolvedDocumentKey) {
+        query.set("document_id", resolvedDocumentKey);
+        if(selectedDocument?.id && String(selectedDocument.id)===String(documentId))query.set("exact_id","1")
+      }
       else if (partyId) query.set("party_id", partyId);
     }
     if (isContractorWorkflow) {
@@ -8571,6 +7641,7 @@ function ReportWorkspace({
     const data = await api.request(
       `/api/documents/${workflow.reportType}?${baseQuery.toString()}`,
     );
+    if(baseQuery.has("exact_id")&&!reportHasContent(data))throw Error(t("لا توجد بنود لهذا المستند","No entries for this document"))
     if (isStatementWorkflow || reportHasContent(data))
       return {
         data,
@@ -8711,12 +7782,7 @@ function ReportWorkspace({
     if (!document?.id) return;
     setBusy(true);
     try {
-      const deletion=await api.request(`/api/documents/${document.id}`, {
-        method: "DELETE",
-        headers:{Authorization:`Bearer ${currentUser?.certificate_session||""}`},
-        body: JSON.stringify({ requester_user_id: currentUser?.id }),
-      });
-      window.dispatchEvent(new CustomEvent('easycommercial-document-deleted',{detail:{id:document.id,document_ids:deletion?.removed?.document_ids}}));
+      const deletion=await removeCommercialDocument(api,currentUser,document.id);
       const deletedIds=new Set((deletion?.removed?.document_ids||[document.id]).map(String));
       setDocuments((current) =>
         current.filter((item) => !deletedIds.has(String(item.id))),
@@ -8770,6 +7836,10 @@ function ReportWorkspace({
         response.headers.get("Content-Disposition"),
         `${workflow.label}.${extension}`,
       );
+      if(options.share && extension==="pdf"){
+        await shareNativeReport(blob,fileName)
+        return
+      }
       if (window.priceOfferDesktop?.saveReportFile) {
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const saved = await window.priceOfferDesktop.saveReportFile({
@@ -8777,6 +7847,7 @@ function ReportWorkspace({
           fileName,
           format: extension,
           reportType: currentWorkflow || workflow.reportType,
+          ...exportFileOptions(exportContext(response),apiBase),
         });
         if (saved?.canceled) {
           setMessage("تم إلغاء حفظ التقرير.", { type: "warning" });
@@ -8790,30 +7861,9 @@ function ReportWorkspace({
         return;
       }
       if (await isNativeApp()) {
-        if (options.share && extension === "pdf") {
-          await shareNativeReport(blob, fileName);
-          setMessage(`تم فتح نافذة مشاركة PDF: ${fileName}`);
-          return;
-        }
         await saveNativeReport(blob, fileName);
         setMessage(
           `تم حفظ الملف على هذا الجهاز داخل مجلد Price offers: ${fileName}`,
-        );
-        return;
-      }
-      if (options.share && extension === "pdf") {
-        const file = new File([blob], fileName, { type: "application/pdf" });
-        if (
-          navigator.share &&
-          (!navigator.canShare || navigator.canShare({ files: [file] }))
-        ) {
-          await navigator.share({ files: [file], title: fileName });
-          setMessage(`تم فتح نافذة مشاركة PDF: ${fileName}`);
-          return;
-        }
-        downloadBlob(blob, fileName);
-        setMessage(
-          `المشاركة غير مدعومة هنا، تم تنزيل PDF على هذا الجهاز: ${fileName}`,
         );
         return;
       }
@@ -8822,6 +7872,7 @@ function ReportWorkspace({
         `تم تنزيل ${kind === "pdf" ? "PDF" : "Excel XLSX"} على هذا الجهاز: ${fileName}`,
       );
     } catch (error) {
+      if(error.name==="AbortError"||/cancel(l)?ed/i.test(error.message))return;
       setMessage(`تعذر تصدير الملف: ${error.message}`);
     } finally {
       setBusy(false);
@@ -8837,17 +7888,7 @@ function ReportWorkspace({
       }
     >
       <ConfirmationLayer
-        dialog={
-          pendingDocumentDelete
-            ? {
-                title: t("حذف المستند نهائياً","Permanently delete document"),
-                message: t(`تحذير: سيتم حذف المستند ${pendingDocumentDelete.operation_no || pendingDocumentDelete.document_no || pendingDocumentDelete.id} وبنوده وبيانات التشغيل والفحص والتحميل المرتبطة به نهائيًا. لا يمكن التراجع عن هذا الإجراء.`,
-                  `Permanently delete document ${pendingDocumentDelete.operation_no || pendingDocumentDelete.document_no || pendingDocumentDelete.id}, its entries, and its linked operations, inspections and loading records. This cannot be undone.`),
-                confirmLabel: t("حذف نهائي","Delete permanently"),
-                danger: true,
-              }
-            : null
-        }
+        dialog={pendingDocumentDelete?deleteDocumentWarning(pendingDocumentDelete,uiLanguage):null}
         onResult={(confirmed) => {
           const document = pendingDocumentDelete;
           setPendingDocumentDelete(null);
@@ -9132,14 +8173,14 @@ function ReportWorkspace({
               className="tiny-toggle"
               title={t("تبديل ظهور المقاسات بين سنتيمتر ومتر", "Switch displayed measurements between centimeters and meters")}
               onClick={() => {
-                const next = dimensionUnit === "cm" ? "m" : "cm";
+                const next = ({cm:"m",m:"mm",mm:"cm"})[dimensionUnit]||"cm";
                 setDimensionUnit(next);
                 setContext({ dimensionUnit: next });
               }}
             >
               {effectiveUiLanguage === "en"
-                ? `Measure: ${dimensionUnit === "cm" ? "cm" : "m"}`
-                : `المقاس: ${dimensionUnit === "cm" ? "سم" : "م"}`}
+                ? `Measure: ${localizedDimensionUnitLabel(dimensionUnit,"en")}`
+                : `المقاس: ${localizedDimensionUnitLabel(dimensionUnit,"ar")}`}
             </button>
           )}
           <label className="tiny-select report-language-inline">
@@ -9271,6 +8312,11 @@ function ReportWorkspace({
           >
             <Search size={18} /> {t("عرض", "Show")}
           </button>
+          {["offer","invoice"].includes(workflow.reportType)&&<button type="button" className="primary" data-report-studio onClick={openStudio} disabled={busy||!canRunReport}>
+            <Eye size={18}/>{t("إعدادات إخراج التقارير","Report Studio")}
+          </button>}
+          {studio&&<ReportStudio {...studio} session={currentUser?.certificate_session} api={api} t={t} uiLanguage={effectiveUiLanguage}
+            url={buildUrl(apiBase,"/api/report-studio")} save={saveStudioFile} onClose={()=>{setStudio(null);setSignerRevision(v=>v+1)}}/>}
           <button
             title={t("فتح معاينة التقرير قبل التصدير", "Open report preview before export")}
             onClick={showExportPreview}
@@ -9388,8 +8434,9 @@ function ReportWorkspace({
             </button>
           </div>
           <div className="preview-frame-wrap">
+            {["offer","invoice"].includes(workflow.reportType)&&<ReportSigners api={api} documentId={selectedDocument?.id||documentId} t={t} onChange={()=>setSignerRevision(n=>n+1)}/>}
             {workflow.reportType==="offer"&&<ReportLogos api={api} documentId={selectedDocument?.id||documentId} t={t} onChange={setShowReportLogos}/>}
-            <ReportPreviewFrame key={previewKey} title="Export preview" url={previewUrl} session={currentUser?.certificate_session} t={t} pageSetup={reportPageSetup} onSetupChange={setReportPageSetup} showLogos={showReportLogos}/>
+            <ReportPreviewFrame key={previewKey+":"+signerRevision} title="Export preview" url={previewUrl} session={currentUser?.certificate_session} t={t} pageSetup={reportPageSetup} onSetupChange={setReportPageSetup} showLogos={showReportLogos}/>
           </div>
         </section>
       )}
@@ -9507,6 +8554,7 @@ function ProductiveQuantitiesView({ api, apiBase, lookups = {}, setMessage, uiLa
           fileName,
           format: extension,
           reportType: "productive-quantities",
+          ...exportFileOptions(exportContext(response),apiBase),
         });
         if (saved?.canceled) {
           setMessage?.("تم إلغاء حفظ تقرير الكميات المنتجة.");
@@ -9699,7 +8747,10 @@ function PaymentsView({
 }) {
   const isContractorMode = partyRole === "contractor";
   const t = (ar, en) => (uiLanguage === "en" ? en || uiText(ar, "en") : ar);
-  const [form, setForm] = useState({
+  const recovery=useRecovery(['payment',partyRole,focus?.party?.id,focus?.project,focus?.paymentDocumentId].join(':'))
+  const pendingPayment=focus?.paymentDocumentId?null:recovery.initial
+  const [paymentDirty,markPayment]=useState(!!pendingPayment)
+  const [form, setForm] = useState(pendingPayment?.form||{
     payment_type: isContractorMode ? "out" : "income",
     party_category: "retail",
     base_party_name: "",
@@ -9718,11 +8769,18 @@ function PaymentsView({
   const [linkedProjectId, setLinkedProjectId] = useState("");
   const [linkedLocations, setLinkedLocations] = useState([]);
   const [linkedLocationId, setLinkedLocationId] = useState("");
-  const [paymentKind, setPaymentKind] = useState("receipt");
+  const [paymentKind, setPaymentKind] = useState(pendingPayment?.paymentKind||"receipt");
   const linkedCommand = useRef(null);
+  const [addingPayment,setAddingPayment]=useState(!!pendingPayment)
+  const [paymentLimit,setPaymentLimit]=useState(24)
   const [editingPayment, setEditingPayment] = useState(null);
   const [editingReceipt, setEditingReceipt] = useState(null);
   const [appliedFocusKey, setAppliedFocusKey] = useState("");
+  useUnsavedChanges(paymentDirty,{navigation:!!editingPayment})
+  useEffect(()=>{
+    if(paymentDirty&&!editingPayment)recovery.remember({form,paymentKind})
+    else if(!paymentDirty)recovery.clear()
+  },[form,paymentKind,paymentDirty,editingPayment])
   const [busy, setBusy] = useState(false);
   const partyOptions = isContractorMode ? lookups.contractors : lookups.customers;
   const customerNames = uniqueValues(
@@ -9780,11 +8838,13 @@ function PaymentsView({
         ),
       )
     : recent;
-  const visiblePayments = reviewPayments
+  const paymentCards=useCardView('payments',t,['newest','oldest','name','amount'])
+  const visiblePayments = paymentCards.arrange(reviewPayments
     .filter((row) => !form.project || row.project === form.project)
     .filter(
       (row) => !form.building_unit || row.building_unit === form.building_unit,
-    );
+    ),{date:r=>r.entry_date,name:r=>r.customer_display_name||r.customer_name,amount:r=>Math.abs(Number(r.collection_amount||0)),
+       status:r=>r.party_role==='contractor'?'deduction':['advance','reversal'].includes(r.kind)?r.kind:r.status==='pending'?'pending':'collection'});
 
   useEffect(() => {
     if (!focus) return;
@@ -9799,6 +8859,7 @@ function PaymentsView({
     ].join("|");
     if (!key || key === appliedFocusKey) return;
     setAppliedFocusKey(key);
+    if(pendingPayment){setReviewCustomer(focus.party?.base_name||focus.party?.display_name||"");return}
     const partyName = focus.party?.base_name || focus.party?.display_name || "";
     setEditingPayment(null);
     setReviewCustomer(partyName);
@@ -9947,6 +9008,7 @@ function PaymentsView({
   }
 
   function resetPaymentForm({ keepCustomer = true } = {}) {
+    markPayment(false);recovery.clear()
     setEditingPayment(null);
     setPaymentKind("receipt");
     linkedCommand.current = null;
@@ -9964,11 +9026,13 @@ function PaymentsView({
   }
 
   function editPayment(row) {
+    if(paymentDirty&&!confirmDiscard())return;markPayment(false);recovery.clear()
     if (row.source === "certificate_receipt") {
       setEditingReceipt(row);
       return;
     }
     setEditingPayment(row);
+    requestAnimationFrame(()=>document.querySelector('.payments-panel')?.scrollIntoView({block:'start'}));
     setReviewCustomer(
       row.base_party_name ||
         row.customer_name ||
@@ -10115,7 +9179,8 @@ function PaymentsView({
 
   return (
     <div className="page-stack">
-      <form className="panel payments-panel" onSubmit={savePayment}>
+      {!editingPayment&&<div><button type="button" onClick={()=>setAddingPayment(!addingPayment)}><Plus size={16}/>{addingPayment?t('طي النموذج','Collapse form'):t('دفعة جديدة','New payment')}</button></div>}
+      <form onChange={()=>markPayment(true)} hidden={!addingPayment&&!editingPayment} className="panel payments-panel" onSubmit={savePayment}>
         <div className="panel-head">
           <h2>
             <WalletCards size={18} />{" "}
@@ -10256,48 +9321,20 @@ function PaymentsView({
             {t("كل الدفعات", "All Payments")}
           </button>
         </div>
-        <div className="table-scroll compact-table">
-          <table>
-            <thead>
-              <tr>
-                <th>{t("التاريخ", "Date")}</th>
-                <th>{t("النوع", "Type")}</th>
-                <th>{t("الطرف", "Party")}</th>
-                <th>{t("المشروع", "Project")}</th>
-                <th>{t("الوحدة", "Unit")}</th>
-                <th>{t("بيان الأعمال", "Work Description")}</th>
-                <th>{t("المبلغ", "Amount")}</th>
-                <th>{t("ملاحظة", "Note")}</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {visiblePayments.map((row) => (
-                <tr
-                  key={row.id}
-                  className={
-                    editingPayment?.id === row.id ? "active-edit-row" : ""
-                  }
-                >
-                  <td>{text(row.entry_date)}</td>
-                  <td>
-                    <span className={`status-badge ${row.party_role === "contractor" ? "status-closed" : "status-approved"}`}>
+        {paymentCards.tools([['collection',t('تحصيل','Collection')],['advance',t('دفعة مقدمة','Advance payment')],['pending',t('قيد التحصيل','Pending')],['reversal',t('عكس دفعة','Reversal')],['deduction',t('خصم','Deduction')]],()=>setPaymentLimit(24))}
+        <div className="ec-records" data-layout={paymentCards.layout}>{visiblePayments.slice(0,paymentLimit).map(row=>{
+          const reference=row.document_operation_no||row.operation_no||row.receipt?.reference||row.id
+          const editable=row.source!=="certificate_receipt"||row.can_edit_receipt
+          return <RecordCard key={row.id} id={row.id} icon={WalletCards} number={reference} onOpen={editable?()=>editPayment(row):undefined}
+            status={<span className={`status-badge ${row.party_role === "contractor" ? "status-closed" : "status-approved"}`}>
                       {row.party_role === "contractor" ? t("خصم", "Deduction") :
                         row.kind === "advance" ? t("دفعة مقدمة", "Advance Payment") :
                         row.kind === "reversal" ? t("عكس دفعة", "Payment Reversal") :
                         row.status === "pending" ? t("قيد التحصيل", "Pending") : t("تحصيل", "Collection")}
-                    </span>
-                  </td>
-                  <td>
-                    {text(row.customer_display_name || row.customer_name)}
-                  </td>
-                  <td>{text(row.project)}</td>
-                  <td>{text(row.building_unit)}</td>
-                  <td>{text(row.work_type)}</td>
-                  <td>{money(row.source === "certificate_receipt" ? Number(row.collection_amount || 0) : Math.abs(Number(row.collection_amount || 0)))}</td>
-                  <td>{text(row.collection_note)}</td>
-                  <td className="row-actions">
-                    {(row.source !== "certificate_receipt" || row.can_edit_receipt) && <button
+                    </span>} title={text(row.customer_display_name||row.customer_name)}
+            subtitle={[row.project,row.building_unit,row.work_type].filter(Boolean).join(' · ')}
+            actions={<>
+              {(row.source !== "certificate_receipt" || row.can_edit_receipt) && <button
                       type="button"
                       className="icon-button"
                       title={t("تعديل الدفعة", "Edit payment")}
@@ -10316,17 +9353,14 @@ function PaymentsView({
                     >
                       <Trash2 size={16} />
                     </button>}
-                  </td>
-                </tr>
-              ))}
-              {!visiblePayments.length && (
-                <tr>
-                  <td colSpan="7">{t("لا توجد دفعات لهذا الاختيار", "No payments for this selection")}</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+            </>}>
+            {row.collection_note&&<span>{row.collection_note}</span>}
+            <div className="ec-record-data"><span>{text(row.entry_date)}</span><span><small>{t("المبلغ","Amount")}</small>
+              <strong dir="ltr">{money(row.source==="certificate_receipt"?Number(row.collection_amount||0):Math.abs(Number(row.collection_amount||0)))} {row.currency||'EGP'}</strong></span></div>
+          </RecordCard>
+        })}</div>
+        {paymentLimit<visiblePayments.length&&<button type="button" onClick={()=>setPaymentLimit(n=>n+24)}>{t('عرض المزيد','Load more')}</button>}
+        {!visiblePayments.length&&<p>{t("لا توجد دفعات لهذا الاختيار","No payments for this selection")}</p>}
       </section>
       {editingReceipt && <Suspense fallback={null}>
         <ProjectReceiptEditor data={{action:"edit",receipt:editingReceipt.receipt}}
@@ -11115,115 +10149,45 @@ function calculateDraftRow(row, fixed) {
   };
 }
 
-function SmartCellTextInput({
-  value,
-  editSessionId = 0,
-  onDraftChange,
-  onCommit,
-  onBlur,
-  ...props
-}) {
-  const externalValue = String(value ?? "");
-  const [draftValue, setDraftValue] = useState(externalValue);
-  const lastExternalValueRef = useRef(externalValue);
-  const draftRef = useRef(externalValue);
-  const sessionRef = useRef(editSessionId);
-
-  useEffect(() => {
-    sessionRef.current = editSessionId;
-  }, [editSessionId]);
-
-  useEffect(() => {
-    if (externalValue === lastExternalValueRef.current) return;
-    lastExternalValueRef.current = externalValue;
-    draftRef.current = externalValue;
-    setDraftValue(externalValue);
-  }, [externalValue, editSessionId]);
-
-  return (
-    <input
-      {...props}
-      value={draftValue}
-      onChange={(event) => {
-        const startedAt = performanceStart();
-        const nextValue = event.target.value;
-        draftRef.current = nextValue;
-        setDraftValue(nextValue);
-        onDraftChange?.(nextValue, event, sessionRef.current);
-        logDevelopmentPerformance("Cell draft update", startedAt);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Backspace" || event.key === "Delete") {
-          event.stopPropagation();
-        }
-        props.onKeyDown?.(event);
-      }}
-      onBlur={(event) => {
-        onCommit?.(draftRef.current, event, sessionRef.current);
-        onBlur?.(event);
-      }}
-    />
-  );
-}
-
-function SmartMultilineInput({
-  value,
-  editSessionId = 0,
-  onDraftChange,
-  onCommit,
-  onBlur,
-  onPaste,
-  ...props
-}) {
-  const editorRef = useRef(null);
-  const lastExternalValueRef = useRef(null);
-  const draftRef = useRef(String(value || ""));
-  const sessionRef = useRef(editSessionId);
-
-  useEffect(() => {
-    sessionRef.current = editSessionId;
-  }, [editSessionId]);
-
-  useEffect(() => {
+// The focused native editor owns its draft. Parent suggestion/count renders must
+// never echo an older value into it or move the user's caret.
+function useSmartNativeDraft(value, editSessionId, multiline) {
+  const editorRef = useRef(null), sessionRef = useRef(editSessionId);
+  useLayoutEffect(() => {
     const editor = editorRef.current;
-    if (!editor) return;
-    const next = String(value || "");
-    if (next === lastExternalValueRef.current) return;
-    lastExternalValueRef.current = next;
-    draftRef.current = next;
-    if (editor.innerText !== next) editor.innerText = next;
-  }, [value, editSessionId]);
-
-  return (
-    <div
-      {...props}
-      ref={editorRef}
-      className={`smart-cell-text-input ${props.className || ""}`.trim()}
-      contentEditable
-      suppressContentEditableWarning
-      role="textbox"
-      aria-multiline="true"
-      onInput={(event) => {
-        const startedAt = performanceStart();
-        const nextValue = event.currentTarget.innerText;
-        draftRef.current = nextValue;
-        onDraftChange?.(nextValue, event, sessionRef.current);
-        logDevelopmentPerformance("Cell draft update", startedAt);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Backspace" || event.key === "Delete") {
-          event.stopPropagation();
-        }
-        props.onKeyDown?.(event);
-      }}
-      onBlur={(event) => {
-        draftRef.current = event.currentTarget.innerText;
-        onCommit?.(draftRef.current, event, sessionRef.current);
-        onBlur?.(event);
-      }}
-      onPaste={(event) => onPaste?.(event)}
-    />
-  );
+    const begin = event => {
+      sessionRef.current = event.detail.sessionId;
+      if (multiline) editor.innerText = event.detail.value;
+      else editor.value = event.detail.value;
+    };
+    editor.addEventListener('smart-edit-start', begin);
+    return () => editor.removeEventListener('smart-edit-start', begin);
+  }, [multiline]);
+  useLayoutEffect(() => {
+    const editor = editorRef.current;
+    sessionRef.current = editSessionId;
+    if (document.activeElement === editor && editSessionId) return;
+    const next = String(value ?? '');
+    if (multiline) { if (editor.innerText !== next) editor.innerText = next; }
+    else if (editor.value !== next) editor.value = next;
+  }, [value, editSessionId, multiline]);
+  return {editorRef, sessionRef};
+}
+function SmartCellTextInput({value, editSessionId=0, onDraftChange, onCommit, onBlur, ...props}) {
+  const {editorRef,sessionRef}=useSmartNativeDraft(value,editSessionId,false);
+  return <input {...props} ref={editorRef} defaultValue={String(value ?? '')}
+    onChange={event=>onDraftChange?.(event.currentTarget.value,event,sessionRef.current)}
+    onKeyDown={event=>{if(['Backspace','Delete'].includes(event.key))event.stopPropagation();props.onKeyDown?.(event);}}
+    onBlur={event=>{onCommit?.(event.currentTarget.value,event,sessionRef.current);onBlur?.(event);}}/>;
+}
+function SmartMultilineInput({value,editSessionId=0,onDraftChange,onCommit,onBlur,onPaste,...props}) {
+  const {editorRef,sessionRef}=useSmartNativeDraft(value,editSessionId,true);
+  return <div {...props} ref={editorRef} className={('smart-cell-text-input '+(props.className||'')).trim()}
+    contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true"
+    onInput={event=>onDraftChange?.(event.currentTarget.innerText,event,sessionRef.current)}
+    onKeyDown={event=>{if(['Backspace','Delete'].includes(event.key))event.stopPropagation();props.onKeyDown?.(event);}}
+    onBlur={event=>{onCommit?.(event.currentTarget.innerText,event,sessionRef.current);onBlur?.(event);}}
+    onPaste={onPaste}/>;
 }
 
 function ConfirmationLayer({ dialog, onResult }) {
@@ -11279,8 +10243,9 @@ function SmartEntryEditor({
 }) {
   const t = (ar, en) => (uiLanguage === "en" ? en || uiText(ar, "en") : ar);
   const gridRenderStartedAt = performanceStart();
-  const [rows, setRows] = useState([smartRowFrom(entryForm)]);
-  const [deletedRowIds, setDeletedRowIds] = useState([]);
+  const recovery=React.useContext(EntryRecovery)
+  const [rows, setRows] = useState(()=>editorContext?.recovered?.rows||[smartRowFrom(entryForm)]);
+  const [deletedRowIds, setDeletedRowIds] = useState(()=>editorContext?.recovered?.deleted||[]);
   const [historyRows, setHistoryRows] = useState([]);
   const [previewData, setPreviewData] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -11389,12 +10354,14 @@ function SmartEntryEditor({
   );
 
   historyShortcutHandlerRef.current = (event) => {
+    if(!focusAvailable(smartTableScrollRef.current))return;
     const modifier = event.ctrlKey || event.metaKey;
     if (!modifier) return;
     const key = String(event.key || "").toLowerCase();
     const isSearch = event.code === "KeyF" || key === "f";
     if (isSearch) {
       const target = event.target;
+      if(isEditableFocusTarget(target)&&!target.closest(".smart-entry-table, .cell-suggestions, .smart-table-search-panel"))return;
       const gridIsActive =
         !!target?.closest?.(
           ".smart-entry-table, .cell-suggestions, .smart-table-search-panel",
@@ -11479,7 +10446,14 @@ function SmartEntryEditor({
   function askForConfirmation(dialog) {
     return new Promise((resolve) => {
       confirmationResolverRef.current?.(false);
-      confirmationResolverRef.current = resolve;
+      const restore=confirmationFocus()
+      confirmationResolverRef.current = accepted=>{
+        if(!accepted){
+          const owner=focusIntent()
+          requestAnimationFrame(()=>{if(owner===focusIntent())restore()})
+        }
+        resolve(accepted)
+      };
       setConfirmationDialog(dialog);
     });
   }
@@ -11522,13 +10496,30 @@ function SmartEntryEditor({
     }
     return nextRows;
   }
-
+  const latestDraft=useRef(null),warned=useRef(false)
+  latestDraft.current=()=>{
+    if(!recovery?.dirty||!recovery.key)return
+    const ok=saveLocal(recovery.key,{form:entryForm,rows:rowsWithSmartReadyCounterDrafts(rows),deleted:deletedRowIds,
+      context:{workflowId:editorContext?.workflowId,party:editorContext?.party,document:docRef(editorContext?.document)}})
+    if(!ok&&!warned.current){warned.current=true;setMessage(t('تعذر حفظ نسخة الاستعادة المحلية','Local recovery storage is full'),{type:'error'})}
+  }
+  useEffect(()=>{
+    if(!recovery?.dirty)return
+    const timer=setTimeout(()=>latestDraft.current?.(),350)
+    return()=>clearTimeout(timer)
+  })
+  useEffect(()=>{
+    const flush=()=>latestDraft.current?.()
+    window.addEventListener('pagehide',flush)
+    window.addEventListener('beforeunload',flush)
+    return()=>{window.removeEventListener('pagehide',flush);window.removeEventListener('beforeunload',flush);flush()}
+  },[])
   const [remoteSuggestions,setRemoteSuggestions]=useState({});
-  useEffect(()=>{const [index,key]=String(editingCell||activeCell||'').split(':');if(!['description','glass_spec','profile_spec','color','building_unit','floor_apartment','work_type'].includes(key))return;let cancelled=false;const timer=setTimeout(()=>{const value=String(smartCellDraftValue(Number(index),key)||'');api.request('/api/entry-suggestions?'+new URLSearchParams({field:key,q:value,party_id:entryForm.party_id||''})).then(data=>{if(!cancelled)setRemoteSuggestions(old=>({...old,[key]:data.values||[]}));}).catch(()=>{});},180);return()=>{cancelled=true;clearTimeout(timer);};},[api,editingCell,activeCell,suggestionDraftVersion,entryForm.party_id]);
+  useEffect(()=>{const [index,key]=String(editingCell||activeCell||'').split(':');if(!['description','glass_spec','profile_spec','color','building_unit','floor_apartment','work_type'].includes(key))return;let cancelled=false;const timer=setTimeout(()=>{const value=String(smartCellDraftValue(Number(index),key)||'');api.request('/api/entry-suggestions?'+new URLSearchParams({field:key,q:value,party_id:entryForm.party_id||'',locale:uiLanguage})).then(data=>{if(!cancelled)setRemoteSuggestions(old=>({...old,[key]:data.values||[]}));}).catch(()=>{});},180);return()=>{cancelled=true;clearTimeout(timer);};},[api,editingCell,activeCell,suggestionDraftVersion,entryForm.party_id]);
   const readyCounterRows = rowsWithSmartReadyCounterDrafts(rows);
-  const rowData = rows
+  const rowData = useMemo(() => rows
     .filter(rowHasData)
-    .map((row) => ({ ...row, _touched: { ...(row._touched || {}) } }));
+    .map((row) => ({ ...row, _touched: { ...(row._touched || {}) } })), [rows]);
   const smartReadyCount = readyCounterRows.filter(rowHasReadyCounterData).length;
   const isDocumentEdit = !!editorContext?.document?.id;
   const scopedHistoryRows = historyRows.filter(
@@ -11680,7 +10671,7 @@ function SmartEntryEditor({
   }, [editorContext?.copyToken]);
 
   useEffect(() => {
-    if (!tableExpanded) return undefined;
+    if (!tableExpanded || !focusAvailable(smartTableScrollRef.current)) return undefined;
     document.body.classList.add("smart-table-expanded");
     const handleKeyDown = (event) => {
       if (event.key !== "Escape") return;
@@ -11707,7 +10698,7 @@ function SmartEntryEditor({
     () => () => {
       window.clearTimeout(suggestionTimerRef.current);
       window.cancelAnimationFrame(smartViewportFrameRef.current);
-      window.cancelAnimationFrame(suggestionDraftFrameRef.current);
+      window.clearTimeout(suggestionDraftFrameRef.current);
       confirmationResolverRef.current?.(false);
       confirmationResolverRef.current = null;
     },
@@ -11743,24 +10734,25 @@ function SmartEntryEditor({
 
   useEffect(() => {
     if (!activeCell) return undefined;
+    let frame;
     const reposition = () => {
+      frame=0;
       const target =
-        document.querySelector(`[data-smart-cell-anchor="${activeCell}"]`) ||
-        document.querySelector(`[data-smart-cell="${activeCell}"]`);
+        smartTableScrollRef.current?.querySelector(`[data-smart-cell-anchor="${activeCell}"]`) ||
+        smartTableScrollRef.current?.querySelector(`[data-smart-cell="${activeCell}"]`);
       if (target) positionCellSuggestions(activeCell, target, { resetIndex: false });
     };
-    const scrollHost = document.querySelector(".smart-table-scroll");
-    window.addEventListener("scroll", reposition, true);
-    window.addEventListener("resize", reposition);
-    window.visualViewport?.addEventListener("scroll", reposition);
-    window.visualViewport?.addEventListener("resize", reposition);
-    scrollHost?.addEventListener("scroll", reposition, { passive: true });
+    const queue=()=>{if(!frame)frame=requestAnimationFrame(reposition)};
+    window.addEventListener("scroll", queue, true);
+    window.addEventListener("resize", queue);
+    window.visualViewport?.addEventListener("scroll", queue);
+    window.visualViewport?.addEventListener("resize", queue);
     return () => {
-      window.removeEventListener("scroll", reposition, true);
-      window.removeEventListener("resize", reposition);
-      window.visualViewport?.removeEventListener("scroll", reposition);
-      window.visualViewport?.removeEventListener("resize", reposition);
-      scrollHost?.removeEventListener("scroll", reposition);
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", queue, true);
+      window.removeEventListener("resize", queue);
+      window.visualViewport?.removeEventListener("scroll", queue);
+      window.visualViewport?.removeEventListener("resize", queue);
     };
   }, [activeCell]);
 
@@ -11781,10 +10773,10 @@ function SmartEntryEditor({
     "building_unit_price",
     "measurement_mode",
   ];
-  const smartCellOrder =
+  const smartCellOrder = useMemo(() =>
     entryForm.document_type === "contractor_certificate"
       ? ["work_type", ...baseSmartCellOrder]
-      : baseSmartCellOrder;
+      : baseSmartCellOrder, [entryForm.document_type]);
   const smartDisplayColumns = [
     { key: "__index", label: "#", width: 52 },
     ...(entryForm.document_type === "contractor_certificate"
@@ -11854,7 +10846,7 @@ function SmartEntryEditor({
 
   function smartFilterOptionValues(columnKey) {
     return [
-      ...new Set(rows.map((row) => smartFilterValue(row, columnKey))),
+      ...new Set(filterRowsForColumn(rows,smartFilters,columnKey,smartFilterValue).map((row) => smartFilterValue(row, columnKey))),
     ].sort(
       (left, right) => compareSmartCellValues(left, right, smartColumnType(columnKey)),
     );
@@ -11929,9 +10921,12 @@ function SmartEntryEditor({
   }, [rows, smartFilters, smartSort, activeSmartFilterKeys.length]);
   smartViewRowsRef.current = smartViewRows;
 
-  function currentSmartViewRowList() {
-    return smartViewRowsRef.current.map((entry) => entry.row);
-  }
+  const viewList = useMemo(() => smartViewRows.map(entry => entry.row), [smartViewRows]);
+  const smartViewIndex = useMemo(() =>
+    new Map(viewList.map((row,i) => [String(row._gridId),i])),[viewList]);
+  const latestView = useRef(null);
+  latestView.current = {viewList,smartViewIndex};
+  function currentSmartViewRowList() { return latestView.current.viewList; }
 
   function smartViewEntryForIndex(visualIndex) {
     return smartViewRowsRef.current[visualIndex] || null;
@@ -12374,12 +11369,9 @@ function SmartEntryEditor({
     return { rowId: row._gridId, columnKey: key };
   }
 
-  function smartCellIndexes(point, list = currentSmartViewRowList()) {
+  function smartCellIndexes(point) {
     if (!point) return null;
-    const lookup = list === rowsRef.current ? list : list || currentSmartViewRowList();
-    const rowIndex = lookup.findIndex(
-      (row) => String(row?._gridId || "") === String(point.rowId || ""),
-    );
+    const rowIndex = latestView.current.smartViewIndex.get(String(point.rowId)) ?? -1;
     const columnIndex = smartCellOrder.indexOf(point.columnKey);
     return rowIndex >= 0 && columnIndex >= 0
       ? { rowIndex, columnIndex }
@@ -12436,6 +11428,7 @@ function SmartEntryEditor({
   }
 
   copyShortcutHandlerRef.current = (event) => {
+    if(!focusAvailable(smartTableScrollRef.current))return;
       const active = document.activeElement;
       if (!active?.closest?.(".smart-entry-table")) return;
       if (hasSelectedTextInsideEditor(event.target || active)) return;
@@ -12448,6 +11441,7 @@ function SmartEntryEditor({
   };
 
   pasteShortcutHandlerRef.current = (event) => {
+    if(!focusAvailable(smartTableScrollRef.current))return;
       if (editingCell) return;
       const active = document.activeElement;
       const activeTable = active?.closest?.(".smart-entry-table");
@@ -12569,6 +11563,7 @@ function SmartEntryEditor({
   useEffect(() => {
     let cancelled = false;
     async function loadExistingRows() {
+      if(editorContext?.recovered)return;
       const docId = editorContext?.document?.id || entryForm.document_id;
       if (!docId) return;
       let existingRows = editorContext?.reportData?.rows || [];
@@ -12697,36 +11692,19 @@ function SmartEntryEditor({
   }
 
   function normalizeSmartRows(nextRows) {
-    const normalized = cloneSmartRows(nextRows).map((row) => ({
-      ...row,
-      _gridId: row._gridId || nextSmartGridRowId(row._existingId || ""),
-      _gridGhost: !(
-        rowHasData(row) ||
-        row._existingId ||
-        row._manualBlank ||
-        hasExplicitSmartValue(row)
-      ),
-    }));
-    const activeOrPersisted = normalized.filter(
-      (row) =>
-        rowHasData(row) ||
-        row._existingId ||
-        row._manualBlank ||
-        hasExplicitSmartValue(row),
-    );
-    const reusableGhost = normalized.find(
-      (row) =>
-        !rowHasData(row) &&
-        !row._existingId &&
-        !row._manualBlank &&
-        !hasExplicitSmartValue(row),
-    );
-    activeOrPersisted.push(
-      reusableGhost
-        ? { ...reusableGhost, _gridGhost: true }
-        : smartRowFrom(),
-    );
-    return activeOrPersisted;
+    const result = [];
+    let ghost;
+    for (const row of nextRows) {
+      const empty = !(row._existingId || row._manualBlank || rowHasData(row) || hasExplicitSmartValue(row));
+      if (empty && ghost) continue;
+      const normalized = row._gridId && row._gridGhost === empty ? row : {
+        ...row, _gridId: row._gridId || nextSmartGridRowId(row._existingId || ""), _gridGhost: empty
+      };
+      if (empty) ghost = normalized;
+      else result.push(normalized);
+    }
+    result.push(ghost || smartRowFrom());
+    return result;
   }
 
   function lastActiveRowIndex(list = rowsRef.current) {
@@ -12776,6 +11754,7 @@ function SmartEntryEditor({
 
   function changeDocumentType(value) {
     const nextMeta = documentTypeMeta(value);
+    if (nextMeta.role !== entryForm.party_role && rows.some(rowHasData) && !confirmDiscard()) return;
     const resetIdentity = isDocumentEdit
       ? {}
       : { document_id: "", operation_no: "", serial: "" };
@@ -12784,22 +11763,13 @@ function SmartEntryEditor({
       document_type: value,
       document_status: nextMeta.status,
       party_role: nextMeta.role,
-      certificate_no: "",
-      work_type: "",
-      work_types: [],
+      ...(nextMeta.role === entryForm.party_role ? {} : {certificate_no: "",work_type: "",work_types: []}),
       ...(value === "price_offer" ? {} : { vat_terms_only: false }),
       ...(value === "contractor_certificate"
         ? {}
         : { source_customer_id: "", source_customer_name: "" }),
     });
-    if (!isDocumentEdit) {
-      recordSmartHistory();
-      const nextRows = [smartRowFrom()];
-      rowsRef.current = nextRows;
-      markGridMutation();
-      setRows(nextRows);
-      updateSmartSelection(null);
-    }
+
   }
 
   function defaultsForDescription(value, currentRows, currentIndex) {
@@ -12872,19 +11842,50 @@ function SmartEntryEditor({
     };
   }
 
-  function isCellSelected(index, key) {
-    const range = normalizedRange();
-    if (!range) return false;
-    const point = smartCellPoint(index, key);
-    const indexes = smartCellIndexes(point);
-    if (!indexes) return false;
-    const column = indexes.columnIndex;
-    return (
-      indexes.rowIndex >= range.rowStart &&
-      indexes.rowIndex <= range.rowEnd &&
-      column >= range.colStart &&
-      column <= range.colEnd
-    );
+  const renderRange = normalizedRange(rangeSelection);
+  const renderFocus = smartCellIndexes(rangeSelection?.focusCell);
+  function isCellSelected(index,key) {
+    if (!renderRange) return false;
+    const r = smartViewIndex.get(String(rows[index]?._gridId)), c = smartCellOrder.indexOf(key);
+    return r >= renderRange.rowStart && r <= renderRange.rowEnd &&
+      c >= renderRange.colStart && c <= renderRange.colEnd;
+  }
+  function fillSmartCells(cells,replace) {
+    const byRow = new Map();
+    for (const {r,c,value} of cells) {
+      const row = viewList[r],key = smartCellOrder[c];
+      if (!row || !key) continue;
+      let next=value ?? "";
+      if (pickerOptions[key] && next!=="") {
+        if(!pickerOptions[key].some(([id])=>id===next))next=resolvedDropdownReplacement(key,next);
+        if(next===undefined)continue;
+      } else if(SMART_NUMERIC_CLIPBOARD_KEYS.has(key)) {
+        next=normalizeSmartNumericClipboardValue(String(next));
+        if(next && !/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(next))continue;
+      }
+      if(String(row[key]??"")===String(next))continue;
+      if(!byRow.has(row._gridId))byRow.set(row._gridId,{});
+      byRow.get(row._gridId)[key]=next;
+    }
+    if (!byRow.size) return 'unchanged';
+    if (!replace) recordSmartHistory();
+    const next = normalizeSmartRows(rowsRef.current.map(row=>{
+      const patch=byRow.get(row._gridId);
+      if (!patch)return row;
+      return {...row,...patch,_touched:{...row._touched,...touchedPatch(Object.keys(patch))}};
+    }));
+    rowsRef.current=next;
+    markGridMutation();
+    setRows(next);
+    setPreviewData(null);
+    setEntryDirty?.(true);
+  }
+  function clearSmartCells(){
+    if(!renderRange)return;
+    const changes=[];
+    for(let r=renderRange.rowStart;r<=renderRange.rowEnd;r++)
+      for(let c=renderRange.colStart;c<=renderRange.colEnd;c++)changes.push({r,c,value:""});
+    fillSmartCells(changes,false);
   }
 
   function selectedRangeText() {
@@ -13434,44 +12435,11 @@ function SmartEntryEditor({
     restoreInputInteractivity();
   }
 
-  async function copyFieldDown(index, key) {
-    dismissSmartCellUi();
-    const source = rowsRef.current[index];
-    if (!source?._gridId) {
-      setMessage("لا توجد صفوف نشطة أسفل هذا الحقل للنسخ إليها.");
-      restoreInputInteractivity();
-      return;
-    }
-    const visibleRows = currentSmartViewRowList();
-    const sourceVisibleIndex = visibleRows.findIndex(
-      (row) => String(row?._gridId || "") === String(source._gridId),
-    );
-    const destinationIds = visibleRows
-      .slice(sourceVisibleIndex + 1)
-      .filter((row) => row?._gridId && rowHasData(row))
-      .map((row) => row._gridId);
-    if (sourceVisibleIndex < 0 || !destinationIds.length) {
-      setMessage("لا توجد صفوف نشطة ظاهرة أسفل هذا الحقل للنسخ إليها.");
-      restoreInputInteractivity();
-      return;
-    }
-    const destinationIdSet = new Set(destinationIds);
-    recordSmartHistory();
-    setPreviewData(null);
-    setEntryDirty?.(true);
-    const nextRows = rowsRef.current.map((row, rowIndex) => {
-      if (!destinationIdSet.has(row._gridId))
-        return row;
-      return {
-        ...row,
-        [key]: source[key] ?? "",
-        _touched: { ...(row._touched || {}), [key]: true },
-      };
-    });
-    rowsRef.current = nextRows;
-    markGridMutation();
-    setRows(nextRows);
-    restoreInputInteractivity();
+  // Preserve the active-rows-only rule when using the shared fill/series command.
+  function lastActiveRowBelow(start) {
+    for (let r=viewList.length-1;r>start;r--) if(rowHasData(viewList[r]))return r;
+    setMessage(t("لا توجد صفوف نشطة ظاهرة أسفل هذا الحقل للنسخ إليها.","No active rows below this cell."));
+    return start;
   }
 
   async function applyDragFill(sourceIndex, targetIndex) {
@@ -13710,10 +12678,10 @@ function SmartEntryEditor({
   }
 
   function requestSmartDraftRender() {
-    window.cancelAnimationFrame(suggestionDraftFrameRef.current);
-    suggestionDraftFrameRef.current = window.requestAnimationFrame(() => {
+    window.clearTimeout(suggestionDraftFrameRef.current);
+    suggestionDraftFrameRef.current = window.setTimeout(() => {
       setSuggestionDraftVersion((current) => current + 1);
-    });
+    }, 120);
   }
 
   function smartCellDraftValue(index, key) {
@@ -13935,6 +12903,7 @@ function SmartEntryEditor({
   }
 
   function handleCloseEditor() {
+    if(rowsRef.current.some(rowHasData)&&!confirmDiscard())return;
     setPreviewData(null);
     setDeletedRowIds([]);
     setSaving(false);
@@ -14322,18 +13291,12 @@ function SmartEntryEditor({
     }
   }
 
+  const smartOptionsCache = new Map();
   function optionsForCell(key) {
-    return uniqueValues([...(remoteSuggestions[key]||[]),...(
-      {
-        work_type: selectedWorkTypes.length ? selectedWorkTypes : workTypeOptions,
-        building_unit: buildingOptions,
-        floor_apartment: unitOptions,
-        description: descriptionOptions,
-        glass_spec: glassOptions,
-        profile_spec: profileOptions,
-        color: colorOptions,
-      }[key] || []
-    )]);
+    if(smartOptionsCache.has(key))return smartOptionsCache.get(key);
+    const base={work_type:selectedWorkTypes.length?selectedWorkTypes:workTypeOptions,building_unit:buildingOptions,floor_apartment:unitOptions,description:descriptionOptions,glass_spec:glassOptions,profile_spec:profileOptions,color:colorOptions};
+    const options=uniqueValues([...(remoteSuggestions[key]||[]),...(base[key]||[])]);
+    smartOptionsCache.set(key,options);return options;
   }
 
   async function deleteSmartSelection(fallbackIndex = null) {
@@ -14423,9 +13386,21 @@ function SmartEntryEditor({
     return true;
   }
 
-  function focusCellContainer(index, key, attempt = 0) {
+  function focusCellContainer(index, key, attempt = 0, owner = focusIntent()) {
+    // A key can arrive before the next animation frame. Route it immediately
+    // when the target is mounted. Virtual rows still need a layout pass.
+    const host=smartTableScrollRef.current;
+    if (!attempt && owner===focusIntent() && !editingCellRef.current && focusAvailable(host)) {
+      const mounted=host.querySelector('[data-smart-cell-container="'+index+':'+key+'"]');
+      if (mounted) {
+        mounted.focus({preventScroll:true});
+        mounted.scrollIntoView({block:"nearest",inline:"nearest"});
+        return;
+      }
+    }
     window.requestAnimationFrame(() => {
-      const target = document.querySelector(
+      if (owner !== focusIntent() || editingCellRef.current || !focusAvailable(smartTableScrollRef.current)) return;
+      const target = smartTableScrollRef.current.querySelector(
         `[data-smart-cell-container="${index}:${key}"]`,
       );
       if (!target && attempt < 2) {
@@ -14445,7 +13420,7 @@ function SmartEntryEditor({
             height: scrollHost.clientHeight || 640,
           });
         }
-        focusCellContainer(index, key, attempt + 1);
+        focusCellContainer(index, key, attempt + 1, owner);
         return;
       }
       target?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -14523,33 +13498,18 @@ function SmartEntryEditor({
     );
     updateSmartEditingCell(cellKey);
     const sessionId = activeEditSessionRef.current;
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-      if (
-        sessionId !== activeEditSessionRef.current ||
-        editingSessionCellRef.current !== cellKey
-      ) {
-        return;
-      }
-      const target = document.querySelector(`[data-smart-cell="${cellKey}"]`);
-      target?.focus({ preventScroll: true });
-      const anchor =
-        document.querySelector(`[data-smart-cell-container="${cellKey}"]`) ||
-        target;
-      if (replacement !== undefined && anchor && optionsForCell(key).length) {
-        positionCellSuggestions(cellKey, anchor, { resetIndex: true });
-      }
-      if (target instanceof HTMLInputElement) {
-        target.setSelectionRange?.(target.value.length, target.value.length);
-      }
-      if (target?.isContentEditable) {
-        const selection = window.getSelection?.();
-        const range = document.createRange();
-        range.selectNodeContents(target);
-        range.collapse(false);
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-      }
-    }));
+    const target = smartTableScrollRef.current?.querySelector('[data-smart-cell="'+cellKey+'"]');
+    if (!target) return;
+    target.dispatchEvent(new CustomEvent('smart-edit-start',{detail:{value:cellDraftsRef.current.get(cellKey),sessionId}}));
+    target.focus({preventScroll:true});
+    if (target instanceof HTMLInputElement) target.setSelectionRange?.(target.value.length,target.value.length);
+    if (target.isContentEditable) {
+      const selection=window.getSelection(),range=document.createRange();
+      range.selectNodeContents(target);range.collapse(false);
+      selection?.removeAllRanges();selection?.addRange(range);
+    }
+    const anchor=document.querySelector('[data-smart-cell-container="'+cellKey+'"]')||target;
+    if(replacement!==undefined&&optionsForCell(key).length)positionCellSuggestions(cellKey,anchor,{resetIndex:true});
   }
 
   function smartCellFromKeyboardEvent(event) {
@@ -14644,7 +13604,18 @@ function SmartEntryEditor({
     focusSmartCellPoint(nextSelection?.focusCell);
   }
 
+  const pickerOptions = {
+    unit_code: UNITS.map(unit => [unit.value,uiText(unit.label,uiLanguage)]),
+    measurement_mode: [["standard",t("قياسي","Standard")],["engineering",t("هندسي","Engineering")]],
+  };
+  function acceptPicker(index,key,value) {
+    cellDraftsRef.current.delete(index+":"+key);
+    if(value !== undefined) updateRow(index,key,value);
+    moveSmartCellDown(index,key);
+  }
+
   function handleGridKeyDown(event) {
+    if(event.nativeEvent?.isComposing||event.keyCode===229)return;
     const cell = smartCellFromKeyboardEvent(event);
     if (!cell) return;
     const { index, key, cellKey } = cell;
@@ -14659,6 +13630,22 @@ function SmartEntryEditor({
     const selection =
       rangeSelectionRef.current || selectionForCells(index, key);
 
+    if (isEditing && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      window.clearTimeout(suggestionTimerRef.current);
+      cellDraftsRef.current.delete(cellKey);
+      suggestionCommittedCellsRef.current.delete(cellKey);
+      // Invalidate the session before focus changes, so a late blur
+      // cannot commit the cancelled draft or create an undo entry.
+      updateSmartEditingCell("");
+      updateSmartActiveCell("");
+      setSuggestionRect(null);
+      updateSmartSuggestionIndex(-1);
+      updateSmartSelection(selectionForCells(index, key));
+      focusCellContainer(index, key);
+      return;
+    }
     if (isSmartFillDownShortcut(event)) {
       event.preventDefault();
       event.stopPropagation();
@@ -14669,6 +13656,7 @@ function SmartEntryEditor({
     if (controlPressed && arrowKey) {
       event.preventDefault();
       event.stopPropagation();
+      if (isEditing && !pickerOptions[key]) commitActiveSmartEditor();
       updateSmartEditingCell("");
       updateSmartActiveCell("");
       setSuggestionRect(null);
@@ -14699,6 +13687,35 @@ function SmartEntryEditor({
           copyTextToClipboard(selectedText).catch(() => {});
         }
       }
+      return;
+    }
+
+    const space = event.key === " " && !controlPressed && !event.altKey;
+    const picker = pickerOptions[key];
+    if (picker && !controlPressed && !event.altKey) {
+      const open = isEditing && activeCellRef.current === cellKey;
+      if (space || event.key === "Enter" || (open && ["ArrowUp","ArrowDown"].includes(event.key))) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (space) {
+          if (event.repeat || open) return;
+          const anchor=event.target.closest("[data-smart-cell-container]");
+          if (!anchor) return;
+          beginSmartCellEdit(index,key);
+          positionCellSuggestions(cellKey,anchor);
+          updateSmartSuggestionIndex(Math.max(0,picker.findIndex(([value])=>value===rowsRef.current[index]?.[key])));
+        } else if (event.key === "Enter") {
+          if (!event.repeat) acceptPicker(index,key,open ? picker[activeSuggestionIndexRef.current]?.[0] : undefined);
+        } else {
+          updateSmartSuggestionIndex(i=>(i+(event.key==="ArrowDown"?1:-1)+picker.length)%picker.length);
+        }
+        return;
+      }
+    }
+    if (space && !isEditing && optionsForCell(key).length) {
+      event.preventDefault();
+      beginSmartCellEdit(index,key);
+      openCellSuggestions(cellKey,event.target.closest("[data-smart-cell-container]"));
       return;
     }
 
@@ -14756,7 +13773,7 @@ function SmartEntryEditor({
         }
         return;
       }
-      if (SMART_NUMERIC_CLIPBOARD_KEYS.has(key) && arrowKey) {
+      if (SMART_NUMERIC_CLIPBOARD_KEYS.has(key) && ["ArrowUp", "ArrowDown"].includes(event.key)) {
         if (event.repeat) {
           event.preventDefault();
           event.stopPropagation();
@@ -14767,14 +13784,6 @@ function SmartEntryEditor({
           draftValue: smartDraftValueFromKeyboardTarget(event, cellKey),
           navigation: "arrow",
           arrow: event.key,
-          sessionId: activeEditSessionRef.current,
-        });
-        return;
-      }
-      if (event.key === "Escape") {
-        finishSmartCellEdit(index, key, {
-          event,
-          draftValue: smartDraftValueFromKeyboardTarget(event, cellKey),
           sessionId: activeEditSessionRef.current,
         });
         return;
@@ -14803,7 +13812,7 @@ function SmartEntryEditor({
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       event.stopPropagation();
-      deleteSmartSelection(index);
+      clearSmartCells();
       return;
     }
     if (event.key === "Enter") {
@@ -14813,6 +13822,7 @@ function SmartEntryEditor({
     }
     if (event.key === "F2") {
       event.preventDefault();
+      beginSmartCellEdit(index, key);
       return;
     }
     if (
@@ -14930,11 +13940,11 @@ function SmartEntryEditor({
       editingCell === cellKey && cellDraftsRef.current.has(cellKey)
         ? cellDraftsRef.current.get(cellKey)
         : value;
-    const typed = normalizeArabic(editorValue);
-    const matchingOptions = options.filter(
+    const typed = editingCell === cellKey ? normalizeArabic(editorValue) : "";
+    const matchingOptions = editingCell === cellKey ? options.filter(
       (option) => !typed || normalizeArabic(option).includes(typed),
-    );
-    const shownOptions = (typed ? matchingOptions : options).slice(0, 8);
+    ) : [];
+    const shownOptions = editingCell === cellKey ? (typed ? matchingOptions : options).slice(0, 8) : [];
     const showSuggestions =
       editingCell === cellKey && activeCell === cellKey && shownOptions.length > 0;
     const highlightedSuggestionIndex =
@@ -14972,6 +13982,7 @@ function SmartEntryEditor({
       <div
         className={`cell-combo${isCellSelected(index, key) ? " selected-cell" : ""}${fieldCopyDownKeys.has(key) ? " copyable-cell" : ""}${searchCellClass(index,key)}`}
         data-smart-cell-container={cellKey}
+        data-sr={smartViewIndex.get(String(rows[index]._gridId))} data-sc={smartCellOrder.indexOf(key)}
         data-suggestion-options-count={options.length}
         data-suggestions-open={showSuggestions ? "true" : "false"}
         tabIndex={0}
@@ -14995,7 +14006,7 @@ function SmartEntryEditor({
           beginSmartCellEdit(index, key);
         }}
         onPointerEnter={(event) => {
-          if (event.buttons !== 1 || !rangeSelection) return;
+          if (event.pointerType === "touch" || event.buttons !== 1 || !rangeSelection) return;
           const destination = smartCellPoint(index, key);
           updateSmartSelection((current) =>
             smartSelectionAfterNavigation({
@@ -15006,6 +14017,7 @@ function SmartEntryEditor({
           );
         }}
       >
+        {fillCorner}
         {multiline ? (
           <SmartMultilineInput
             data-smart-cell={cellKey}
@@ -15057,23 +14069,6 @@ function SmartEntryEditor({
             dir={extra.dir || "auto"}
           />
         )}
-        {fieldCopyDownKeys.has(key) && (
-          <button
-            type="button"
-            className="cell-copy-down-button"
-            title={t("نسخ قيمة هذا الحقل إلى الصفوف التالية", "Copy this field value to following rows")}
-            onPointerDown={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-            }}
-            onClick={(event) => {
-              event.preventDefault();
-              copyFieldDown(index, key);
-            }}
-          >
-            <ArrowDown size={12} />
-          </button>
-        )}
         {showSuggestions && suggestionRect && createPortal(
           <div
             className="cell-suggestions"
@@ -15110,16 +14105,34 @@ function SmartEntryEditor({
     );
   };
 
-  const rowSelect = (index, key, children) => (
-    <div
+  const rowSelect = (index, key) => {
+    const cell = index+":"+key, options=pickerOptions[key], expanded=editingCell===cell&&activeCell===cell&&!!suggestionRect;
+    return (
+    <div data-picker={key}
       className={`cell-combo copyable-cell${isCellSelected(index, key) ? " selected-cell" : ""}${searchCellClass(index,key)}`}
       data-smart-cell-container={`${index}:${key}`}
+      data-sr={smartViewIndex.get(String(rows[index]._gridId))} data-sc={smartCellOrder.indexOf(key)}
+      onPointerEnter={event=>{
+        if(event.pointerType==="touch"||event.buttons!==1||!rangeSelection)return;
+        const destination=smartCellPoint(index,key);
+        updateSmartSelection(current=>smartSelectionAfterNavigation({selection:current,destination,extendSelection:true}));
+      }}
       tabIndex={0}
       onContextMenu={(event) => openSmartCellMenu(event, index, key)}
       onPointerDown={(event) => {
         if (event.button === 2) return;
         if (event.target.closest?.(".cell-copy-down-button")) return;
-        if (editingCell === `${index}:${key}`) return;
+        if (key === "unit_code" && !event.shiftKey) {
+          // Let the native picker open on the first pointer event.
+          if(editingCellRef.current && editingCellRef.current!==index+":"+key)commitActiveSmartEditor();
+          // A short touch uses the native picker. A held touch must stay
+          // available to the range gesture until a tap actually focuses it.
+          if(event.pointerType!=="touch")updateSmartEditingCell(index+":"+key);
+          updateSmartActiveCell("");
+          setSuggestionRect(null);
+          return;
+        }
+        if (editingCell === index+":"+key) return;
         event.preventDefault();
         selectSmartCell(index, key, event.shiftKey);
       }}
@@ -15134,35 +14147,40 @@ function SmartEntryEditor({
         data-cell-editing={editingCell === `${index}:${key}` ? "true" : "false"}
         tabIndex={editingCell === `${index}:${key}` ? 0 : -1}
         value={rows[index][key] || ""}
-        onFocus={() =>
-          updateSmartSelection(selectionForCells(index, key))
-        }
-        onChange={(event) => updateRow(index, key, event.target.value)}
-        onBlur={() =>
-          updateSmartEditingCell((current) =>
-            current === `${index}:${key}` ? "" : current,
-          )
-        }
+        onFocus={() => {
+          if(key==="unit_code")updateSmartEditingCell(cell);
+          updateSmartSelection(selectionForCells(index, key));
+        }}
+        aria-expanded={expanded}
+        aria-controls={expanded?"entry-picker":undefined}
+        aria-activedescendant={expanded?"entry-choice-"+activeSuggestionIndex:undefined}
+        onKeyDown={event=>{
+          if(!expanded && !event.ctrlKey && !event.metaKey && !["Enter"," "].includes(event.key))event.stopPropagation();
+        }}
+        onChange={event=>{
+          const value=event.currentTarget.value;
+          cellDraftsRef.current.set(index+":"+key,value);
+          updateRow(index,key,value);
+        }}
+        onBlur={()=>{
+          cellDraftsRef.current.delete(cell);
+          updateSmartEditingCell(current=>current===cell?"":current);
+          if(activeCellRef.current===cell)updateSmartActiveCell("");
+        }}
       >
-        {children}
+        {options.map(([value,label])=><option key={value} value={value}>{label}</option>)}
       </select>
-      <button
-        type="button"
-        className="cell-copy-down-button"
-        title={t("نسخ قيمة هذا الحقل إلى الصفوف التالية", "Copy this field value to following rows")}
-        onPointerDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-        }}
-        onClick={(event) => {
-          event.preventDefault();
-          copyFieldDown(index, key);
-        }}
-      >
-        <ArrowDown size={12} />
-      </button>
+      {fillCorner}
+      {expanded&&createPortal(<div className="cell-suggestions" role="listbox" id="entry-picker" data-owner-cell={cell}
+        style={{"--cell-suggestion-top":suggestionRect.top+"px","--cell-suggestion-left":suggestionRect.left+"px",
+          "--cell-suggestion-width":suggestionRect.width+"px","--cell-suggestion-max-height":suggestionRect.maxHeight+"px"}}>
+        {options.map(([value,label],i)=><button key={value} type="button" id={"entry-choice-"+i} role="option"
+          aria-selected={i===activeSuggestionIndex} className={i===activeSuggestionIndex?"active":""}
+          onPointerDown={event=>{event.preventDefault();acceptPicker(index,key,value)}}>{label}</button>)}
+      </div>,document.body)}
     </div>
   );
+  };
 
   function handleSmartViewportScroll(event) {
     const host = event.currentTarget;
@@ -15181,7 +14199,7 @@ function SmartEntryEditor({
     });
   }
 
-  const virtualizeSmartRows = smartViewRows.length > 200;
+  const virtualizeSmartRows = smartViewRows.length > 40;
   const virtualRowHeight = Math.max(42, rowHeight);
   const virtualOverscan = 8;
   const virtualStart = virtualizeSmartRows
@@ -15465,7 +14483,7 @@ function SmartEntryEditor({
         onSubmit={(event) => event.preventDefault()}
       >
         <div className="panel-head">
-          <h2>{isDocumentEdit ? t("تعديل مستند", "Edit Document") : t("إدخال مستند جديد", "New Document Entry")}</h2>
+          <h2>{scopeRole==='contractor'?(isDocumentEdit?t('تعديل مستخلص مقاول','Edit contractor claim'):t('مستخلص مقاول جديد','New contractor claim')):isDocumentEdit?t("تعديل مستند", "Edit Document"):t("إدخال مستند جديد", "New Document Entry")}</h2>
           {(onCloseContext || onBack) && (
             <button type="button" onClick={handleCloseEditor} title={t("إغلاق والرجوع", "Close and return")}>
               <X size={17} /> {t("إغلاق", "Close")}
@@ -15480,8 +14498,9 @@ function SmartEntryEditor({
         </div>
 
         <section className="form-section fixed-data-section">
-          <h3>{t("بيانات ثابتة للمستند", "Fixed Document Data")}</h3>
+            <h3>{scopeRole==='contractor'?t('بيانات المستخلص والأعمال','Claim & work details'):t("بيانات ثابتة للمستند", "Fixed Document Data")}</h3>
           <div className="form-grid smart-fixed-grid">
+            {scopeRole!=="contractor"&&<>
             <Field label={t("نوع المستند", "Document Type")}>
               <select
                 value={entryForm.document_type}
@@ -15509,7 +14528,8 @@ function SmartEntryEditor({
                 </option>
               </select>
             </Field>
-            <Field label={t("تصنيف العميل", "Customer Classification")}>
+            </>}
+            <Field label={scopeRole==="contractor"?t("تصنيف المقاول","Contractor category"):t("تصنيف العميل", "Customer Classification")}>
               <select
                 value={entryForm.party_category}
                 onChange={(event) =>
@@ -15523,7 +14543,7 @@ function SmartEntryEditor({
               </select>
             </Field>
             <ComboField
-              label={t("اسم العميل/المقاول بدون م. أو شركة", "Customer/contractor name without prefix")}
+              label={scopeRole==="contractor"?t("اسم المقاول","Contractor name"):t("اسم العميل/المقاول بدون م. أو شركة", "Customer/contractor name without prefix")}
               value={entryForm.base_party_name || ""}
               options={filteredParties.map(
                 (party) => party.base_name || party.display_name,
@@ -15625,6 +14645,20 @@ function SmartEntryEditor({
                 }
               />
             </Field>
+            <Field label={t("الحالة", "Status")}>
+              <select
+                value={entryForm.document_status || meta.status}
+                disabled={!canUser(currentUser, "can_change_status")}
+                onChange={(event) =>
+                  updateFixed({ document_status: event.target.value })
+                }
+              >
+                <option value="draft">{t("مسودة", "Draft")}</option>
+                <option value="approved">{t("معتمد", "Approved")}</option>
+                <option value="closed">{t("مغلق", "Closed")}</option>
+              </select>
+            </Field>
+          {scopeRole!=="contractor"&&<>
             <Field label={t("رقم المستند", "Document No.")}>
               <input
                 dir="ltr"
@@ -15646,19 +14680,6 @@ function SmartEntryEditor({
                 aria-readonly="true"
                 title={t("الرقم التسلسلي يُنشأ تلقائياً ولا يمكن تعديله", "Serial number is generated automatically and cannot be edited")}
               />
-            </Field>
-            <Field label={t("الحالة", "Status")}>
-              <select
-                value={entryForm.document_status || meta.status}
-                disabled={!canUser(currentUser, "can_change_status")}
-                onChange={(event) =>
-                  updateFixed({ document_status: event.target.value })
-                }
-              >
-                <option value="draft">{t("مسودة", "Draft")}</option>
-                <option value="approved">{t("معتمد", "Approved")}</option>
-                <option value="closed">{t("مغلق", "Closed")}</option>
-              </select>
             </Field>
             <Field label={t("لغة التقرير", "Report Language")}>
               <select
@@ -15693,11 +14714,69 @@ function SmartEntryEditor({
                 }
               />
             </Field>
+          </>}
           </div>
         </section>
+        {scopeRole==="contractor"&&<details className="form-section compact-tax-section"><summary>{t("إعدادات المستخلص والخصم","Claim settings & discount")} · {entryForm.report_language?.toUpperCase()} {entryForm.discount_type!=="none"&&entryForm.discount_value}</summary><div className="form-grid smart-fixed-grid">
+            <Field label={t("رقم المستند", "Document No.")}>
+              <input
+                dir="ltr"
+                value={entryForm.operation_no || ""}
+                placeholder={nextDoc?.operation_no || "Auto"}
+                readOnly
+                aria-readonly="true"
+                title={t("رقم المستند يُنشأ تلقائياً ولا يمكن تعديله", "Document number is generated automatically and cannot be edited")}
+              />
+            </Field>
+            <Field label={t("الرقم التسلسلي", "Serial No.")}>
+              <input
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                value={entryForm.serial || ""}
+                placeholder={nextDoc?.next_no || ""}
+                readOnly
+                aria-readonly="true"
+                title={t("الرقم التسلسلي يُنشأ تلقائياً ولا يمكن تعديله", "Serial number is generated automatically and cannot be edited")}
+              />
+            </Field>
+            <Field label={t("لغة التقرير", "Report Language")}>
+              <select
+                value={entryForm.report_language || "ar"}
+                onChange={(event) =>
+                  updateFixed({ report_language: event.target.value })
+                }
+              >
+                <option value="ar">{t("العربية", "Arabic")}</option>
+                <option value="en">English</option>
+              </select>
+            </Field>
+            <Field label={t("نوع الخصم", "Discount Type")}>
+              <select
+                value={entryForm.discount_type || "none"}
+                onChange={(event) =>
+                  updateFixed({ discount_type: event.target.value })
+                }
+              >
+                <option value="none">{t("بدون", "None")}</option>
+                <option value="rate">{t("نسبة", "Percentage")}</option>
+                <option value="amount">{t("مبلغ", "Amount")}</option>
+              </select>
+            </Field>
+            <Field label={t("قيمة الخصم", "Discount Value")}>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={entryForm.discount_value || ""}
+                onChange={(event) =>
+                  updateFixed({ discount_value: event.target.value })
+                }
+              />
+            </Field>
+</div></details>}
 
-        <section className="form-section compact-tax-section">
-          <h3>{t("الضرائب والتأمينات", "Taxes and Insurance")}</h3>
+          <details className="form-section compact-tax-section" open={scopeRole!=='contractor'||undefined}>
+            <summary>{t("الضرائب والتأمينات", "Taxes and Insurance")} · {TAXES.filter(tax=>entryForm[tax.key]).length}</summary>
           <div className="tax-grid compact-tax-grid">
             {TAXES.map((tax) => (
               <label key={tax.key} className="check-tile" title={uiText(tax.label, uiLanguage)}>
@@ -15727,7 +14806,7 @@ function SmartEntryEditor({
               </label>
             )}
           </div>
-        </section>
+          </details>
 
         <section
           className={`form-section smart-table-section${tableExpanded ? " expanded" : ""}`}
@@ -15736,15 +14815,6 @@ function SmartEntryEditor({
             <h3>{t("بنود المستند", "Document items")}</h3>
             <div className="section-title-actions">
               <ItemReadyBadge count={smartReadyCount} suffix={t("بند جاهز", "ready item")} />
-              <button
-                type="button"
-                className="icon-button"
-                title={t("لصق بيانات الحافظة في النطاق المحدد", "Paste clipboard data into the selected range")}
-                aria-label={t("لصق بيانات الحافظة في النطاق المحدد", "Paste clipboard data into the selected range")}
-                onClick={pasteIntoCurrentSmartSelection}
-              >
-                <ClipboardList size={17} />
-              </button>
               <button
                 type="button"
                 className="icon-button expand-table-button"
@@ -15798,63 +14868,26 @@ function SmartEntryEditor({
               </button>
             </div>
           )}
-          {tableExpanded && (
-            <div className="smart-table-shortcut-bar" dir={uiLanguage === "en" ? "ltr" : "rtl"}>
-              <button
-                type="button"
-                title={`${t("بحث في الجدول", "Search Table")} — Ctrl+F`}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={openSmartSearchFromShortcut}
-              >
-                <Search size={14} /> <span>{t("بحث", "Search")}</span> <kbd>Ctrl+F</kbd>
-              </button>
-              <button
-                type="button"
-                title={`${t("نسخ أول صف في النطاق إلى بقية الصفوف المحددة", "Copy the first selected row to the rest of the selected rows")} — Ctrl+D`}
-                disabled={!rangeSelection}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={copySelectedRangeDown}
-              >
-                <ArrowDown size={14} /> <span>{t("نسخ للأسفل", "Copy down")}</span> <kbd>Ctrl+D</kbd>
-              </button>
-              <button
-                type="button"
-                title={`${t("الانتقال لأول خلية ظاهرة للأعلى", "Jump to first visible cell")} — Ctrl+↑`}
-                disabled={!smartViewRows.length}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => runSmartCtrlArrowShortcut("ArrowUp")}
-              >
-                <span>⇈</span> <kbd>Ctrl+↑</kbd>
-              </button>
-              <button
-                type="button"
-                title={`${t("الانتقال لآخر خلية ظاهرة للأسفل", "Jump to last visible cell")} — Ctrl+↓`}
-                disabled={!smartViewRows.length}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => runSmartCtrlArrowShortcut("ArrowDown")}
-              >
-                <span>⇊</span> <kbd>Ctrl+↓</kbd>
-              </button>
-              <button
-                type="button"
-                title={`${t("مد التحديد للأعلى", "Extend selection upward")} — Ctrl+Shift+↑`}
-                disabled={!smartViewRows.length}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => runSmartCtrlArrowShortcut("ArrowUp", true)}
-              >
-                <span>{t("تحديد ↑", "Select ↑")}</span> <kbd>Ctrl+Shift+↑</kbd>
-              </button>
-              <button
-                type="button"
-                title={`${t("مد التحديد للأسفل", "Extend selection downward")} — Ctrl+Shift+↓`}
-                disabled={!smartViewRows.length}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => runSmartCtrlArrowShortcut("ArrowDown", true)}
-              >
-                <span>{t("تحديد ↓", "Select ↓")}</span> <kbd>Ctrl+Shift+↓</kbd>
-              </button>
-            </div>
-          )}
+          <SheetStrip host={smartTableScrollRef} t={t} pickers editing={!!editingCell}
+            rowCount={viewList.length} colCount={smartCellOrder.length} range={renderRange}
+            focus={renderFocus && {r:renderFocus.rowIndex,c:renderFocus.columnIndex}}
+            canUndo={!!undoStack.length} canRedo={!!redoStack.length}
+            read={({r,c})=>viewList[r]?.[smartCellOrder[c]]}
+            allowed={({r,c})=>!!viewList[r] && !!smartCellOrder[c]}
+            identity={({r,c})=>viewList[r]?._gridId+":"+smartCellOrder[c]}
+            serializable={({c})=>!pickerOptions[smartCellOrder[c]]}
+            select={(a,b)=>updateSmartSelection({
+              anchorCell:smartCellPointFromViewIndex(a.r,smartCellOrder[a.c]),
+              focusCell:smartCellPointFromViewIndex(b.r,smartCellOrder[b.c])
+            })}
+            write={fillSmartCells} toEndAllowed={r=>rowHasData(viewList[r])}
+            actions={{closeMenu:()=>setCellMenu(null),undo:undoSmartTable,redo:redoSmartTable,find:openSmartSearchFromShortcut,
+              jumpUp:()=>runSmartCtrlArrowShortcut("ArrowUp"),jumpDown:()=>runSmartCtrlArrowShortcut("ArrowDown"),
+              extendUp:()=>runSmartCtrlArrowShortcut("ArrowUp",true),extendDown:()=>runSmartCtrlArrowShortcut("ArrowDown",true),
+              text:selectedRangeText,cut:clearSmartCells,clear:clearSmartCells,
+              list:renderFocus&&pickerOptions[smartCellOrder[renderFocus.columnIndex]]?true:false,
+              toEnd:lastActiveRowBelow,
+              pasteText:text=>pasteSmartClipboardText(text,smartViewRows[renderRange.rowStart].index,smartCellOrder[renderRange.colStart],{destinationRange:renderRange})}}/>
           <div
             className="table-scroll smart-table-scroll"
             ref={smartTableScrollRef}
@@ -16054,15 +15087,7 @@ function SmartEntryEditor({
                       })}
                     </td>
                     <td>
-                      {rowSelect(
-                        index,
-                        "unit_code",
-                        UNITS.map((unit) => (
-                          <option key={unit.value} value={unit.value}>
-                            {uiText(unit.label, uiLanguage)}
-                          </option>
-                        )),
-                      )}
+                      {rowSelect(index,"unit_code")}
                     </td>
                     <td>
                       {rowInput(index, "total_quantity", {
@@ -16096,14 +15121,7 @@ function SmartEntryEditor({
                       })}
                     </td>
                     <td>
-                      {rowSelect(
-                        index,
-                        "measurement_mode",
-                        <>
-                          <option value="standard">{t("قياسي", "Standard")}</option>
-                          <option value="engineering">{t("هندسي", "Engineering")}</option>
-                        </>,
-                      )}
+                      {rowSelect(index,"measurement_mode")}
                     </td>
                     <td className="smart-row-actions-cell">
                       <button
@@ -17123,12 +16141,10 @@ function DocumentPreview({
                   <td className="statement-doc">
                     {text(localizedStatementDescription(row.description, reportLanguage))}
                   </td>
-                  <td>
-                    {text(
-                      row.project_label ||
-                        row.project ||
-                        "",
-                    )}
+                  <td className="statement-project-cell">
+                    {text(row.project_label || row.project || "").split("\n").map((line, i) => (
+                      <bdi key={i}>{line}</bdi>
+                    ))}
                   </td>
                   <td className="details-cell">{text(row.details)}</td>
                   <td>{row.is_payment ? "" : moneyOrBlank(row.quantity)}</td>
@@ -17492,6 +16508,7 @@ function SettingsView({
     terms.terms_corporate_en || { sections: [] },
   );
   const [users, setUsers] = useState([]);
+  const [staffOpen, setStaffOpen] = useState(false);
   const [certificateUserSettings, setCertificateUserSettings] = useState(null);
   const [certificateUsersRevision, setCertificateUsersRevision] = useState(0);
   const [certificateFeatureBusy, setCertificateFeatureBusy] = useState(false);
@@ -17558,24 +16575,22 @@ function SettingsView({
     },
   );
   const [logoDragging, setLogoDragging] = useState(false);
+  const [subscriptionOpen, setSubscriptionOpen] = useState(false);
   const [managerSubscriptionConfig, setManagerSubscriptionConfig] = useState(null);
   const [managerSubscriptionLoading, setManagerSubscriptionLoading] = useState(false);
   const [managerSubscriptionError, setManagerSubscriptionError] = useState("");
   const [managerBillingCycle, setManagerBillingCycle] = useState("monthly");
-  const [managerPaymentMode, setManagerPaymentMode] = useState("recurring");
+
   const [selectedManagerPlanId, setSelectedManagerPlanId] = useState("");
-  const [managerCheckoutLoading, setManagerCheckoutLoading] = useState(false);
-  const [managerCheckoutError, setManagerCheckoutError] = useState("");
+
+
   const [managerSyncing, setManagerSyncing] = useState(false);
   const [managerCanceling, setManagerCanceling] = useState(false);
   const [managerDeletingAccount, setManagerDeletingAccount] = useState(false);
   const [managerDeletePhrase, setManagerDeletePhrase] = useState("");
   const [managerSubscriptionStatus, setManagerSubscriptionStatus] = useState(null);
   const [managerPayments, setManagerPayments] = useState([]);
-  const managerPaypalButtonsRef = useRef(null);
-  const managerPaypalCardRef = useRef(null);
-  const managerPaypalCardSubmitRef = useRef(null);
-  const managerCheckoutRenderIdRef = useRef(0);
+
   const isCompanyAdmin = ["admin", "manager"].includes(currentUser?.role);
   const canManageCertificateUsers = isCompanyAdmin && Boolean(certificateAccess?.can_admin);
   const adminUnlocked = isCompanyAdmin;
@@ -17601,37 +16616,8 @@ function SettingsView({
     managerSubscriptionPlans.find((plan) => plan.id === selectedManagerPlanId) ||
     managerSubscriptionPlans[0] ||
     null;
-  const managerCheckoutAmount = managerPlanPrice(selectedManagerPlan);
-  const managerCurrency =
-    selectedManagerPlan?.currency ||
-    managerSubscriptionConfig?.paypal?.currency ||
-    "USD";
-  const managerCheckoutValidation = useMemo(() => {
-    if (managerSubscriptionLoading) return "";
-    if (!selectedManagerPlan) {
-      return l("اختر خطة اشتراك أولاً.", "Choose a subscription plan first.");
-    }
-    if (selectedManagerPlan.active === false || selectedManagerPlan.enabled === false) {
-      return l("هذه الخطة غير مفعلة من Manager.", "This plan is disabled in Manager.");
-    }
-    if (!Number.isFinite(managerCheckoutAmount) || managerCheckoutAmount <= 0) {
-      return l(
-        "إعدادات Manager لا تحتوي على سعر صالح لهذه الخطة والفترة، لذلك تم تعطيل الدفع.",
-        "Manager did not return a valid amount for this plan and billing period, so checkout is disabled.",
-      );
-    }
-    if (!String(managerCurrency || "").trim()) {
-      return l("لم يرسل Manager عملة دفع صالحة.", "Manager did not return a valid currency.");
-    }
-    return "";
-  }, [
-    l,
-    managerCheckoutAmount,
-    managerCurrency,
-    managerSubscriptionLoading,
-    selectedManagerPlan,
-  ]);
-  const managerCheckoutReady = !managerCheckoutValidation && !managerSubscriptionLoading;
+  const managerCurrency = selectedManagerPlan?.currency || "USD";
+
   const activeManagerSubscription = managerSubscriptionStatus?.subscription || null;
   const managerSubscriptionCancelsAtPeriodEnd =
     !!managerSubscriptionStatus?.cancel_at_period_end ||
@@ -18141,15 +17127,7 @@ function SettingsView({
     if (paymentsResult.status === "fulfilled") {
       setManagerPayments(paymentsResult.value?.payments || []);
     }
-  }, [
-    apiBase,
-    companyProfileDraft.company_name,
-    companyProfileDraft.contact_name,
-    companyProfileDraft.email,
-    companyProfileDraft.phone,
-    currentUser?.display_name,
-    currentUser?.username,
-  ]);
+  }, [apiBase,currentUser?.id]);
 
   async function refreshLocalSubscriptionState() {
     const status = await api.request("/api/subscription/status").catch(() => null);
@@ -18180,12 +17158,12 @@ function SettingsView({
         return config.plans?.[0]?.id || "";
       });
       await refreshLocalSubscriptionState();
-      setMessage("تم تحديث بيانات Manager من السيرفر المحلي.", { type: "success" });
+      setMessage("تم تحديث بيانات الاشتراك.", { type: "success" });
     } catch (error) {
       setManagerSubscriptionStatus(null);
       const message = managerClientErrorMessage(error);
       setManagerSubscriptionError(message);
-      setMessage(`لم تتم المزامنة مع Manager: ${message}`, {
+      setMessage(`تعذر تحديث الاشتراك: ${message}`, {
         type: "error",
       });
     } finally {
@@ -18258,132 +17236,11 @@ function SettingsView({
   }
 
   useEffect(() => {
+    if (cloudOrigin || (!subscriptionOnly && !subscriptionOpen)) return;
     refreshManagerSubscriptionConfig();
     refreshManagerState().catch(() => null);
-  }, [refreshManagerState, refreshManagerSubscriptionConfig]);
+  }, [subscriptionOpen, subscriptionOnly, refreshManagerState, refreshManagerSubscriptionConfig]);
 
-  useEffect(() => {
-    let cancelled = false;
-    let cleanup = null;
-    const renderId = managerCheckoutRenderIdRef.current + 1;
-    managerCheckoutRenderIdRef.current = renderId;
-    const buttonsContainer = managerPaypalButtonsRef.current;
-    const cardContainer = managerPaypalCardRef.current;
-    const cardSubmitButton = managerPaypalCardSubmitRef.current;
-    if (!buttonsContainer) return undefined;
-    buttonsContainer.replaceChildren();
-    cardContainer?.replaceChildren();
-    if (cardSubmitButton) cardSubmitButton.hidden = true;
-    if (!hasManagerClientPack()) {
-      setManagerCheckoutError("");
-      setManagerCheckoutLoading(false);
-      return undefined;
-    }
-    if (!selectedManagerPlan) return undefined;
-    if (managerCheckoutValidation) {
-      setManagerCheckoutError(managerCheckoutValidation);
-      setManagerCheckoutLoading(false);
-      return undefined;
-    }
-
-    async function mountPayPal() {
-      setManagerCheckoutLoading(true);
-      setManagerCheckoutError("");
-      try {
-        const nextCleanup = await renderManagerPayPalCheckout({
-          apiBase,
-          buttonsContainer,
-          cardContainer,
-          cardSubmitButton,
-          plan: selectedManagerPlan,
-          billingCycle: managerBillingCycle,
-          amount: managerCheckoutAmount,
-          currency: managerCurrency,
-          buttonColor: themeMode === "gold" ? "gold" : "blue",
-          paymentMode: managerPaymentMode,
-          account: {
-            name: companyProfileDraft.company_name,
-            owner_email: companyProfileDraft.email,
-            owner_phone: companyProfileDraft.phone,
-          },
-          app: {
-            name: APP_NAME,
-            version: APP_VERSION,
-            release_label: `v${APP_DISPLAY_VERSION}`,
-          },
-          customer: {
-            user_id: currentUser?.id,
-            user_name: currentUser?.username || currentUser?.display_name || "",
-            company_name: companyProfileDraft.company_name,
-            email: companyProfileDraft.email,
-            phone: companyProfileDraft.phone,
-          },
-          onApproved: async () => {
-            if (cancelled) return;
-            try {
-              await refreshManagerSubscriptionConfig();
-              await refreshManagerState();
-              await refreshLocalSubscriptionState();
-              setMessage(
-                managerPaymentMode === "recurring"
-                  ? "Recurring PayPal subscription activated and sent to the manager."
-                  : "PayPal payment completed and sent to the manager.",
-              );
-            } finally {
-              restoreInputInteractivity();
-            }
-          },
-          onError: (error) => {
-            if (!cancelled) {
-              setManagerCheckoutError(error?.message || "PayPal checkout failed.");
-              restoreInputInteractivity();
-            }
-          },
-          isCancelled: () =>
-            cancelled || managerCheckoutRenderIdRef.current !== renderId,
-        });
-        if (cancelled) {
-          nextCleanup?.();
-        } else {
-          cleanup = nextCleanup;
-        }
-      } catch (error) {
-        if (
-          !cancelled &&
-          !String(error?.message || "").includes("PayPal checkout was replaced")
-        )
-          setManagerCheckoutError(error.message || "Could not render PayPal checkout.");
-      } finally {
-        if (!cancelled) setManagerCheckoutLoading(false);
-      }
-    }
-
-    mountPayPal();
-    return () => {
-      cancelled = true;
-      cleanup?.();
-      restoreInputInteractivity();
-    };
-  }, [
-    api,
-    apiBase,
-    companyProfileDraft.company_name,
-    companyProfileDraft.email,
-    companyProfileDraft.phone,
-    currentUser?.display_name,
-    currentUser?.id,
-    currentUser?.username,
-    managerBillingCycle,
-    managerCheckoutAmount,
-    managerCheckoutValidation,
-    managerPaymentMode,
-    managerCurrency,
-    refreshManagerState,
-    refreshManagerSubscriptionConfig,
-    selectedManagerPlan,
-    setMessage,
-    themeMode,
-  ]);
   useEffect(() => {
     setRetailTerms(terms.terms_retail || { sections: [] });
     setCorporateTerms(terms.terms_corporate || { sections: [] });
@@ -18394,6 +17251,7 @@ function SettingsView({
     if (reportBranding) setBrandingDraft(reportBranding);
   }, [reportBranding]);
   useEffect(() => {
+    if (cloudOrigin) return;
     loadServerConfig();
     refreshServerStatus();
   }, [loadServerConfig, refreshServerStatus]);
@@ -18407,13 +17265,14 @@ function SettingsView({
         if (!cancelled) setUsers([]);
       }
     }
+    if(cloudOrigin&&(!staffOpen||!currentUser?.company_admin))return;
     loadUsers();
     const timer = isCompanyAdmin ? window.setInterval(loadUsers, 30000) : null;
     return () => {
       cancelled = true;
       if (timer) window.clearInterval(timer);
     };
-  }, [api, currentUser?.role, isCompanyAdmin]);
+  }, [api, currentUser?.role, isCompanyAdmin, staffOpen, currentUser?.company_admin]);
 
   useEffect(() => {
     if (!canManageCertificateUsers) {
@@ -18607,6 +17466,7 @@ function SettingsView({
       />
       <div className="settings-intro"><h2>{l("إعدادات مساحة العمل","Workspace settings")}</h2><p>{l("اختر القسم الذي تريد تعديله. تظل بياناتك المدخلة محفوظة عند طي الأقسام.","Open a category to adjust its settings. Collapsing a category keeps your current entries.")}</p></div>
       <div className="settings-categories">
+      {!subscriptionOnly&&canEditCompanySettings&&<SettingsCategory id="libraries" icon={Users} title={l("مكتبة الشركة","Libraries")} description={l("البنود والخامات والسيارات والسائقون","Items, materials, vehicles and drivers")}><CompanyLibrary api={api} user={currentUser} uiLanguage={uiLanguage}/></SettingsCategory>}
       {!subscriptionOnly&&canEditCompanySettings&&<SettingsCategory id="signatures" icon={Users} title={l("الأسماء والتوقيعات","Names and signatures")} description={l("الأسماء المحفوظة والمناصب والتوقيعات الافتراضية","Saved names, job titles and default signatures")}><SignatureSettings api={api} user={currentUser} uiLanguage={uiLanguage}/></SettingsCategory>}
       <SettingsCategory id="updates" icon={RefreshCw} title={l("إصدار التطبيق والتحديثات","App and updates")} description={l("الإصدار المثبت والتحديثات المتاحة","Installed version and available updates")}>
         <section className="panel application-version-panel">
@@ -18659,6 +17519,7 @@ function SettingsView({
           <p className="muted">{t("التطبيق محدّث.")}</p>
         )}
         {updateInfo?.error && <p className="error-text">{updateInfo.error}</p>}
+        <UpdateCenter info={updateInfo} api={api} user={currentUser} l={l} language={uiLanguage} apiBase={apiBase}/>
       </section>
       </SettingsCategory>
       <SettingsCategory id="language" icon={Languages} title={l("اللغة","Language")} description={l("لغة الواجهة والتقارير","Interface and report languages")}>
@@ -18669,6 +17530,12 @@ function SettingsView({
           </h2>
         </div>
         <div className="language-settings-grid">
+          <Field label={l("وحدة الأبعاد الافتراضية","Default dimension unit")}>
+            <select defaultValue={currentUnit()} onChange={e=>localStorage.setItem('fabrication-length-unit',e.currentTarget.value)}>
+              {['cm','mm','m'].map(u=><option key={u} value={u}>{localizedDimensionUnitLabel(u,uiLanguage)}</option>)}
+            </select>
+            <small>{l("تُطبّق على الإدخالات والتقارير الجديدة على هذا الجهاز. تُحفظ الوحدات المحددة مسبقًا.","New entries and reports on this device. Existing unit selections are retained.")}</small>
+          </Field>
           <Field label={t("لغة واجهة التطبيق")}>
             <div className="segmented">
               <button
@@ -18776,7 +17643,7 @@ function SettingsView({
       )}
       <SettingsCategory id="connection" icon={Server} title={l("الاتصال والبيانات والمظهر","Connection, data and appearance")} description={l("إعدادات السيرفر وقاعدة البيانات والثيم","Server, database and theme preferences")}>
         <section className="panel settings-grid">
-        <div className="server-settings-panel">
+        {!cloudOrigin&&<div className="server-settings-panel">
           <div className="panel-head">
             <h2>
               <Server size={18} /> {t("الخادم")}
@@ -19073,7 +17940,7 @@ function SettingsView({
               </span>
             ))}
           </div>
-        </div>
+        </div>}
 
         <div>
           <div className="panel-head">
@@ -19109,6 +17976,7 @@ function SettingsView({
               <Activity size={17} /> {t("ذهبي")}
             </button>
           </div>
+{!cloudOrigin&&<>
           <Field label={t("كلمة مرور الإدارة")}>
             <input
               type="password"
@@ -19153,6 +18021,7 @@ function SettingsView({
               </button>
             </form>
           )}
+</>}
         </div>
       </section>
       </SettingsCategory>
@@ -19358,7 +18227,8 @@ function SettingsView({
       </section>
       </SettingsCategory>
 
-      <SettingsCategory id="subscription" icon={WalletCards} title={l("الاشتراك والدفع","Subscription and billing")} description={l("الحساب وخيارات الاشتراك والمدفوعات","Account, subscription and payment options")}>
+{!cloudOrigin&&<>
+      <SettingsCategory id="subscription" onOpenChange={setSubscriptionOpen} icon={WalletCards} title={l("الاشتراك والدفع","Subscription and billing")} description={l("الحساب وخيارات الاشتراك والمدفوعات","Account, subscription and payment options")}>
         <section className="panel subscription-panel">
         <div className="panel-head">
           <h2>
@@ -19370,28 +18240,13 @@ function SettingsView({
             onClick={syncManagerNow}
             disabled={managerSyncing}
           >
-            <RefreshCw size={16} /> {t("تحديث Manager")}
+            <RefreshCw size={16} /> {l("تحديث الاشتراك","Refresh subscription")}
           </button>
         </div>
         {managerSubscriptionError && (
           <div className="error-state">{managerSubscriptionError}</div>
         )}
-        <div className="subscription-mode-grid" role="tablist" aria-label={l("طريقة الدفع", "Payment mode")}>
-          <button
-            type="button"
-            className={managerPaymentMode === "recurring" ? "active" : ""}
-            onClick={() => setManagerPaymentMode("recurring")}
-          >
-            {t("اشتراك متجدد")}
-          </button>
-          <button
-            type="button"
-            className={managerPaymentMode === "one_time" ? "active" : ""}
-            onClick={() => setManagerPaymentMode("one_time")}
-          >
-            {t("دفع مرة واحدة")}
-          </button>
-        </div>
+
         <div className="subscription-cycle" role="tablist" aria-label={l("دورة الفوترة", "Billing cycle")}>
           <button
             type="button"
@@ -19460,63 +18315,10 @@ function SettingsView({
             )}
           </div>
         )}
-        <div
-          className="paypal-embedded-shell"
-          data-paypal-theme={themeMode === "gold" ? "gold" : "blue"}
-          dir="ltr"
-        >
-          <div className="paypal-checkout-head">
-            <div className="paypal-brand-lockup" aria-label="PayPal Checkout">
-              <span className="paypal-wordmark">
-                <b>Pay</b>
-                <b>Pal</b>
-              </span>
-              <small>PayPal Checkout</small>
-            </div>
-            <div className="paypal-total-pill">
-              <span>
-                {managerPaymentMode === "recurring"
-                  ? "Recurring subscription"
-                  : "One-time payment"}
-              </span>
-              <strong>
-                {managerCheckoutReady
-                  ? `${money(managerCheckoutAmount)} ${managerCurrency}`
-                  : "—"}
-              </strong>
-            </div>
-          </div>
-          {managerSubscriptionLoading && (
-            <div className="manager-muted">{l("جارٍ تحميل خطط الاشتراك…", "Loading manager plans...")}</div>
-          )}
-          <div
-            ref={managerPaypalButtonsRef}
-            className="paypal-buttons-host"
-            hidden={!managerCheckoutReady}
-          />
-          {managerPaymentMode === "one_time" && (
-            <>
-              <div className="paypal-divider">
-                <span>{l("الدفع بالبطاقة", "Card checkout")}</span>
-              </div>
-              <div ref={managerPaypalCardRef} className="paypal-card-container" />
-              <button
-                ref={managerPaypalCardSubmitRef}
-                type="button"
-                className="paypal-card-submit"
-                hidden
-              >
-                Pay securely {managerCheckoutReady ? money(managerCheckoutAmount) : "—"} {managerCurrency}
-              </button>
-            </>
-          )}
-          {managerCheckoutLoading && (
-            <div className="manager-muted">{l("جارٍ تجهيز الدفع عبر PayPal…", "Preparing PayPal checkout...")}</div>
-          )}
-          {managerCheckoutError && (
-            <div className="error-state">{managerCheckoutError}</div>
-          )}
-        </div>
+        <ManualApproval en={uiLanguage==="en"} company={companyProfileDraft.company_name}
+          plan={[selectedManagerPlan?.name,managerBillingCycle].filter(Boolean).join(" · ")}
+          pending={managerSubscriptionStatus?.status==="pending"} renewal={!!activeManagerSubscription} />
+
         <div className="account-danger-zone">
           <div>
             <strong>
@@ -19551,16 +18353,21 @@ function SettingsView({
         </div>
       </section>
       </SettingsCategory>
+</>}
 
-      <SettingsCategory id="users" icon={Users} title={l("المستخدمون والصلاحيات","Users and permissions")} description={l("كلمات المرور والحسابات وصلاحيات الوصول","Passwords, accounts and access permissions")}>
-        <section className="panel users-panel" id="settings-users">
+      {cloudOrigin ? currentUser?.company_admin&&isCompanyAdmin&&<SettingsCategory id="users" icon={Users} onOpenChange={setStaffOpen}
+        title={l("حسابات الموظفين","Employee accounts")} description={l("الربط وصلاحية الدخول","Link accounts and manage access")}>
+        {staffOpen&&<Suspense fallback={null}><CloudEmployees api={api} l={l} employees={users}/></Suspense>}
+      </SettingsCategory> : null}
+      {(!cloudOrigin||currentUser?.company_admin&&isCompanyAdmin)&&<SettingsCategory id={cloudOrigin?"employee-permissions":"users"} onOpenChange={setStaffOpen} icon={Users} title={l("المستخدمون والصلاحيات","Users and permissions")} description={l("كلمات المرور والحسابات وصلاحيات الوصول","Passwords, accounts and access permissions")}>
+        <section className="panel users-panel" id={cloudOrigin?"cloud-permissions":"settings-users"}>
         <div className="panel-head">
           <h2>
             <Users size={18} /> {t("المستخدمون")}
           </h2>
           <span className="user-chip">{currentUser?.display_name}</span>
         </div>
-        <form className="form-grid user-form" onSubmit={changeMyPassword}>
+        {!cloudOrigin&&<form className="form-grid user-form" onSubmit={changeMyPassword}>
           <Field label={t("كلمة المرور الحالية")}>
             <input
               type="password"
@@ -19589,7 +18396,7 @@ function SettingsView({
           <button type="submit">
             <KeyRound size={18} /> {t("تغيير كلمتي")}
           </button>
-        </form>
+        </form>}
         {isCompanyAdmin ? (
           <>
             <form className="form-grid user-form" onSubmit={addUser}>
@@ -19612,7 +18419,7 @@ function SettingsView({
                   required
                 />
               </Field>
-              <Field label={t("كلمة المرور")}>
+              {!cloudOrigin&&<Field label={t("كلمة المرور")}>
                 <input
                   type="password"
                   value={newUser.password}
@@ -19621,7 +18428,7 @@ function SettingsView({
                   }
                   required
                 />
-              </Field>
+              </Field>}
               <Field label={t("الدور")}>
                 <select
                   value={newUser.role}
@@ -19685,7 +18492,7 @@ function SettingsView({
                       <th key={permission.key}>{t(permission.shortLabel)}</th>
                     ))}
                     <th className="user-certificate-column" data-localized>{l("المستخلصات", "Certificates")}</th>
-                    <th>{t("كلمة مرور جديدة")}</th>
+                    {!cloudOrigin&&<th>{t("كلمة مرور جديدة")}</th>}
                     <th></th>
                   </tr>
                 </thead>
@@ -19707,7 +18514,7 @@ function SettingsView({
                         <>
                           <td>
                             <input
-                              value={editingUser.username ?? user.username}
+                              disabled={!!cloudOrigin} value={editingUser.username ?? user.username}
                               onChange={(event) =>
                                 setEditingUser({
                                   ...editingUser,
@@ -19788,7 +18595,7 @@ function SettingsView({
                             </td>
                           ))}
                           <td className="user-certificate-column" data-localized>{certificateStatus}</td>
-                          <td>
+                          {!cloudOrigin&&<td>
                             <input
                               type="password"
                               value={editingUser.password || ""}
@@ -19799,7 +18606,7 @@ function SettingsView({
                                 })
                               }
                             />
-                          </td>
+                          </td>}
                           <td className="row-actions">
                             <button
                               type="button"
@@ -19851,12 +18658,13 @@ function SettingsView({
                             </td>
                           ))}
                           <td className="user-certificate-column" data-localized>{certificateStatus}</td>
-                          <td> </td>
+                          {!cloudOrigin&&<td> </td>}
                           <td className="row-actions">
                             <button
                               type="button"
                               className="icon-button"
                               title={t("تعديل")}
+                              disabled={!!cloudOrigin&&user.id===currentUser?.id}
                               onClick={() => {
                                 setEditingUserId(user.id);
                                 setEditingUser({ ...user, password: "" });
@@ -19864,21 +18672,21 @@ function SettingsView({
                             >
                               <Pencil size={16} />
                             </button>
-                            <button
+                            {!cloudOrigin&&<button
                               type="button"
                               className="icon-button danger"
                               title={t("إيقاف")}
                               onClick={() => deleteUser(user.id)}
                             >
                               <Trash2 size={16} />
-                            </button>
+                            </button>}
                           </td>
                         </>
                       )}
                     </tr>
                     {editing && role !== "manager" && canManageCertificateUsers && certificateUserSettings?.grants && (
                       <tr className="user-certificate-edit-row">
-                        <td colSpan={10 + USER_PERMISSION_FIELDS.length}>
+                        <td colSpan={(cloudOrigin?9:10) + USER_PERMISSION_FIELDS.length}>
                           <Suspense fallback={null}>
                             <CertificateGrants
                               grant={draftGrant}
@@ -19900,7 +18708,7 @@ function SettingsView({
           <div className="empty-state">{t("إدارة المستخدمين للمدير فقط")}</div>
         )}
       </section>
-      </SettingsCategory>
+      </SettingsCategory>}
 
       <SettingsCategory id="terms" icon={ClipboardList} title={l("الشروط والأحكام","Terms and conditions")} description={l("نماذج الشروط بالعربية والإنجليزية","Arabic and English terms templates")}>
         <section className="terms-layout">
@@ -20504,7 +19312,10 @@ function ChatWidget({
   const [text, setText] = useState("");
   const [file, setFile] = useState(null);
   const [pendingAttachments, setPendingAttachments] = useState([]);
+  useUnsavedChanges(Boolean(text.trim() || file || pendingAttachments.length));
   const [pendingAttachmentType, setPendingAttachmentType] = useState("file");
+  const [chatMoreOpen,setChatMoreOpen]=useState(false);
+  const uploadController=useRef(null),uploadSession=useRef(null),uploadCache=useRef(null);
   const [uploadProgress, setUploadProgress] = useState(null);
   const [sending, setSending] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -20563,12 +19374,13 @@ function ChatWidget({
   const chatPanelRef = useRef(null);
   const chatToggleRef = useRef(null);
   const messageListRef = useRef(null);
+  const scrollAfterSendRef = useRef(false);
   const composerRef = useRef(null);
   const emojiPickerRef = useRef(null);
   const emojiButtonRef = useRef(null);
   const reactionPickerRef = useRef(null);
   const filesInputRef = useRef(null);
-  const folderInputRef = useRef(null);
+
   const firstUnreadIdRef = useRef(null);
   const positionedOpenRef = useRef(false);
   const recorderRef = useRef(null);
@@ -20581,6 +19393,8 @@ function ChatWidget({
   const notificationsPrimedRef = useRef(false);
   const latestMessageIdRef = useRef(0);
   const rowsCountRef = useRef(0);
+  const chatCursor = useRef("");
+  const chatRequest = useRef(0);
   const currentUserName =
     currentUser?.display_name || currentUser?.username || "User";
   const mentionQuery = useMemo(() => {
@@ -20610,7 +19424,8 @@ function ChatWidget({
       if (
         chatPanelRef.current?.contains(target) ||
         chatToggleRef.current?.contains(target) ||
-        reactionPickerRef.current?.contains(target)
+        reactionPickerRef.current?.contains(target) ||
+        target.closest?.(".chat-media-editor-overlay")
       )
         return;
       setOpen(false);
@@ -20648,11 +19463,14 @@ function ChatWidget({
       document.removeEventListener("pointerdown", closeReactionPicker, true);
   }, [reactionPicker]);
 
-  const loadMessages = useCallback(async () => {
+  const loadMessages = useCallback(async (force=false) => {
+    const run = ++chatRequest.current;
     try {
       const data = await api.request(
-        `/api/chat/messages?limit=120&user_id=${encodeURIComponent(currentUser?.id || currentUserName)}`,
+        `/api/chat/messages?limit=120&user_id=${encodeURIComponent(currentUser?.id || currentUserName)}&since=${encodeURIComponent(force?"":chatCursor.current)}`,
       );
+      if(run!==chatRequest.current || data.unchanged) return;
+      chatCursor.current=data.revision || "";
       const nextRows = data.rows || [];
       const newestMessageId = nextRows.reduce(
         (maxId, row) => Math.max(maxId, Number(row.id || 0)),
@@ -20730,9 +19548,21 @@ function ChatWidget({
   }, [api, currentUser?.id, currentUserName, dismissedUnreadId, isOwnMessage, open, setMessage]);
 
   useEffect(() => {
-    loadMessages();
-    const timer = window.setInterval(loadMessages, 8000);
-    return () => window.clearInterval(timer);
+    let timer, stopped=false;
+    const refresh = async (force=false) => {
+      window.clearTimeout(timer);
+      if(!cloudOrigin||!document.hidden)await loadMessages(force);
+      if (!stopped) {
+        window.clearTimeout(timer);
+        timer=window.setTimeout(refresh,cloudOrigin?(document.hidden?300000:open?12000:90000):(document.hidden?45000:open?4000:15000));
+      }
+    };
+    const resume=()=>{if(!document.hidden)refresh()};
+    refresh(true);
+    document.addEventListener("visibilitychange",resume);
+    return ()=>{stopped=true;chatRequest.current++;window.clearTimeout(timer);document.removeEventListener("visibilitychange",resume)};
+
+
   }, [loadMessages]);
 
   useEffect(() => {
@@ -20899,47 +19729,40 @@ function ChatWidget({
     });
   }
 
-  function pendingAttachmentSummary(items = pendingAttachments, type = pendingAttachmentType) {
+  function pendingAttachmentSummary(items = pendingAttachments) {
     const totalSize = items.reduce((sum, item) => sum + Number(item.file?.size || 0), 0);
-    const folderName =
-      type === "folder"
-        ? fileRelativePath(items[0]?.file).split(/[\\/]/)[0] || "Folder"
-        : "";
     return {
       count: items.length,
       totalSize,
-      displayName:
-        type === "folder"
-          ? folderName
-          : items.length === 1
+      displayName: items.length === 1
             ? items[0]?.file?.name || "Attachment"
             : `${items.length} files`,
     };
   }
 
-  function chooseManagedFiles(fileList, type = "file") {
-    const files = Array.from(fileList || []).filter((item) => item?.size >= 0);
-    if (!files.length) return;
-    setPendingAttachments(
-      files.map((selectedFile) => ({
-        file: selectedFile,
-        relativePath: fileRelativePath(selectedFile),
-      })),
-    );
-    setPendingAttachmentType(type === "folder" ? "folder" : files.length > 1 ? "multiple_files" : "file");
-    setFile(null);
-    setEmojiOpen(false);
+  function chooseManagedFiles(fileList) {
+    const files = Array.from(fileList || []).filter(item=>item?.size>=0);
+    if(files.some(file=>/[\\/]/.test(fileRelativePath(file)))) {
+      setMessage?.(chatText("اختر ملفات فقط","Select individual files"));return;
+    }
+    const added=files.map(selectedFile=>({key:crypto.randomUUID(),file:selectedFile,relativePath:fileRelativePath(selectedFile)}));
+    const next=[...pendingAttachments,...added];
+    if(next.reduce((sum,item)=>sum+item.file.size,0)>1_500_000_000){setMessage?.(chatText("الحد الأقصى للمرفقات 1.5 جيجابايت لكل إرسال","Attachments are limited to 1.5 GB per send"));return;}
+    setPendingAttachments(next);setPendingAttachmentType(next.length>1?"multiple_files":"file");setFile(null);setChatMoreOpen(false);setEmojiOpen(false);
   }
 
   async function uploadManagedAttachments(items = pendingAttachments, type = pendingAttachmentType) {
     if (!items.length) return [];
+    if(uploadCache.current?.items.length===items.length&&items.every((item,index)=>uploadCache.current.items[index].file===item.file&&uploadCache.current.items[index].relativePath===item.relativePath))return uploadCache.current.result;
+    if(items.reduce((sum,item)=>sum+item.file.size,0)>1_500_000_000)throw Error(chatText("الحد الأقصى 1.5 جيجابايت","The upload limit is 1.5 GB"));
+    const controller=new AbortController();uploadController.current=controller;
     const uploadItems = items.map((item, index) => ({
       ...item,
       clientId:
         item.clientId ||
         `${index}:${fileRelativePath(item.file)}:${Number(item.file?.size || 0)}`,
     }));
-    const summary = pendingAttachmentSummary(items, type);
+    const summary = pendingAttachmentSummary(items);
     const session = await api.request("/api/chat/attachments/sessions", {
       method: "POST",
       body: JSON.stringify({
@@ -20956,7 +19779,7 @@ function ChatWidget({
         })),
       }),
     });
-    const attachment = session.attachment;
+    const attachment = session.attachment;uploadSession.current=attachment.id;
     const serverEntries = session.entries || [];
     const entryByClientId = new Map(
       serverEntries.map((entry) => [String(entry.client_id || ""), entry]),
@@ -20964,7 +19787,7 @@ function ChatWidget({
     const entryByPath = new Map(
       serverEntries.map((entry) => [String(entry.relative_path || ""), entry]),
     );
-    const chunkSize = 1024 * 1024;
+    const chunkSize = (cloudOrigin?5:1) * 1024 * 1024;
     let uploaded = 0;
     for (const item of uploadItems) {
       const selectedFile = item.file;
@@ -20979,7 +19802,7 @@ function ChatWidget({
           `/api/chat/attachments/${encodeURIComponent(attachment.id)}/entries/${encodeURIComponent(serverEntry.id)}/chunk`,
           {
             method: "POST",
-            body: JSON.stringify({ offset, data }),
+            body: JSON.stringify({ offset, data }),signal:controller.signal,
           },
         );
         const nextOffset = Number(result.uploaded_bytes || offset + chunk.size);
@@ -20998,7 +19821,8 @@ function ChatWidget({
       { method: "POST", body: JSON.stringify({}) },
     );
     setUploadProgress(null);
-    return [completed.attachment || attachment];
+    uploadSession.current=null;uploadController.current=null;
+    const result=[completed.attachment||attachment];uploadCache.current={items:items.map(item=>({file:item.file,relativePath:item.relativePath})),result};return result;
   }
 
   function preferredAudioMimeType() {
@@ -21075,6 +19899,7 @@ function ChatWidget({
     if (!String(messageText || "").trim() && !selectedFile && !managedItems.length) return null;
     setSending(true);
     try {
+      if(cloudOrigin&&selectedFile&&!managedItems.length)managedItems=[{file:selectedFile,relativePath:selectedFile.name}];
       const managedAttachments = managedItems.length
         ? await uploadManagedAttachments(managedItems, managedType)
         : [];
@@ -21091,21 +19916,22 @@ function ChatWidget({
           attachment_ids: managedAttachments.map((item) => item.id).filter(Boolean),
         }),
       });
+      scrollAfterSendRef.current = true;
       setRows((current) => [...current, row]);
-      window.setTimeout(() => scrollToLatest("smooth"), 0);
       if (clearComposer) {
         setText("");
         setFile(null);
-        setPendingAttachments([]);
+        setPendingAttachments([]);uploadCache.current=null;
         setPendingAttachmentType("file");
       }
       if (clearReply) setReplyTo(null);
       return row;
     } catch (error) {
+      if(uploadSession.current){const id=uploadSession.current;uploadSession.current=null;api.request("/api/chat/attachments/"+id+"/cancel",{method:"POST",body:"{}"}).catch(()=>{});}
       setMessage?.(`Chat send failed: ${error.message}`);
       return null;
     } finally {
-      setSending(false);
+      setSending(false);setUploadProgress(null);uploadController.current=null;
     }
   }
 
@@ -21286,7 +20112,7 @@ function ChatWidget({
       );
     } catch (error) {
       setMessage?.(`Reaction failed: ${error.message}`);
-      loadMessages();
+      loadMessages(true);
     }
   }
 
@@ -21302,6 +20128,17 @@ function ChatWidget({
     });
   }
 
+  async function downloadChatFile(event,url,name){
+    if(!cloudOrigin)return;
+    event.preventDefault();
+    try{
+      const result=await fetch(url);
+      if(!result.ok)throw Error('Download failed');
+      const blob=await result.blob();
+      if(await isNativeApp())await saveNativeReport(blob,name,{folder:'EasyCommercial/Chat'});
+      else downloadBlob(blob,name);
+    }catch{setMessage?.(chatText('تعذر تنزيل الملف','File download failed'))}
+  }
   async function openFolderBrowser(attachment, parent = null) {
     if (!attachment?.id) return;
     setFolderBrowser({ attachment, parent });
@@ -21384,6 +20221,8 @@ function ChatWidget({
     }, 1800);
   }
 
+  useLayoutEffect(()=>{if(open&&scrollAfterSendRef.current&&messageListRef.current){scrollAfterSendRef.current=false;positionedOpenRef.current=true;firstUnreadIdRef.current=null;scrollToLatest('instant');}},[open,rows]);
+
   function scrollToLatest(behavior = "smooth") {
     const list = messageListRef.current;
     if (!list) return;
@@ -21413,7 +20252,8 @@ function ChatWidget({
   }
 
   function handleComposerKeyDown(event) {
-    if (!mentionSuggestions.length) return;
+    if(event.isComposing||event.nativeEvent?.isComposing)return;
+    if (!mentionSuggestions.length) {if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();if(!sending&&!voiceSending)sendMessage();}return;}
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setMentionActiveIndex((current) => {
@@ -21429,32 +20269,8 @@ function ChatWidget({
   }
 
   function handleComposerPaste(event) {
-    const imageItem = Array.from(event.clipboardData?.items || []).find(
-      (item) =>
-        item.kind === "file" &&
-        String(item.type || "").toLowerCase().startsWith("image/"),
-    );
-    if (!imageItem) return;
-    const pasted = imageItem.getAsFile();
-    if (!pasted) return;
-    event.preventDefault();
-    const mimeType = pasted.type || "image/png";
-    const extension =
-      mimeType === "image/jpeg"
-        ? "jpg"
-        : mimeType === "image/webp"
-          ? "webp"
-          : mimeType === "image/gif"
-            ? "gif"
-            : "png";
-    setFile(
-      new File([pasted], `pasted-image-${Date.now()}.${extension}`, {
-        type: mimeType,
-      }),
-    );
-    setPendingAttachments([]);
-    setPendingAttachmentType("file");
-    setEmojiOpen(false);
+    const images=Array.from(event.clipboardData?.items||[]).filter(item=>item.kind==="file"&&item.type.startsWith("image/")).map(item=>item.getAsFile()).filter(Boolean);
+    if(!images.length)return;event.preventDefault();chooseManagedFiles(images.map((file,index)=>new File([file],"pasted-image-"+Date.now()+"-"+index+"."+(file.type==="image/jpeg"?"jpg":"png"),{type:file.type})),"multiple_files");
   }
 
   function insertEmoji(emoji) {
@@ -21667,7 +20483,7 @@ function ChatWidget({
                                 </button>
                               )}
                               {downloadUrl && (
-                                <a href={downloadUrl} target="_blank" rel="noreferrer">
+                                <a href={downloadUrl} onClick={e=>downloadChatFile(e,downloadUrl,attachment.display_name)} target="_blank" rel="noreferrer">
                                   <Download size={15} /> {chatText("تنزيل", "Download")}
                                 </a>
                               )}
@@ -21814,32 +20630,10 @@ function ChatWidget({
               </button>
             </div>
           )}
-          {!!pendingAttachments.length && (
-            <div className="chat-pending-file">
-              <div className="chat-pending-file-icon">
-                {pendingAttachmentType === "folder" ? <FolderOpen size={22} /> : <Files size={22} />}
-              </div>
-              <div>
-                <strong>{chatText("جاهز للإرسال", "Ready to send")}</strong>
-                <span>
-                  {pendingAttachmentSummary().displayName} · {pendingAttachmentSummary().count} {chatText("عنصر", "item(s)")} · {formatBytes(pendingAttachmentSummary().totalSize)}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setPendingAttachments([]);
-                  setPendingAttachmentType("file");
-                }}
-                title={chatText("إزالة المرفق", "Remove attachment")}
-              >
-                <X size={16} />
-              </button>
-            </div>
-          )}
+          {!!pendingAttachments.length&&<ChatAttachmentTray items={pendingAttachments} t={chatText} disabled={sending} onChange={setPendingAttachments}/>}
           {uploadProgress && (
             <div className="chat-upload-progress" role="status">
-              <strong>{chatText("جارٍ رفع", "Uploading")} {uploadProgress.name}</strong>
+              <strong>{chatText("جارٍ رفع", "Uploading")} {uploadProgress.name}</strong><button type="button" onClick={async()=>{uploadController.current?.abort();const id=uploadSession.current;if(id)await api.request("/api/chat/attachments/"+id+"/cancel",{method:"POST",body:"{}"}).catch(()=>{});uploadSession.current=null;setUploadProgress(null);}}>{chatText("إلغاء الرفع","Cancel upload")}</button>
               <span>
                 {formatBytes(uploadProgress.uploaded)} {chatText("من", "of")} {formatBytes(uploadProgress.total)}
               </span>
@@ -21974,7 +20768,7 @@ function ChatWidget({
             </div>,
             document.body,
           )}
-          <form className="chat-compose" onSubmit={sendMessage}>
+          <form className={"chat-compose"+(chatMoreOpen?" chat-more-open":"")} onSubmit={sendMessage}><button type="button" className="chat-add-button" aria-label={chatText("إضافة مرفقات وأدوات","Attachments and tools")} aria-expanded={chatMoreOpen} onClick={()=>{setChatMoreOpen(!chatMoreOpen);setEmojiOpen(false);}}><Plus size={19}/></button>
             <textarea
               ref={composerRef}
               value={text}
@@ -21993,7 +20787,7 @@ function ChatWidget({
             <button
               ref={emojiButtonRef}
               type="button"
-              className={emojiOpen ? "chat-emoji-button active" : "chat-emoji-button"}
+              className={"chat-compose-extra chat-emoji-button"+(emojiOpen?" active":"")}
               onClick={() => {
                 setEmojiOpen((value) => !value);
               }}
@@ -22004,45 +20798,27 @@ function ChatWidget({
             </button>
             <button
               type="button"
-              className="chat-attach"
+              className="chat-compose-extra chat-file-button"
               title={chatText("إرسال ملفات", "Send files")}
               onClick={() => filesInputRef.current?.click()}
             >
               <Paperclip size={17} />
             </button>
-            <button
-              type="button"
-              className="chat-attach"
-              title={chatText("إرسال مجلد", "Send folder")}
-              onClick={() => folderInputRef.current?.click()}
-            >
-              <FolderOpen size={17} />
-            </button>
+
             <input
               ref={filesInputRef}
               className="chat-hidden-file-input"
               type="file"
               multiple
               onChange={(event) => {
-                chooseManagedFiles(event.target.files, "multiple_files");
+                chooseManagedFiles(event.target.files);
                 event.target.value = "";
               }}
             />
-            <input
-              ref={folderInputRef}
-              className="chat-hidden-file-input"
-              type="file"
-              multiple
-              webkitdirectory=""
-              directory=""
-              onChange={(event) => {
-                chooseManagedFiles(event.target.files, "folder");
-                event.target.value = "";
-              }}
-            />
+
             <button
               type="button"
-              className={recording ? "chat-voice-button recording" : "chat-voice-button"}
+              className={"chat-compose-extra chat-voice-button"+(recording?" recording":"")}
               onClick={toggleRecording}
               disabled={voiceSending || (sending && !recording)}
               title={recording ? chatText("إيقاف التسجيل", "Stop recording") : chatText("تسجيل رسالة صوتية", "Record voice message")}
@@ -22181,7 +20957,7 @@ function ChatWidget({
                     </button>
                     <small>{entry.entry_type === "file" ? formatBytes(entry.size_bytes) : chatText("مجلد", "Folder")}</small>
                     {entry.download_url && (
-                      <a href={buildUrl(apiBase, entry.download_url)} target="_blank" rel="noreferrer">
+                      <a href={buildUrl(apiBase, entry.download_url)} onClick={e=>downloadChatFile(e,buildUrl(apiBase,entry.download_url),entry.display_name)} target="_blank" rel="noreferrer">
                         <Download size={14} /> {chatText("تنزيل", "Download")}
                       </a>
                     )}
@@ -22252,11 +21028,35 @@ function summaryLabel(key) {
   );
 }
 
+function CloudDesktop(){
+  const [workspace,setWorkspace]=useState(null);
+  const open=value=>{setCloudSession(value?.user?.certificate_session);setWorkspace(value)};
+  const companies=()=>{cloudSession.select(null);open(null)};
+  useEffect(()=>{
+    const check=()=>{if(!document.hidden)cloudSession.renew()?.catch(()=>{})};
+    const timer=window.setInterval(check,60000);
+    document.addEventListener('visibilitychange',check);
+    window.addEventListener('ec-workspace-ended',companies);
+    window.addEventListener('ec-session-ended',companies);
+    return()=>{
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange',check);
+      window.removeEventListener('ec-workspace-ended',companies);
+      window.removeEventListener('ec-session-ended',companies);
+    };
+  },[]);
+  if (!workspace) return <Suspense fallback={null}><CloudPortal session={cloudSession} onOpen={open}/></Suspense>;
+  return <App key={workspace.company} workspace={workspace} onCloudLogout={()=>open(null)} onCompanies={companies}/>;
+}
+
+import {installKeyboardViewport} from './keyboard-viewport.js';
+installInputFocus();
+installKeyboardViewport();
 const rootElement = document.getElementById("root");
 window.__AM_REACT_ROOT__ =
   window.__AM_REACT_ROOT__ || createRoot(rootElement);
 window.__AM_REACT_ROOT__.render(
   <AppErrorBoundary>
-    <App />
+    {cloudOrigin?<CloudDesktop/>:<App />}
   </AppErrorBoundary>,
 );

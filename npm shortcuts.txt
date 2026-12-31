@@ -1,0 +1,33 @@
+EasyCommercial 3.0.6
+
+Local checks and preview
+npm.cmd ci
+npm.cmd run build:web
+npm.cmd run test:cloud
+npm.cmd run test:cloud-ui
+npm.cmd run test:cloud-reporting
+npm.cmd run test:updates
+npm.cmd run test:hd-products
+npm.cmd run test:hendasa
+npm.cmd run updates:win
+npm.cmd run test:download
+npm.cmd run android:preview
+npm.cmd run release:dry-run
+
+Worker maintenance using current published app versions only
+npm.cmd run updates:worker -- --dry-run
+npm.cmd run updates:worker
+
+Build and publish after checking the intended version and channel
+npm.cmd run app:check
+npm.cmd run app
+
+Local release build and checks only
+npm.cmd run release:build
+npm.cmd run release:verify
+
+Temporary local company approval pilot
+npm.cmd run cloud:preview
+
+Do not publish a replacement file under an existing version number.
+See CLOUD ROADMAP.txt and Cloudflare-AR.txt.

@@ -2,7 +2,8 @@ const {lookup, parse} = require("./certificate-access.cjs");
 const {allocationLedger} = require("./certificate-ledger.cjs");
 const {customerReceipts} = require("./commercial-ledger.cjs");
 const {getProfile, getProject, getCustomer, projectLocations} = require("./certificate-projects.cjs");
-const {money, toMinor} = require("./certificate-valuation.cjs");
+const {progressSplit,progressIssue}=require('./certificate-progress.mjs');
+const {money, toMinor, fullValueMinor} = require("./certificate-valuation.cjs");
 const {certificateLocationFields} = require("./document-locations.cjs");
 
 function legacySnapshot(database, row, useEdits = false) {
@@ -31,6 +32,80 @@ const workKey = (line) => JSON.stringify([
   lookup(line.unit), Number(line.rate ?? line.agreed_amount ?? 0), Number(line.billed_quantity ?? line.quantity ?? 0),
 ]);
 
+// The source sheet can contain several identical openings. Match each
+// occurrence once per certificate instead of summing them onto the first one.
+function legacyKeys(lines) {
+  const counts=new Map();
+  return lines.map(line=>{
+    const base=workKey(line), occurrence=counts.get(base)||0;
+    counts.set(base,occurrence+1);
+    return [base+'#'+occurrence,line];
+  });
+}
+
+function legacyProgress(database,row,current,locations,initialErrors=[]) {
+  const number = Number(row.legacy_number);
+  const numbered = /^\d+$/.test(row.legacy_number || "");
+  const previous = database.all(`SELECT r.*,w.approved_json AS frozen_json FROM cert_revisions r
+    LEFT JOIN cert_legacy_workflow w ON w.revision_id=r.id WHERE r.project_id=? AND r.series_key=? AND r.status='historical' AND r.id<>?
+    ORDER BY work_to,id`,[row.project_id,row.series_key,row.id]).filter((candidate) =>
+    numbered && /^\d+$/.test(candidate.legacy_number || "") ? Number(candidate.legacy_number) < number :
+      candidate.work_to < row.work_to || (candidate.work_to === row.work_to && candidate.id < row.id));
+  const latest = previous.reduce((best, candidate) => !best || (numbered ?
+    Number(candidate.legacy_number) > Number(best.legacy_number) : candidate.work_to >= best.work_to) ? candidate : best, null);
+  const prior=new Map(), validation=[...initialErrors];
+  const comparable=Boolean(latest);
+  previous.sort((a,b)=>numbered && /^\d+$/.test(a.legacy_number) && /^\d+$/.test(b.legacy_number)
+    ? Number(a.legacy_number)-Number(b.legacy_number) : String(a.work_to).localeCompare(String(b.work_to)) || a.id-b.id);
+  function periodLine(key,line,periodId,frozen=false){
+    const before=prior.get(key);
+    const previous=before?.cumulative??0, previousProgress=before?.cumulative_progress??0;
+    const target=line.recognition==='cumulative';
+    const split=progressSplit(previousProgress,frozen ? line.current_progress??line.progress : line.progress,
+      frozen?'incremental':line.recognition);
+    // An edited cumulative row stores its target separately. All ledger
+    // consumers continue to receive only this certificate's movement.
+    const previousMinor=toMinor(previous)||0;
+    const inputMinor=line.legacy_target_minor??toMinor(line.current)??0;
+    let movement=target&&!frozen ? inputMinor-previousMinor : toMinor(line.current)||0;
+    const full=fullValueMinor(line);
+    if(!frozen && !target && split?.cumulative===100 && full!=null && previousMinor<=full &&
+        Math.abs(previousMinor+movement-full)<=1) movement=full-previousMinor;
+    const problem=!frozen && (split?.exceeds || (full!=null && full>=0 && previousMinor+movement>full));
+    const decreasing=!frozen && target && (movement<0 || split?.current<0);
+    if(problem || decreasing) {
+      const issue=problem?progressIssue(line,split):{line_id:line.id,field:'recognition',code:'CERT_PROGRESS_DECREASE',
+        message:'A lower cumulative target requires an approved adjustment'};
+      if(periodId!==row.id)validation.push({...issue,code:'CERT_PROGRESS_BASELINE',message:'Resolve progress in an earlier certificate before continuing.'});
+      else validation.push(issue);
+      movement=0;
+    }
+    return {...line,...(target&&!frozen?{legacy_target_minor:inputMinor}:{}),
+      previous,previous_progress:previousProgress,
+      last_current:comparable?(before?._period===latest.id?before.current:0):null,
+      current_progress:problem||decreasing?null:split?.current??line.progress,
+      cumulative_progress:problem||decreasing?null:split?.cumulative??null,
+      current:money(movement),cumulative:money(previousMinor+movement)};
+  }
+  for(const period of previous){
+    const approved=parse(period.frozen_json,null);
+    const source=approved?.lines?.filter(l=>!l.carried_forward)??legacyLines(legacySnapshot(database,period),locations);
+    for(const [key,line] of legacyKeys(source)) {
+      const result=periodLine(key,line,period.id,!!approved);
+      prior.set(key,{...result,_period:period.id});
+    }
+  }
+  const lines=legacyKeys(current).map(([key,line])=>{
+    const result=periodLine(key,line,row.id);
+    prior.delete(key);
+    return result;
+  });
+  for(const {_period,...before} of prior.values())lines.push({...before,carried_forward:true,
+    last_current:_period===latest.id?before.current:0,previous:before.cumulative,previous_progress:before.cumulative_progress,
+    progress:0,current_progress:0,current:0});
+  return {lines,validation,number,numbered,latest,comparable};
+}
+
 function legacyCertificateInput(database, row, {useEdits = true} = {}) {
   const frozen = database.get("SELECT approved_json FROM cert_legacy_workflow WHERE revision_id=?", [row.id])?.approved_json;
   if (frozen) return parse(frozen);
@@ -39,38 +114,7 @@ function legacyCertificateInput(database, row, {useEdits = true} = {}) {
   const project = getProject(database, row.project_id);
   const customer = getCustomer(database, project.customer_id);
   const locations = new Map(projectLocations(database, project.id).map((location) => [lookup(location.name),location]));
-  const current = legacyLines(snapshot, locations);
-  const number = Number(row.legacy_number);
-  const numbered = /^\d+$/.test(row.legacy_number || "");
-  const previous = database.all(`SELECT * FROM cert_revisions WHERE project_id=? AND series_key=? AND status='historical' AND id<>?
-    ORDER BY work_to,id`,[row.project_id,row.series_key,row.id]).filter((candidate) =>
-    numbered && /^\d+$/.test(candidate.legacy_number || "") ? Number(candidate.legacy_number) < number :
-      candidate.work_to < row.work_to || (candidate.work_to === row.work_to && candidate.id < row.id));
-  const latest = previous.reduce((best, candidate) => !best || (numbered ?
-    Number(candidate.legacy_number) > Number(best.legacy_number) : candidate.work_to >= best.work_to) ? candidate : best, null);
-  const prior = new Map();
-  const comparable = Boolean(latest);
-  for (const period of previous) {
-    for (const line of legacyLines(legacySnapshot(database, period), locations)) {
-      const key = workKey(line);
-      if (!prior.has(key)) prior.set(key,{...line, previous:0, previous_progress:0, last_current:0});
-      const record = prior.get(key);
-      record.previous = money((toMinor(record.previous) || 0) + (toMinor(line.current) || 0));
-      record.previous_progress += line.progress;
-      if (period.id === latest?.id) record.last_current = money((toMinor(record.last_current) || 0) + (toMinor(line.current) || 0));
-    }
-  }
-  const lines = current.map((line) => {
-    const key = workKey(line);
-    const before = prior.get(key);
-    prior.delete(key);
-    return {...line, previous:before?.previous ?? 0, previous_progress:before?.previous_progress ?? 0,
-      last_current:comparable ? before?.last_current ?? 0 : null, current_progress:line.progress,
-      cumulative_progress:(before?.previous_progress ?? 0) + line.progress,
-      cumulative:money((toMinor(before?.previous) || 0) + (toMinor(line.current) || 0))};
-  });
-  for (const before of prior.values()) lines.push({...before, carried_forward:true,
-    progress:0, current_progress:0, cumulative_progress:before.previous_progress, current:0, cumulative:before.previous});
+  const {lines,validation,number,numbered,latest,comparable}=legacyProgress(database,row,legacyLines(snapshot,locations),locations,snapshot.validation);
   const rollup = (key) => money(lines.reduce((sum,line) => sum + (toMinor(line[key]) || 0),0));
   const previousWork = rollup("previous");
   const currentWork = rollup("current");
@@ -87,7 +131,7 @@ function legacyCertificateInput(database, row, {useEdits = true} = {}) {
   totals.groups = [...groups.values()].map(({work_type,...values}) => ({work_type,
     ...Object.fromEntries(Object.entries(values).map(([key,value]) => [key,money(value)]))}));
   const cutoff = header.collection_cutoff || header.work_to;
-  if (!cutoff) return {...snapshot,project,customer,lines,totals,legacy:true};
+  if (!cutoff) return {...snapshot,project,customer,lines,totals,validation,legacy:true};
 
   const linkedNumber = (payment) => /^\d+$/.test(payment.certificate_number ?? "") ? Number(payment.certificate_number) : null;
   const {imported} = customerReceipts(database, project);
@@ -127,8 +171,8 @@ function legacyCertificateInput(database, row, {useEdits = true} = {}) {
     amount:money(ledger.recognizedAmounts.get(entry.id)), method:entry.method, reference:entry.reference,
   }));
   return {...snapshot, project, customer, header:{...header, collection_cutoff:effectiveCutoff},
-    status:snapshot.approval_at ? "approved" : "unapproved", legacy:true, lines, totals, receipts,
+    status:snapshot.approval_at ? "approved" : "unapproved", legacy:true, lines, totals, receipts, validation,
     rule_settings:profile.settings, baseline:latest ? {id:latest.id, official_number:latest.legacy_number, work_to:latest.work_to} : null};
 }
 
-module.exports = {legacySnapshot, legacyLines, legacyCertificateInput};
+module.exports = {legacyProgress, legacySnapshot, legacyLines, legacyCertificateInput};

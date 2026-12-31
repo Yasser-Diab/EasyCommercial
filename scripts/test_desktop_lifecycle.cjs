@@ -23,6 +23,9 @@ assert.match(preload, /app-update:install/);
 assert.match(builder, /com\.sherifalihassan\.priceoffer|baseAppId/);
 assert.match(builder, /latest/);
 assert.match(installer, /--shutdown-for-update/);
-assert.match(installer, /taskkill \/F/);
+assert.doesNotMatch(installer, /taskkill|Stop-Process|!macro customInit|!macro customUnInit/i);
+assert.match(installer, /!macro customCheckAppRunning/);
+assert.match(installer, /!insertmacro ecPrepareLegacy/);
+assert.match(installer, /nsProcess::_FindProcess/);
 
 console.log('Desktop shutdown, single-instance, installer, and updater lifecycle wiring verified.');

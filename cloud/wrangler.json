@@ -1,0 +1,19 @@
+{
+  "name": "ec-platform",
+  "account_id": "b66ed1366e699f6a4945ee5bd301219d",
+  "workers_dev": false,
+  "preview_urls": false,
+  "compatibility_date": "2026-12-17",
+  "d1_databases": [
+    {
+      "binding": "PLATFORM",
+      "database_name": "ec-platform-prod",
+      "database_id": "b9930c94-e212-4239-a172-3eb2b82ddea1"
+    },
+    {
+      "binding": "HGAD",
+      "database_name": "ec-company-hgad-prod",
+      "database_id": "d2b4f11c-fe1a-4a95-965c-243982af669c"
+    }
+  ]
+}

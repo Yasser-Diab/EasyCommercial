@@ -1,0 +1,42 @@
+const assert=require('node:assert/strict');
+async function test(){
+ const {orderPlans,groupCuts,barReport}=await import('../server/fabrication/bar-report.mjs');
+ const {optimizeCuts}=await import('../server/fabrication/domain/nesting.mjs');
+ const {extraDocument}=await import('../server/fabrication/documents.mjs');
+ const {ticketContent}=await import('../server/fabrication/ticket-content.mjs');
+ const {makeTickets}=await import('../server/fabrication/domain/tickets.mjs');
+ const {currentUnit,convertLength}=await import('../src/project-operations/length-units.mjs');
+ assert.equal(currentUnit(),'cm');assert.equal(convertLength(1165,'mm','cm'),116.5);
+ const {normalizeTicket}=await import('../src/project-operations/ticket-reader.mjs');
+ assert.equal(normalizeTicket(' ثؤ١-٠٠٠٠٠٠٠٠٠٠٠٠٠٠٠٠٠٠٠١ '),'EC1-00000000000000000001');
+ const cut=(first,total,name='Frame horizontal')=>({type:'Profile',name,first,total,quantity:total,angle:'45° / 45°',code:'PS6600'});
+ const opening={id:'O1',tag:'W01',selection:{system:'P.S. Mini / 6600'},color:'1013',quantity:1,width:790,height:1165,composition:{mechanism:'hinged',leaves:1}};
+ const results=[1,2].map(i=>({opening:{...opening,id:'O'+i,tag:'W0'+i},lines:[cut(1460,2),cut(1430,2),cut(1165,1,'Frame vertical'),cut(790,1)]}));
+ const mixedDirections=groupCuts({plan:[{number:1,cuts:['قائم رأسي','رأس سفلي','Top fixed frame height','Frame_horizontal'].map(direction=>({direction,length:900}))}]});
+ assert.deepEqual(mixedDirections.totals.map(c=>[c.dir,c.qty]),[['V',2],['H',2]]);
+ const original=JSON.stringify(results);
+ const [group]=orderPlans(results);assert.equal(group.entries.length,1);
+ const [plan]=group.entries;assert.ok(plan.optimal);assert.equal(plan.plan.length,3);assert.equal(plan.remnant,2494);assert.ok(Math.abs(plan.scrap-36)<.0001);
+ const summary=groupCuts(plan);assert.deepEqual(summary.totals.map(c=>c.qty).sort(),[2,2,4,4]);
+ for(const bar of plan.plan)assert.equal(bar.cuts.reduce((n,c)=>n+c.length,0)+bar.rest+bar.trim+bar.kerf,6000);
+ // A longest-first plan uses 19 bars. Mixing the same two cuts needs 18.
+ const repeated=optimizeCuts([{opening,lines:[cut(1059.5,50,'Leaf vertical'),cut(955,50)]}]).entries[0];
+ assert.equal(repeated.plan.length,18);assert.equal(repeated.optimal,true);
+ const lengths=repeated.plan.flatMap(b=>b.cuts.map(c=>c.length));
+ for(const length of [1059.5,955])assert.equal(lengths.filter(n=>n===length).length,50);
+ assert.equal(repeated.stock*18,1059.5*50+955*50+repeated.scrap+repeated.remnant);
+ const mixed=structuredClone(results);mixed[0].opening.color='9003';assert.equal(orderPlans(mixed)[0].entries.length,2);
+ const variants=structuredClone(results);variants[0].opening.selection={system:'Unrelated'};assert.equal(optimizeCuts(variants).entries.length,2);
+ const oversize=optimizeCuts([{opening,lines:[cut(5999,1),{...cut(790,2),code:''}]}]);assert.equal(oversize.unplaced.length,2);
+ const order={results};
+ const html=extraDocument(order,{}, {kind:'optimization',locale:'en'});assert.ok(html.body.includes('116.5'));assert.ok(html.body.includes('249.4'));assert.ok(!html.body.includes('W01'));
+ assert.ok(barReport(order,{},{locale:'ar',summary_unit:'mm'}).body.includes('1165'));
+ assert.equal(original,JSON.stringify(results));
+ const print={card:{openingSize:[790,1165],unit:1,units:1},record:{code:'EC1-00000000000000000001',order_reference:'WO 1'},piece:'Frame',heading:'W01',description:'Test',dimensions:[{count:2,part:'Leaf',width:760,height:1035}],qr:'',barcode:'',width:100,height:50,margins:{top:2,bottom:2},locale:'en'};
+ assert.ok(ticketContent(print).includes('79.0 × 116.5'));assert.ok(ticketContent(print).includes('>2</td>'));assert.ok(ticketContent({...print,unit:'m'}).includes('0.790 × 1.165'));
+ const snap={results:[{opening,recipe:{},lines:[cut(790,2),cut(1165,2,'Frame vertical'),cut(1120,2,'Interlock blade'),cut(410,2,'Screen horizontal'),cut(1110,2,'Screen vertical')]}],job:{status:'issued',reference:'WO 1'},rev:1};
+ const cards=makeTickets(snap,'shipping');
+ assert.equal(cards.blade.length,2);assert.equal(cards.blade[1].member,2);assert.equal(cards.screen.length,1);
+ console.log('Cutting, balances, ticket units and component inventory passed');
+}
+test().catch(err=>{console.error(err);process.exitCode=1;});

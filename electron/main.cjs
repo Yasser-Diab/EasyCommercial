@@ -2,11 +2,16 @@ const path = require('path');
 const fs = require('fs');
 const net = require('net');
 const http = require('http');
-const https = require('https');
+const { feedUrl, validateWindows } = require('../server/cloudflare.cjs');
 const { execFile } = require('child_process');
 const { app, BrowserWindow, Menu, Tray, Notification, dialog, globalShortcut, ipcMain, screen, session, shell } = require('electron');
+// Use Chromium's software compositor on Windows to avoid driver-dependent
+// black scroll tiles and repeated table frames. Keep an explicit opt-in for
+// machines whose graphics drivers have been verified with hardware rendering.
+if(process.platform==='win32'&&process.env.AM_HARDWARE_ACCELERATION!=='1')app.disableHardwareAcceleration();
 const { autoUpdater } = require('electron-updater');
-const { createServer, getLanIps } = require('../server/index.cjs');
+const cloudTarget = require('./cloud-target.json');
+const { createServer, getLanIps } = cloudTarget.enabled ? { getLanIps:()=>[] } : require('../server/index.cjs');
 const {
   inferConnectionMode,
   startupConnectionPlan,
@@ -14,7 +19,6 @@ const {
 const { compareVersions } = require('./versioning.cjs');
 const {
   friendlyUpdaterError,
-  releaseUpdatePreflight,
 } = require('./update-policy.cjs');
 
 let apiServer;
@@ -29,6 +33,18 @@ let shutdownPromise;
 let shutdownPrepared = false;
 let shutdownForceTimer;
 let updateStartupTimer;
+let downloadContext;
+const {transfer}=require('../server/update-transfer.cjs');
+function cacheAddress(base,name) {
+  if(!base)return null;
+  try{
+    const u=new URL(base);
+    if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.search||u.hash||!/^\/api\/update\/cache\/[a-f0-9]{40}\/$/.test(u.pathname))return null;
+    const allowed=[readDesktopSettings().serverUrl,'http://127.0.0.1:'+DEFAULT_PORT,'http://localhost:'+DEFAULT_PORT].filter(Boolean);
+    return allowed.some(v=>new URL(v).origin===u.origin)?new URL(name,u).href:null;
+  }catch{return null}
+}
+
 let updateCheckPromise;
 let updaterConfigured = false;
 const PRODUCT_NAME = 'Easy Commercial';
@@ -43,7 +59,6 @@ const DEFAULT_LAN_HOST = process.env.PRICE_OFFER_DEFAULT_HOST || '192.168.137.1'
 const DEFAULT_PORT = Number(process.env.PRICE_OFFER_PORT || 4181);
 const DEFAULT_TUNNEL_URL = process.env.PRICE_OFFER_TUNNEL_URL || '';
 const APP_VERSION = app.getVersion();
-const UPDATE_REPOSITORY = process.env.AM_UPDATE_REPOSITORY || 'Yasser-Diab/a_m_app';
 const WINDOWS_EXTERNAL_DATA_DIR = 'D:\\AM_Data';
 const SERVER_PROBE_TIMEOUT_MS = 1800;
 const WINDOW_MIN_WIDTH = 1040;
@@ -66,7 +81,7 @@ const DESKTOP_SETTINGS_DEFAULTS = {
 };
 const NAVIGATION_SECTIONS = [
   { id: 'dashboard', label: 'Dashboard' },
-  { id: 'entry', label: 'Entry / Edit' },
+  { id: 'entry', label: 'New Entry' },
   { id: 'offer', label: 'Price Offers' },
   { id: 'invoice', label: 'Invoices' },
   { id: 'statement', label: 'Account Statement' },
@@ -100,6 +115,7 @@ function unique(values) {
 
 function publicUpdateState() {
   return {
+    channel:autoUpdater.channel==='beta'?'testing':'stable',
     ...applicationUpdateState,
     installedVersion: APP_VERSION,
     currentVersion: APP_VERSION,
@@ -119,100 +135,30 @@ function publishUpdateState(patch = {}) {
   return publicUpdateState();
 }
 
-function fetchLatestPublishedRelease() {
-  return new Promise((resolve, reject) => {
-    const request = https.get(
-      {
-        hostname: 'api.github.com',
-        path: `/repos/${UPDATE_REPOSITORY}/releases/latest`,
-        headers: {
-          Accept: 'application/vnd.github+json',
-          'User-Agent': `Accounting-Management/${APP_VERSION}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-        },
-        timeout: 10000,
-      },
-      (response) => {
-        let body = '';
-        response.setEncoding('utf8');
-        response.on('data', (chunk) => { body += chunk; });
-        response.on('end', () => {
-          if (response.statusCode !== 200) {
-            reject(new Error(`GitHub release check returned ${response.statusCode}.`));
-            return;
-          }
-          try {
-            resolve(JSON.parse(body));
-          } catch (error) {
-            reject(error);
-          }
-        });
-      },
-    );
-    request.on('timeout', () => request.destroy(new Error('Update check timed out.')));
-    request.on('error', reject);
-  });
-}
-
-function fetchJsonUrl(url) {
-  return new Promise((resolve, reject) => {
-    let parsed;
-    try {
-      parsed = new URL(url);
-    } catch (error) {
-      reject(error);
-      return;
-    }
-    const transport = parsed.protocol === 'https:' ? https : http;
-    const request = transport.get(
-      {
-        protocol: parsed.protocol,
-        hostname: parsed.hostname,
-        port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
-        path: `${parsed.pathname}${parsed.search}`,
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': `Easy-Commercial/${APP_VERSION}`,
-        },
-        timeout: 10000,
-      },
-      (response) => {
-        let body = '';
-        response.setEncoding('utf8');
-        response.on('data', (chunk) => { body += chunk; });
-        response.on('end', () => {
-          if (response.statusCode < 200 || response.statusCode >= 300) {
-            reject(new Error(`Update manifest returned ${response.statusCode}.`));
-            return;
-          }
-          try {
-            resolve(JSON.parse(body));
-          } catch (error) {
-            reject(error);
-          }
-        });
-      },
-    );
-    request.on('timeout', () => request.destroy(new Error('Update manifest check timed out.')));
-    request.on('error', reject);
-  });
-}
-
-async function fetchReleaseManifest(release) {
-  const assets = Array.isArray(release?.assets) ? release.assets : [];
-  const asset = assets.find((item) => /easy-commercial-update\.json$/i.test(item?.name || ''));
-  if (!asset?.browser_download_url) return null;
-  return fetchJsonUrl(asset.browser_download_url).catch(() => null);
-}
-
 function configureApplicationUpdater() {
   if (updaterConfigured) return;
   updaterConfigured = true;
   autoUpdater.logger = console;
-  autoUpdater.autoDownload = true;
+  autoUpdater.autoDownload = false;
+  autoUpdater.disableWebInstaller = true;
+  // Keep Electron's signed NSIS installation and differential pipeline. Only replace full transfers.
+  const executor=autoUpdater.httpExecutor;
+  const original=executor.download.bind(executor);
+  executor.download=async(url,dest,options)=>{
+    const ctx=downloadContext;
+    if(!ctx||new URL(url).pathname!==new URL(ctx.file.url,feedUrl()).pathname)return original(url,dest,options);
+    if(options.sha512!==ctx.file.sha512)throw Error('Installer identity changed');
+    const target=path.join(app.getPath('userData'),'update-transfers',ctx.file.url);
+    await transfer({url:new URL(ctx.file.url,feedUrl()).href,alternate:ctx.cache,file:target,
+      sha512:ctx.file.sha512,size:ctx.file.size,onProgress:p=>autoUpdater.emit('download-progress',p)});
+    await fs.promises.copyFile(target,dest);
+    await fs.promises.unlink(target).catch(()=>{});
+    return dest;
+  };
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
   autoUpdater.channel = 'latest';
+  autoUpdater.allowDowngrade = false;
 
   autoUpdater.on('checking-for-update', () => {
     publishUpdateState({
@@ -233,6 +179,9 @@ function configureApplicationUpdater() {
   autoUpdater.on('download-progress', (progress = {}) => {
     publishUpdateState({
       status: 'downloading',
+      bytesPerSecond: progress.bytesPerSecond||0,
+      remaining:progress.bytesPerSecond?Math.ceil((progress.total-progress.transferred)/progress.bytesPerSecond):null,
+      attempt:progress.attempt||1,
       downloadPercent: Math.max(0, Math.min(100, Number(progress.percent) || 0)),
       updateAvailable: true,
       canInstall: false,
@@ -273,7 +222,7 @@ function configureApplicationUpdater() {
   });
 }
 
-async function checkForApplicationUpdates({ manual = false } = {}) {
+async function checkForApplicationUpdates({ manual = false,policy={} } = {}) {
   configureApplicationUpdater();
   if (!app.isPackaged) {
     return publishUpdateState({
@@ -286,45 +235,31 @@ async function checkForApplicationUpdates({ manual = false } = {}) {
     });
   }
   if (updateCheckPromise) return updateCheckPromise;
-  if (['available', 'downloading', 'downloaded'].includes(applicationUpdateState.status)) {
+  const chosen=policy.channel==='testing'?'beta':'latest';
+  if (['available','downloading'].includes(applicationUpdateState.status)&&chosen!==autoUpdater.channel) {
+    return {status:'deferred',updateAvailable:false,canInstall:false};
+  }
+  if (chosen===autoUpdater.channel&&['available', 'downloading', 'downloaded'].includes(applicationUpdateState.status)) {
     return publicUpdateState();
   }
   updateCheckPromise = (async () => {
-    publishUpdateState({ status: 'checking', error: '' });
-    const release = await fetchLatestPublishedRelease();
-    const manifest = await fetchReleaseManifest(release);
-    const preflight = releaseUpdatePreflight({
-      installedVersion: APP_VERSION,
-      release,
-      manifest,
-      platform: process.platform,
-    });
-    if (preflight.status === 'current' || preflight.status === 'error') {
-      return publishUpdateState({
-        ...preflight,
-        checkedAt: new Date().toISOString(),
-        downloadPercent: 0,
-      });
-    }
-    publishUpdateState(preflight);
+    autoUpdater.channel=chosen;
+    publishUpdateState({ status: 'checking', error: '', canInstall:false, updateAvailable:false, downloadPercent:0, mandatory:false, notes:{} });
+    autoUpdater.allowDowngrade=false;
+    autoUpdater.setFeedURL({provider: 'generic', url: feedUrl(), useMultipleRangeRequest: false});
     const result = await autoUpdater.checkForUpdates();
-    const info = result?.updateInfo || {};
-    if (info.version && !['available', 'downloading', 'downloaded'].includes(applicationUpdateState.status)) {
-      const available = compareVersions(info.version, APP_VERSION) > 0;
-      publishUpdateState({
-        status: available ? 'available' : 'current',
-        latestVersion: String(info.version),
-        updateAvailable: available,
-        canInstall: false,
-      });
+    if (result?.isUpdateAvailable) {
+      const file=validateWindows(result.updateInfo),ec=result.updateInfo.ec||{};
+      const compatible=!ec.minimumServerVersion||!policy.serverVersion||compareVersions(policy.serverVersion,ec.minimumServerVersion)>=0;
+      publishUpdateState({notes:ec.notes||{},mandatory:!!(ec.mandatory||policy.mandatory),compatible,minimumServerVersion:ec.minimumServerVersion||''});
+      if (!compatible&&!httpServer) return publishUpdateState({status:'incompatible',canInstall:false,updateAvailable:false,error:'Update the EC server first ('+ec.minimumServerVersion+').'});
+      downloadContext={file,cache:cacheAddress(policy.cacheBase,file.url)};
+      autoUpdater.disableDifferentialDownload=!!downloadContext.cache;
+
+      autoUpdater.downloadUpdate().catch((error) => publishUpdateState({
+        status: 'error', updateAvailable: false, canInstall: false, error: friendlyUpdaterError(error),
+      }));
     }
-    result?.downloadPromise?.catch((error) => {
-      publishUpdateState({
-        status: 'error',
-        error: friendlyUpdaterError(error),
-        canInstall: false,
-      });
-    });
     return publicUpdateState();
   })()
     .catch((error) =>
@@ -1037,6 +972,7 @@ async function startLocalServerOnce(options = {}) {
 }
 
 async function startLocalServer(options = {}) {
+  if (cloudTarget.enabled) throw new Error('Cloud edition');
   if (serverStartPromise) return serverStartPromise;
   serverStartPromise = startLocalServerOnce(options)
     .then((result) => {
@@ -1071,6 +1007,7 @@ function trayMenuTemplate() {
       click: () => showMainWindow(section.id),
     })),
     { type: 'separator' },
+    ...(cloudTarget.enabled ? [] : [
     {
       label: serverRunning ? 'Local server is running' : 'Start local server',
       enabled: !serverRunning,
@@ -1082,6 +1019,7 @@ function trayMenuTemplate() {
       checked: settings.startServerOnLaunch !== false,
       click: (menuItem) => updateDesktopSettings({ startServerOnLaunch: menuItem.checked }),
     },
+    ]),
     {
       label: process.platform === 'win32' ? 'Open at Windows sign-in' : 'Open at sign-in',
       type: 'checkbox',
@@ -1119,6 +1057,7 @@ function updateApplicationMenu() {
         { label: 'Open App', click: () => showMainWindow('dashboard') },
         { label: 'Settings', click: () => showMainWindow('settings') },
         { type: 'separator' },
+        ...(cloudTarget.enabled ? [] : [
         {
           label: serverRunning ? 'Local Server Running' : 'Start Local Server',
           enabled: !serverRunning,
@@ -1130,6 +1069,7 @@ function updateApplicationMenu() {
           checked: settings.startServerOnLaunch !== false,
           click: (menuItem) => updateDesktopSettings({ startServerOnLaunch: menuItem.checked }),
         },
+        ]),
         {
           label: process.platform === 'win32' ? 'Open at Windows Sign-in' : 'Open at Sign-in',
           type: 'checkbox',
@@ -1217,7 +1157,9 @@ async function createWindow() {
     `http://127.0.0.1:${preferredPort}`,
     `http://localhost:${preferredPort}`,
   ];
-  const plan = startupConnectionPlan(
+  const plan = cloudTarget.enabled ? {
+    remotePinned:true, candidates:[cloudTarget.origin], serverUrl:cloudTarget.origin, startLocalServer:false
+  } : startupConnectionPlan(
     { ...desktopSettings, localServerUrls },
     serverCandidates(preferredPort, desktopSettings.serverUrl),
   );
@@ -1228,7 +1170,7 @@ async function createWindow() {
         `http://localhost:${preferredPort}`,
         ...plan.candidates,
       ]);
-  const detectedServer = await findCompatibleServer(candidates);
+  const detectedServer = cloudTarget.enabled ? {apiBase:cloudTarget.origin} : await findCompatibleServer(candidates);
   let apiBase = plan.remotePinned
     ? plan.serverUrl
     : detectedServer?.apiBase || candidates[0] || defaultServerUrl(preferredPort);
@@ -1361,12 +1303,7 @@ if (!gotSingleInstanceLock) {
     updateApplicationMenu();
     configureApplicationUpdater();
     await createWindow();
-    updateStartupTimer = setTimeout(() => {
-      checkForApplicationUpdates().catch((error) => {
-        publishUpdateState({ status: 'error', error: error?.message || String(error) });
-      });
-    }, 5000);
-    updateStartupTimer.unref?.();
+    // The signed-in renderer obtains the rollout policy before checking for updates.
   }).catch((error) => {
     writeStartupError(error);
     dialog.showErrorBox(
@@ -1380,7 +1317,7 @@ if (!gotSingleInstanceLock) {
 ipcMain.handle('desktop-settings:get', async () => publicDesktopSettings());
 ipcMain.handle('app-version:get', async () => APP_VERSION);
 ipcMain.handle('app-update:get-state', async () => publicUpdateState());
-ipcMain.handle('app-update:check', async () => checkForApplicationUpdates({ manual: true }));
+ipcMain.handle('app-update:check', async (_event,policy) => checkForApplicationUpdates({manual:true,policy:policy||{}}));
 ipcMain.handle('app-update:install', async () => installDownloadedUpdate());
 
 ipcMain.handle('connection-status', async (_event, serverUrl = '') =>
@@ -1454,18 +1391,33 @@ ipcMain.handle('open-report-preview', async (_event, payload = {}) => {
   return { ok: true };
 });
 
+require('./project-export-files.cjs').register({ipcMain,dialog,mainWindow:()=>mainWindow,read:readDesktopSettings,update:updateDesktopSettings});
+
+require('./cloud-device.cjs').register({
+  app,ipcMain,safeStorage:require('electron').safeStorage,window:()=>mainWindow,enabled:cloudTarget.enabled
+});
+
+ipcMain.handle('render-cloud-report',async(event,job)=>{
+  if(!cloudTarget.enabled||!mainWindow||event.sender!==mainWindow.webContents||event.senderFrame!==mainWindow.webContents.mainFrame)throw Error('Invalid renderer');
+  return require('./cloud-print.cjs').render(job);
+});
+
 ipcMain.handle('save-report-file', async (_event, payload = {}) => {
   const settings = readDesktopSettings();
   const fileName = safeReportFileName(payload.fileName);
   const extension = path.extname(fileName).slice(1).toLowerCase() || String(payload.format || 'pdf');
   let savedPath = '';
-  if (settings.reportSaveDirectory) {
+  const files=require('./project-export-files.cjs');
+  if(!['pdf','xlsx','html','zip','xml','xls'].includes(extension)||!files.safePart(fileName,''))throw Error('Invalid report filename');
+  const projectDestination=files.destination(settings,payload,app.getPath('documents'));
+  if(projectDestination)savedPath=path.join(projectDestination.directory,projectDestination.fileName);
+  else if (settings.reportSaveDirectory&&!payload.projectExportKey) {
     const outputDir = path.join(
       path.resolve(settings.reportSaveDirectory),
       reportFolderForType(payload.reportType),
     );
     fs.mkdirSync(outputDir, { recursive: true });
-    savedPath = path.join(outputDir, fileName);
+    savedPath = path.join(outputDir,files.safePart(fileName,'report.pdf'));
   } else {
     const operations=payload.reportType==='project-operations';
     const initialDir = operations?(settings.lastOperationsReportSaveDirectory||path.join(app.getPath('documents'),'Project Operations')):
@@ -1477,6 +1429,8 @@ ipcMain.handle('save-report-file', async (_event, payload = {}) => {
       filters: [
         extension === 'pdf'
           ? { name: 'PDF report', extensions: ['pdf'] }
+          : extension === 'html' ? {name:'Print-ready HTML',extensions:['html']}
+          : extension === 'zip' ? { name: 'Workshop files', extensions: ['zip'] }
           : { name: 'Excel workbook', extensions: ['xlsx'] },
       ],
     });
@@ -1489,10 +1443,9 @@ ipcMain.handle('save-report-file', async (_event, payload = {}) => {
   }
   const bytes = Buffer.from(payload.bytes || []);
   if (!bytes.length) throw new Error('The generated report file is empty.');
-  fs.mkdirSync(path.dirname(savedPath), { recursive: true });
-  fs.writeFileSync(savedPath, bytes);
+  files.replaceFile(savedPath,bytes);
   let opened = false;
-  if (extension === 'pdf' && settings.openPdfAfterSaving) {
+  if (!payload.batch && extension === 'pdf' && settings.openPdfAfterSaving) {
     const openError = await shell.openPath(savedPath);
     opened = !openError;
     if (openError) throw new Error(`Report saved, but PDF could not be opened: ${openError}`);
@@ -1543,13 +1496,8 @@ ipcMain.handle('show-desktop-notification', async (_event, payload = {}) => {
   return true;
 });
 
-ipcMain.handle('restore-input-focus', async () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return false;
-  if (mainWindow.isMinimized()) mainWindow.restore();
-  mainWindow.focus();
-  mainWindow.webContents.focus();
-  return true;
-});
+require('./share-pdf.cjs').register({app,ipcMain,windowForApp:()=>mainWindow});
+require('./input-focus.cjs').register({ipcMain, dialog, windowForApp: () => mainWindow});
 
 ipcMain.handle('open-external-url', async (_event, url) => {
   if (!/^https?:\/\//i.test(String(url || ''))) return false;
@@ -1608,3 +1556,4 @@ app.on('will-quit', () => {
 process.on('exit', (code) => {
   shutdownLog('Process exited', { code });
 });
+

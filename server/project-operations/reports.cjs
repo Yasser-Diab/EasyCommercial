@@ -7,6 +7,7 @@ const {orderDetails} = require("./production.cjs");
 const {openingDescription}=require('./customer-defaults.cjs');
 const {orderQuantities,unitKey,unitName}=require('./order-quantities.cjs');
 const { PDFDocument, PDFName } = require("pdf-lib");
+const workLayout=require('./work-order-layout.cjs');
 const translations=require("./translations.json");
 const technicalText=(value,locale)=>translations[value]?.[locale==="ar"?0:1]??value;
 
@@ -22,7 +23,7 @@ const dimensionMarker=Symbol('dimension-pair');
 const dimensionPair=(values,locale,suffix='')=>({[dimensionMarker]:true,values,locale,suffix});
 const valueHtml=value=>value?.[dimensionMarker]
   ?`<span class="dimension-pair" dir="${value.locale==='ar'?'rtl':'ltr'}">${value.values.map(part=>`<bdi dir="ltr">${escape(part)}</bdi>`).join('<span>×</span>')}</span>${value.suffix?`<bdi dir="auto">${escape(value.suffix)}</bdi>`:''}`
-  :`<bdi dir="${direction(value)}">${escape(value)}</bdi>`;
+  :`<bdi dir="${direction(value)}"${String(value??'').includes('\n')?' style="white-space:pre-line"':''}>${escape(value)}</bdi>`;
 const row = (cells,tag="td")=>`<tr>${cells.map((value)=>`<${tag}>${valueHtml(value)}</${tag}>`).join("")}</tr>`;
 const stageHeader=cells=>'<tr>'+cells.map((value,index)=>index<2?'<th>'+escape(value)+'</th>':'<th class="stage-heading"><span>'+escape(value)+'</span></th>').join('')+'</tr>';
 const grid = (pairs) => `<dl>${pairs.filter(([,value])=>value!=="" && value!=null).map(([key,value,scope])=>
@@ -79,14 +80,21 @@ function wrap({locale,branding,title,classification,watermark,watermarkColor,col
   .loading-sheet tbody.opening-band-0{background:#f1f6f8}.loading-sheet tbody.opening-band-1{background:#fff}
   .loading-sheet td:nth-child(2),.loading-sheet td:nth-child(n+4):nth-child(-n+8){white-space:nowrap}
   .loading-sheet td:first-child,.loading-sheet td:nth-child(3){white-space:normal;overflow-wrap:anywhere}
-  .loading-sheet.delivery-sheet td:nth-child(1),.loading-sheet.delivery-sheet td:nth-child(2),.loading-sheet.delivery-sheet td:nth-child(4),.loading-sheet.delivery-sheet td:nth-child(7){white-space:normal;overflow-wrap:anywhere}.loading-sheet.delivery-sheet td:nth-child(3){white-space:nowrap}
+  .loading-sheet.delivery-sheet td:nth-child(1),.loading-sheet.delivery-sheet td:nth-child(2),.loading-sheet.delivery-sheet td:nth-child(4),.loading-sheet.delivery-sheet td:last-child{white-space:normal;overflow-wrap:anywhere}.loading-sheet.delivery-sheet td:nth-child(3){white-space:nowrap}
   .loading-sheet th{font-size:8pt;overflow-wrap:normal;hyphens:none}.measurements td:first-child{overflow-wrap:anywhere}
+  .work-group h3,.item-number{break-after:avoid}.work-group .measurements{font-size:9pt}
+  .measurements td,.measurements th{vertical-align:middle;overflow-wrap:anywhere;text-align:center}
+  .measurements :is(td,th):first-child{text-align:start}
+  .measurements td{padding:2px 4px;line-height:1.2;font-variant-numeric:tabular-nums}
+  .project-info:has(~ .work-group) dl,.work-group .shared-specifications dl{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:3px 9px;line-height:1.23}
+  .work-group .shared-specifications dl>div{min-width:0}
+  .measurements tbody tr:nth-child(even){background:#f6f8fa}
   .drawings{display:flex;flex-wrap:wrap;gap:8px}
   figure{max-width:47%;margin:6px 0 0;break-inside:avoid}figure img{max-width:100%;max-height:66mm;object-fit:contain}
   .signoffs{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-block:28px 12px}
   .signoff h3{margin-block:0 15px}
-  .signatures{display:flex;flex-wrap:wrap;gap:20px 16px;padding-top:12px;align-items:start}
-  .signatures>div{flex:1 1 130px;border-top:1px solid #587384;padding-top:6px;min-height:39px;min-width:0;text-align:center;overflow-wrap:anywhere;break-inside:avoid}
+  .signatures{display:flex;flex-wrap:wrap;gap:20px 16px;padding-top:12px;align-items:start;justify-content:space-around}
+  .signatures>div{flex:0 1 auto;width:max-content;max-width:100%;border-top:1px solid #587384;padding-top:6px;min-height:39px;min-width:0;text-align:center;overflow-wrap:anywhere;break-inside:avoid}
   .signoff{break-inside:avoid}
   .loading-transport dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
   .loading-transport dd{min-height:8mm;padding-top:2mm;border-bottom:1px dotted #587384}
@@ -97,7 +105,7 @@ function wrap({locale,branding,title,classification,watermark,watermarkColor,col
   ${classification?`<div class="classification">${escape(classification)}</div>`:""}${body}</body></html>`;
 }
 
-function projectBlock(db,project,customer,state,order,locale,branding) {
+function projectBlock(db,project,customer,state,order,locale,branding,layout) {
   const t=(ar,en)=>label(ar,en,locale);
   const info=state.details;
   const buildings=[...new Set(order.items.map(item=>String(item.specification.technical.building||'').trim()).filter(Boolean))];
@@ -111,20 +119,21 @@ function projectBlock(db,project,customer,state,order,locale,branding) {
     [t("المشروع","Project"),project.name],[t("رمز المشروع","Project code"),project.code],
     [t("كود المشروع لدى العميل","Customer project code"),project.customer_project_code],
     [t("العميل","Customer"),customer.display_name],[t("الموقع","Site"),info.location],
-    [t("عنوان الموقع","Site address"),info.address||project.address],[t("المبنى / القطاع","Building / sector"),buildings.length?buildings.join(" / "):info.building],
+    [t("عنوان الموقع","Site address"),info.address||project.address],[t("المبنى / القطاع","Building / sector"),layout?layout.header:buildings.length?buildings.join(" / "):info.building],
     [t("رقم الإسناد","Award no."),state.award_reference],
     [t("رقم عقد العميل أو أمر الشراء","Client contract or PO no."),info.contract_ref||project.contract_ref],
     ...projectBoqs.map((source)=>[
       source.document_type==="invoice"?t("الفاتورة","Invoice"):t("عرض السعر","Quotation"),source.operation_no,
     ]),
     [order.kind==='manual'?t('رقم أمر التحميل','Loading order no.'):order.kind==="maintenance"?t("رقم أمر الصيانة","Maintenance order no."):t("رقم أمر التشغيل","Work order no."),order.reference],
-    [t("تاريخ الأمر","Order date"),order.created_at?.slice(0,10)],
+    ...(order.source_loading_reference?[[t('أمر التحميل المرتبط','Related loading order'),order.source_loading_reference]]:[]),
+    [order.delivery_date?t('تاريخ الشحنة','Shipment date'):t("تاريخ الأمر","Order date"),order.delivery_date||order.created_at?.slice(0,10)],
     [t("موعد التسليم","Required by"),order.required_date],[t("المخطط","Drawing number"),info.drawing_ref],
     [t("إصدار المخطط","Drawing revision"),info.drawing_revision],
   ])}${representatives.length?'<div class="project-people">'+representatives.join('')+'</div>':''}</section>`;
 }
 
-const internalFields=new Set(["measurement_status","material_status","manufacturing_status","safety_approval"]);
+const internalFields=new Set(["sided_locks","measurement_status","material_status","manufacturing_status","safety_approval"]);
 const partFields=['panel_measurement_basis','fixed_width_mm','fixed_height_mm','leaf_width_mm','leaf_height_mm'];
 const dimensionFields=new Set(["quantity","width_mm","height_mm","depth_mm","tag","building","floor","room","drawing_ref",...partFields]);
 const locks=new Set(["lock_left","lock_right","central_lock_handle","interlock_left","interlock_right"]);
@@ -181,20 +190,21 @@ function groupSubtotal(items,locale,{partial=0,shipment=false}={}) {
   return '<div class="group-subtotal">'+grid(pairs)+'</div>';
 }
 
-function groupedWork(db,items,locale,drawingSets) {
-  const groups=specificationGroups(items).map(group=>{
-    const drawings=[];
-    for(const item of group.items)for(const drawing of drawingSets[item.index]||[])
-      if(!drawings.some(stored=>stored.name===drawing.name&&Buffer.from(stored.content).equals(Buffer.from(drawing.content))))drawings.push(drawing);
-    return {...group,drawings};
-  });
+function groupedWork(db,items,locale,drawingSets,unit,layout=workLayout.layout(items,'',{building_display:'auto'})) {
+  const {title,size}=require('./lengths.cjs').lengths(unit,locale);
   const t=(ar,en)=>label(ar,en,locale);
+  const systems=new Map();
+  function systemFor(spec){
+    const key=JSON.stringify([spec.category,spec.system]);
+    if(!systems.has(key))systems.set(key,configuration(db,spec.category,spec.system));
+    return systems.get(key);
+  }
   const directionNames={right:"Right",left:"Left",top:"Top",bottom:"Bottom"};
   const text=(value)=>Array.isArray(value)?value.map((side)=>technicalText(directionNames[side]||side,locale)).join(t("، ",", ")):
     typeof value==="boolean"?value?t("نعم","Yes"):t("لا","No"):technicalText(directionNames[value]||value,locale);
   const supplemental=(tech,system)=>{
     const pairs=[];
-    if (system?.tags.includes("sliding")&&Number(tech.leaves)>=2) {
+    if (tech.sided_locks===true||tech.lock_right||tech.lock_left||system?.tags.includes("sliding")&&Number(tech.leaves)>=2) {
       const positions=[["lock_right","يمين","Right lock"],["lock_left","شمال","Left lock"],
         ...(Number(tech.leaves)>2?[["central_lock_handle","وسط","Centre lock"]]:[])];
       const combined=positions.map(([key,ar,en])=>{
@@ -218,28 +228,62 @@ function groupedWork(db,items,locale,drawingSets) {
     }
     return pairs;
   };
-  return groups.sort((a,b)=>a.index-b.index).map(({spec,items,drawings},groupIndex)=>{
-    items.sort((a,b)=>a.index-b.index);
+  function describe(spec) {
+    const fields=new Map();
+    function collect(category,system,tech,prefix=''){
+      const add=(key,label,value)=>{
+        const name=prefix+key;
+        fields.set(name,{key:name,label:prefix?t("مدمج · ","Integrated · ")+label:label,value,identity:JSON.stringify(stable(value))});
+      };
+      if(tech.hd_selection){
+        const {name,materials}=tech.hd_selection;
+        add('hd_sheet',t('ورقة هندسة','HD worksheet'),name);
+        for(const [key,ar,en] of [['frame','الحلق','Frame'],['leaf','الضلفة','Leaf'],['fixed','الثابت','Fixed panel']]){
+          const m=materials?.[key];if(m)add('hd_'+key,t(ar,en),[m.code,m.name].filter(Boolean).join(' · '));
+        }
+      }
+      for(const field of fieldsFor(category,system,tech,true)){
+        const k=field.key;
+        if(k==='trim_size_cm'||k==='trim_type')continue;
+        if(!populated(tech[k],k)||(!prefix&&dimensionFields.has(k))||internalFields.has(k)||locks.has(k))continue;
+        if(k==='perimeter'){
+          const sides=perimeterDescription(tech.perimeter,locale);
+          const size=populated(tech.trim_size_cm)?String(tech.trim_size_cm)+t("سم"," cm"):"";
+          const trim=tech.perimeter?.length?[size,text(tech.trim_type)].filter(Boolean).join(" "):"";
+          const full=directions.every(side=>tech.perimeter?.includes(side));
+          add(k,t("البرور","Perimeter trims"),trim?(full?trim:trim+" · "+sides):sides);
+          continue;
+        }
+        const value=k==='coating_direction'
+          ?text(({Inside:'للداخل',Outside:'للخارج'})[tech[k]]||tech[k]):text(tech[k]);
+        add(k,field[locale],value);
+      }
+      for(const [label,value] of supplemental(tech,system))add('extra:'+label,label,value);
+    }
     const tech=spec.technical;
-    const system=configuration(db,spec.category,spec.system);
+    collect(spec.category,systemFor(spec),tech);
+    if(tech.integrated?.system){
+      const integrated=systemFor(tech.integrated);
+      collect(tech.integrated.category,integrated,tech.integrated.spec,'integrated:');
+    }
+    return fields;
+  }
+  const groups=workLayout.openingGroups(items,describe);
+  return groups.map(({spec,items,common,variable},groupIndex)=>{
+    const drawings=[];
+    for(const item of items)for(const drawing of drawingSets[item.index]||[])
+      if(!drawings.some(stored=>stored.name===drawing.name&&Buffer.from(stored.content).equals(Buffer.from(drawing.content))))drawings.push(drawing);
+    const tech=spec.technical;
+    const system=systemFor(spec);
     const pairs=[
       [t("نوع العمل","Work type"),categories.get(spec.category)?.[locale]],
       [t("النظام","System"),locale==="ar"&&spec.system_label?.ar===spec.system_label?.en?system?.ar:localized(spec.system_label,locale)],
-      ...fieldsFor(spec.category,system,tech,true).filter(({key})=>populated(tech[key],key)&&!dimensionFields.has(key)&&!internalFields.has(key)&&!locks.has(key))
-        .map((field)=>{
-          const specified=items.filter((item)=>populated(item.reportTechnical[field.key],field.key));
-          return [field[locale],field.key==="perimeter"?perimeterDescription(tech[field.key],locale):field.key==="coating_direction"?text(({Inside:"للداخل",Outside:"للخارج"})[tech[field.key]]||tech[field.key]):text(tech[field.key]),
-            specified.length&&specified.length<items.length?t("محدد للفتحات ","Specified for openings ")+
-              specified.map(({specification})=>openingDescription(specification)).join(", "):null];
-        }),
     ];
-    pairs.push(...supplemental(tech,system));
-    const integrated=tech.integrated?.system?configuration(db,tech.integrated.category,tech.integrated.system):null;
-    if (integrated) pairs.push([t("وحدة الفتح المدمجة","Integrated opening"),integrated[locale]],
-      ...fieldsFor(tech.integrated.category,integrated,tech.integrated.spec,true).filter(({key})=>populated(tech.integrated.spec[key],key)&&!internalFields.has(key)&&!locks.has(key))
-        .map((field)=>[field[locale],field.key==="perimeter"?perimeterDescription(tech.integrated.spec[field.key],locale):text(tech.integrated.spec[field.key])]),...supplemental(tech.integrated.spec,integrated));
-    const size=(value)=>value==null?"":value;
-    const hasLocation=items.some(({specification})=>["building","floor","room"].some((key)=>specification.technical[key]));
+    if(tech.integrated?.system)pairs.push([t('وحدة الفتح المدمجة','Integrated opening'),systemFor(tech.integrated)[locale]]);
+    pairs.push(...common);
+    const hasBuilding=items.some(({specification})=>layout.building(specification));
+    const hasLocation=items.some(({specification})=>layout.location(specification));
+    const column=variable&&!layout.inline;
     const hasTag=items.some(({specification})=>specification.technical.tag);
     const hasWidth=items.some(({specification})=>specification.technical.width_mm!=null);
     const hasHeight=items.some(({specification})=>specification.technical.height_mm!=null);
@@ -255,9 +299,16 @@ function groupedWork(db,items,locale,drawingSets) {
     const measures=items.map((item)=>{
       const data=item.specification.technical;
       const net=item.specification.manufacturing_dimensions;
-      return row([openingDescription(item.specification),...(hasTag?[data.tag]:[]),...(hasLocation?[[data.building,data.floor,data.room].filter(Boolean).join(" / ")]:[]),
+      const difference=variable?item.fields.get(variable.key)?.value??'—':null;
+      let description=openingDescription(item.specification);
+      if(variable&&layout.inline){
+        const detail=difference?.[dimensionMarker]?difference.values.join(' × ')+difference.suffix:difference;
+        description+='\n'+variable.label+': '+detail;
+      }
+      return row([description,...(hasTag?[data.tag]:[]),...(hasBuilding?[layout.building(item.specification)]:[]),
+        ...(hasLocation?[layout.location(item.specification)]:[]),...(column?[difference]:[]),
         item.quantity,...(hasWidth?[size(data.width_mm)]:[]),...(hasHeight?[size(data.height_mm)]:[]),...(hasDepth?[size(data.depth_mm)]:[]),
-        ...measuredParts.map(key=>text(data[key])),...(hasDrawing?[data.drawing_ref]:[]),...(hasDeductions?[changedDimensions(item)?dimensionPair([net.width,net.height],locale):""]:[])]);
+        ...measuredParts.map(key=>key.endsWith('_mm')?size(data[key]):text(data[key])),...(hasDrawing?[data.drawing_ref]:[]),...(hasDeductions?[changedDimensions(item)?dimensionPair([size(net.width),size(net.height)],locale):""]:[])]);
     }).join("");
     const imageHtml=drawings.length?'<div class="drawings">'+drawings.map(({name,mime,content})=>mime==="application/pdf"
       ?"<p>"+escape(t("رسم مرفق بنهاية الملف","Drawing appended to the PDF"))+" · "+escape(name)+"</p>"
@@ -265,9 +316,9 @@ function groupedWork(db,items,locale,drawingSets) {
         '"><figcaption>'+escape(name)+"</figcaption></figure>").join("")+"</div>":"";
     return '<section class="work-group"><p class="item-number">'+escape(t(`البند ${groupIndex+1} من ${groups.length}`,`Item ${groupIndex+1} of ${groups.length}`))+
       '</p><h3>'+escape(items.every(item=>item.specification.commercial.description===spec.commercial.description)?spec.commercial.description:system?.[locale]||categories.get(spec.category)?.[locale])+'</h3><table class="measurements"><thead>'+
-      row([t("وصف الفتحة","Opening description"),...(hasTag?[t('رقم الفتحة','Opening tag')]:[]),...(hasLocation?[t("الموقع","Location")]:[]),t("العدد","Count"),...(hasWidth?[t("العرض مم","Width mm")]:[]),...(hasHeight?[t("الارتفاع مم","Height mm")]:[]),
-        ...(hasDepth?[t("العمق مم","Depth mm")]:[]),...measuredParts.map(key=>fieldsFor(spec.category,system,{...tech,panel_measurement_basis:key.startsWith('leaf_')?'Operable leaf':'Fixed panel'},true).find(field=>field.key===key)?.[locale]||key),...(hasDrawing?[t("مرجع الرسم","Drawing reference")]:[]),
-        ...(hasDeductions?[t("مقاس التصنيع بعد التخصيم مم","Manufacturing after deduction mm")]:[])],"th")+
+      row([t("وصف الفتحة","Opening description"),...(hasTag?[t('رقم الفتحة','Opening tag')]:[]),...(hasBuilding?[t('المبنى / القطاع','Building / sector')]:[]),...(hasLocation?[t("الموقع","Location")]:[]),...(column?[variable.label]:[]),t("العدد","Count"),...(hasWidth?[title(t("العرض مم","Width mm"))]:[]),...(hasHeight?[title(t("الارتفاع مم","Height mm"))]:[]),
+        ...(hasDepth?[title(t("العمق مم","Depth mm"))]:[]),...measuredParts.map(key=>title(fieldsFor(spec.category,system,{...tech,panel_measurement_basis:key.startsWith('leaf_')?'Operable leaf':'Fixed panel'},true) .find(field=>field.key===key)?.[locale]||key)),...(hasDrawing?[t("مرجع الرسم","Drawing reference")]:[]),
+        ...(hasDeductions?[title(t("مقاس التصنيع بعد التخصيم مم","Manufacturing after deduction mm"))]:[])],"th")+
       "</thead><tbody>"+measures+'</tbody></table>'+(groups.length>1?groupSubtotal(items,locale):'')+'<div class="shared-specifications">'+grid(pairs)+"</div>"+imageHtml+"</section>";
   }).join("");
 }
@@ -332,26 +383,30 @@ function factoryInstructions(order,locale){
   return entries.length?'<section>'+grid(entries)+'</section>':'';
 }
 
-function loadingBlock(order,locale) {
+function loadingBlock(order,locale,unit) {
+  const {title,size}=require('./lengths.cjs').lengths(unit,locale);
   const t=(ar,en)=>label(ar,en,locale);
   const details=new Map(order.items.map((item)=>[item.id,item.specification]));
   const priority={frames:0,sliding:1,hinged:2,fixed:3,other:4,items:5,screens:6,sliding_blades:7};
-  const groups=specificationGroups(order.items);
+  const parts=(order.parts||order.balances).filter(part=>!part.part_id?.startsWith('extra:'));
+  const groups=specificationGroups(order.items.filter(item=>parts.some(part=>part.order_item_id===item.id)));
   const tables=groups.map((group,groupIndex)=>{
-  const hasSize=!factory(order)||group.items.some(item=>item.specification.technical.width_mm||item.specification.technical.height_mm);
-  const ordered=group.items.flatMap(item=>order.balances.filter(entry=>entry.order_item_id===item.id).sort((a,b)=>(priority[a.kind]??5)-(priority[b.kind]??5)));
+  const hasSize=group.items.some(item=>item.specification.technical.width_mm||item.specification.technical.height_mm);
+  const ordered=group.items.flatMap(item=>parts.filter(entry=>entry.order_item_id===item.id).sort((a,b)=>(a.assembled?-1:priority[a.kind]??5)-(b.assembled?-1:priority[b.kind]??5)));
   let last=null,band=-1;
   const rows=ordered.map((entry)=>{
     const begin=last!==entry.order_item_id;if(begin){last=entry.order_item_id;band++;}
     const spec=details.get(entry.order_item_id);
     const tech=spec.technical;
-    const values=[openingDescription(spec)+(tech.tag?' · '+tech.tag:''),...(hasSize?[dimensionPair([tech.width_mm??"—",tech.height_mm??"—"],locale)]:[]),t(...panelLabels[entry.kind]),
-      entry.required,entry.loaded,"","",entry.remaining,""];
+    const component=(entry.component_label?t(...entry.component_label):entry.label||t(...(panelLabels[entry.kind]||['إضافات','Additions'])))+(entry.label&&!entry.assembled&&entry.component_label?' · '+entry.label:'');
+    const lengths=entry.length_mm?title(t('طول القطعة مم: ','Piece length mm: '))+size(entry.length_mm):[entry.right_length_mm?title(t('يمين مم: ','Right mm: '))+size(entry.right_length_mm):'',entry.left_length_mm?title(t('شمال مم: ','Left mm: '))+size(entry.left_length_mm):''].filter(Boolean).join(' / ');
+    const values=[openingDescription(spec)+(tech.tag?' · '+tech.tag:''),...(hasSize?[dimensionPair([size(tech.width_mm??"—"),size(tech.height_mm??"—")],locale)]:[]),component+(lengths?'\n'+lengths:''),
+      entry.required+' '+unitName(unitKey(entry.unit||'Pcs'),locale),entry.loaded,"","",entry.remaining,[entry.notes,entry.shared?t('مشترك بين الفتحات','Shared across shutters'):''].filter(Boolean).join('\n')];
     return (begin?(band?'</tbody>':'')+`<tbody class="opening-band-${band%2}" data-opening="${entry.order_item_id}">`:'')+
       "<tr>"+values.map((value,index)=>'<td'+(index>=(hasSize?3:2)&&index<(hasSize?8:7)?' class="number"':"")+'>'+valueHtml(value)+"</td>").join("")+"</tr>";
   }).join("");
-  return '<h3>'+escape(t(`المجموعة ${groupIndex+1} من ${groups.length}`,`Group ${groupIndex+1} of ${groups.length}`))+'</h3>'+
-    '<table class="loading-sheet"><colgroup>'+(hasSize?[22,14,15,8,9,8,8,9,7]:[36,15,8,9,8,8,9,7]).map(width=>'<col style="width:'+width+'%">').join('')+'</colgroup><thead>'+row([t("وصف الفتحة","Opening description"),...(hasSize?[t("المقاس مم","Size mm")]:[]),t("المكون","Component"),t("المطلوب","Required"),
+  return (groups.length>1?'<h3>'+escape(t(`${groupIndex+1} من ${groups.length}`,`${groupIndex+1} of ${groups.length}`))+'</h3>':'')+
+    '<table class="loading-sheet"><colgroup>'+(hasSize?[22,14,15,8,9,8,8,9,7]:[36,15,8,9,8,8,9,7]).map(width=>'<col style="width:'+width+'%">').join('')+'</colgroup><thead>'+row([t("وصف الفتحة","Opening description"),...(hasSize?[title(t("المقاس مم","Size mm"))]:[]),t("المكون","Component"),t("المطلوب","Required"),
       t("المحمل سابقًا","Previous"),t("الحالي","This load"),t("التراكمي","To date"),t("المتبقي","Remaining"),t("ملاحظات / تاريخ","Notes / date")],"th")+
     "</thead>"+rows+(ordered.length?'</tbody>':'')+"</table>"+(groups.length>1?groupSubtotal(group.items,locale):'');
   }).join('');
@@ -359,8 +414,8 @@ function loadingBlock(order,locale) {
   const leaves=order.balances.filter(({kind})=>["sliding","hinged","other"].includes(kind)).reduce((sum,entry)=>sum+entry.required,0);
   const screens=order.balances.filter(({kind})=>kind==="screens").reduce((sum,entry)=>sum+entry.required,0);
   return '<section class="loading">'+
-    '<p>'+escape(t("إجمالي الحلوق","Total frames"))+' '+frames+' · '+escape(t("إجمالي الضلف","Total leaves"))+' '+leaves+
-    (screens?' · '+escape(t("إجمالي ضلف السلك","Total flyscreen leaves"))+' '+screens:'')+'</p>'+
+    ((frames||leaves||screens)?'<p>'+escape(t("إجمالي الحلوق","Total frames"))+' '+frames+' · '+escape(t("إجمالي الضلف","Total leaves"))+' '+leaves+
+    (screens?' · '+escape(t("إجمالي ضلف السلك","Total flyscreen leaves"))+' '+screens:'')+'</p>':'')+
     tables+"</section>"+loadingExtras(order,locale);
 }
 
@@ -369,18 +424,31 @@ function loadingExtras(order,locale){
   if(!settings?.enabled||!settings.rows?.length)return '';
   const t=(ar,en)=>label(ar,en,locale);
   return '<section class="loading-extras"><h3>'+escape(t('بنود تحميل إضافية','Additional loading items'))+'</h3><table><thead>'+row([
-    t('الفتحة','Opening'),t('البيان','Description'),t('الوحدة','Unit'),t('الكمية','Quantity')],'th')+'</thead><tbody>'+settings.rows.map(entry=>{
+    t('الفتحة','Opening'),t('البيان','Description'),t('الوحدة','Unit'),t('الكمية','Quantity'),t('ملاحظات','Notes')],'th')+'</thead><tbody>'+settings.rows.map(entry=>{
       const item=order.items.find(item=>item.id===Number(entry.order_item_id));
-      return row([item?openingDescription(item.specification):t('عام للأمر','General'),entry.label,unitName(unitKey(entry.unit),locale),entry.quantity*(entry.per_opening&&item?item.quantity:1)]);
+      return row([item?openingDescription(item.specification):t('عام للأمر','General'),entry.label,unitName(unitKey(entry.unit),locale),entry.quantity*(entry.per_opening&&item?item.quantity:1),entry.notes||'']);
     }).join('')+'</tbody></table></section>';
+}
+
+function shutterAccessoriesBlock(order,locale,unit){
+  const {title,size}=require('./lengths.cjs').lengths(unit,locale);
+ const activeIds=new Set(order.items.map(item=>item.id));
+ const links=require('./shutter-accessories.cjs').groups(require('./shutter-accessories.cjs').links(order)).filter(link=>activeIds.has(link.source_id)||link.target_ids.some(id=>activeIds.has(id)));
+ const accessories=order.items.filter(item=>item.specification.category==='accessories');if(!links.length&&!accessories.length)return '';
+ for(const item of accessories){const assigned=links.filter(link=>link.source_id===item.id).reduce((sum,link)=>sum+link.quantity,0);if(item.quantity>assigned+1e-8)links.push({source_id:item.id,target_ids:[],quantity:item.quantity-assigned,placement:'site'});}
+ const t=(ar,en)=>label(ar,en,locale),items=new Map([...(order.report_source_items||[]),...order.items].map(item=>[item.id,item]));
+ return '<section class="loading"><h3>'+escape(t('الإكسسوارات والتجهيز','Accessories and preparation'))+'</h3><table><thead>'+row([t('البند المرتبط','Related item'),t('الإكسسوار / كود المورد','Accessory / supplier code'),t('الكمية','Quantity'),t('الوحدة','Unit'),t('مكان التجهيز','Preparation')],'th')+'</thead><tbody>'+links.map(link=>{
+  const source=items.get(link.source_id),technical=source?.specification.technical||{},parents=link.target_ids.map(id=>items.get(id)).filter(Boolean);
+  return row([parents.length?parents.map(item=>[item.specification.technical.tag,openingDescription(item.specification)].filter(Boolean).join(' · ')).join('\n'):t('عام للأمر','General order item'),[source?openingDescription(source.specification):'',technical.supplier_code,technical.accessory_spec,link.piece_count?link.piece_count+' '+t('قطعة','pieces'):'',link.length_mm?title(t('طول القطعة مم: ','Piece length mm: '))+size(link.length_mm):''].filter(Boolean).join('\n'),link.quantity,unitName(unitKey(technical.accessory_unit||source?.specification.commercial.unit||'Pcs'),locale),link.placement==='assembly'?t('داخل الوحدة المجمعة','Fitted inside assembly'):t('منفصل للتركيب بالموقع','Loose for site installation')]);
+ }).join('')+'</tbody></table></section>';
 }
 
 function loadingTransportBlock(order,locale){
   const transport=order.loading_transport||{};
   return '<section class="loading-transport"><dl>'+[
-    [label('رقم السيارة','Vehicle license plate',locale),transport.vehicle_plate],
+    [label('رقم السيارة','Vehicle license plate',locale),require('../transport-display.cjs').plateLabel(transport)],
     [label('اسم السائق','Driver name',locale),transport.driver_name],
-  ].map(([name,value])=>'<div><dt>'+escape(name)+'</dt><dd><bdi dir="auto">'+escape(value||'')+'</bdi></dd></div>').join('')+'</dl></section>';
+  ].map(([name,value])=>'<div><dt>'+escape(name)+'</dt><dd><bdi dir="'+(locale==='ar'?'rtl':'ltr')+'">'+escape(value||'')+'</bdi></dd></div>').join('')+'</dl></section>';
 }
 
 function orderSummary(order,locale){
@@ -394,10 +462,10 @@ function orderSummary(order,locale){
 
 function approvalReport(db,order,locale) {
   const t=(ar,en)=>label(ar,en,locale),stages={measurement:['المقاسات','Measurements'],profile:['القطاعات','Profiles'],glass:['الزجاج','Glass'],accessories:['الإكسسوارات','Accessories'],finish:['التشطيب','Finish'],details:['التفاصيل','Details'],drawing:['الرسومات','Drawings'],manufacturing:['التصنيع','Manufacturing'],pre_shipment:['الشحن','Shipment']};
-  const matrix=order.items.map(item=>row([item.specification.technical.tag||'',openingDescription(item.specification),...order.stage_approvals.map(stage=>{const approved=stage.items.find(row=>row.id===item.id);return approved?.approved&&!approved.stale?'✓':'';})])).join('');
+  const matrix=order.items.map(item=>row([item.specification.technical.tag||'',openingDescription(item.specification),...order.stage_approvals.map(stage=>{const approved=stage.items.find(row=>row.id===item.id);return approved?.applicable===false?t('لا ينطبق','N/A'):approved?.approved&&!approved.stale?'✓':'';})])).join('');
   const widths=order.stage_approvals.map(stage=>Math.max(7,...t(...stages[stage.stage]).split(/\s+/).map(word=>word.length+1))),totalWidth=widths.reduce((sum,n)=>sum+n,0);
   const blocks=order.stage_approvals.map(stage=>'<div><strong>'+escape(t(...stages[stage.stage]))+'</strong><div class="approval-sign-line"></div>'+(stage.people||[]).map(person=>'<bdi>'+escape(person.name)+'</bdi>'+(person.title?'<small>'+escape(person.title)+'</small>':'')+(person.date?'<small dir="ltr">'+escape(String(person.date).slice(0,10))+'</small>':'')).join('')+'</div>').join('');
-  return '<style>@page{size:A4 landscape}.approval-matrix{table-layout:fixed;font-size:8pt}.approval-matrix th,.approval-matrix td{text-align:center;padding:4px}.approval-matrix td{overflow-wrap:anywhere}.approval-matrix th{overflow-wrap:normal;word-break:normal;hyphens:none}.approval-matrix th:nth-child(2),.approval-matrix td:nth-child(2){text-align:start}.approval-signatures{display:flex;flex-wrap:wrap;gap:20px 24px;break-inside:avoid;margin-top:22px}.approval-signatures>div{flex:1 1 calc((100% - 96px)/5);min-width:150px;text-align:center;break-inside:avoid}.approval-signatures small{display:block}.approval-sign-line{border-bottom:1px solid #789;margin:20px 0 5px}</style><section class="loading"><table class="approval-matrix"><colgroup><col style="width:6%"><col style="width:23%">'+widths.map(width=>'<col style="width:'+(width/totalWidth*71)+'%">').join('')+'</colgroup><thead>'+stageHeader(['Tag',t('البيان','Description'),...order.stage_approvals.map(stage=>t(...stages[stage.stage]))])+'</thead><tbody>'+matrix+'</tbody></table></section><div class="approval-signatures">'+blocks+'</div>';
+  return '<style>@page{size:A4 landscape}.approval-matrix{table-layout:fixed;font-size:8pt}.approval-matrix th,.approval-matrix td{text-align:center;padding:4px}.approval-matrix td{overflow-wrap:anywhere}.approval-matrix th{overflow-wrap:normal;word-break:normal;hyphens:none}.approval-matrix th:nth-child(2),.approval-matrix td:nth-child(2){text-align:start}.approval-signatures{display:flex;flex-wrap:wrap;gap:20px 24px;break-inside:avoid;margin-top:22px}.approval-signatures>div{flex:0 1 auto;width:max-content;max-width:100%;min-width:0;text-align:center;break-inside:avoid}.approval-signatures small{display:block}.approval-sign-line{border-bottom:1px solid #789;margin:20px 0 5px}</style><section class="loading"><table class="approval-matrix"><colgroup><col style="width:6%"><col style="width:23%">'+widths.map(width=>'<col style="width:'+(width/totalWidth*71)+'%">').join('')+'</colgroup><thead>'+stageHeader(['Tag',t('البيان','Description'),...order.stage_approvals.map(stage=>t(...stages[stage.stage]))])+'</thead><tbody>'+matrix+'</tbody></table></section><div class="approval-signatures">'+blocks+'</div>';
 }
 
 function reportFilename(customer,order,options) {
@@ -408,19 +476,20 @@ function reportFilename(customer,order,options) {
   return safe(customer.display_name||customer.name)+" - "+safe(["loading","delivery"].includes(options.kind)?order.loading_reference||order.reference:order.reference)+" - "+stage+".pdf";
 }
 
-function report(db,state,rawOrder,options,branding) {
+function report(db,state,rawOrder,options,branding,details) {
   const locale=options.locale==="ar"?"ar":"en";
   const t=(ar,en)=>label(ar,en,locale);
   const project=getProject(db,state.project_id);
   const customer=getCustomer(db,project.customer_id);
-  const order=orderDetails(db,rawOrder);
+  const order={...(details||orderDetails(db,rawOrder))};
   if(options.kind==='loading'&&rawOrder.loading_reference){
     order.loading_reference=rawOrder.loading_reference;
     order.loading_transport=db.get('SELECT * FROM ops_loading_orders WHERE order_id=? AND reference=?',[order.id,rawOrder.loading_reference]);
+    if(order.loading_transport)order.loading_transport={...order.loading_transport,...require('../certificate-access.cjs').parse(order.loading_transport.transport_data,{})};
     if(rawOrder.loading_after_load_id!=null)order.balances=require('./production.cjs').loadingBalances(db,order.id,rawOrder.loading_after_load_id);
   }
   if (onSite(order)) {
-    const body=projectBlock(db,project,customer,state,order,locale,branding)+maintenanceBlock(order,locale)+groupedWork(db,order.items.filter(item=>item.specification.category==='maintenance'),locale,order.items.map(()=>[]))+
+    const body=projectBlock(db,project,customer,state,order,locale,branding)+maintenanceBlock(order,locale)+groupedWork(db,order.items.filter(item=>item.specification.category==='maintenance'),locale,order.items.map(()=>[]),options.summary_unit)+
       signatures(db,project.id,order,"maintenance",locale);
     return {html:wrap({locale,branding,title:t("تقرير الصيانة","Maintenance Report"),color:"#7992a3",body}),pdfDrawings:[]};
   }
@@ -431,11 +500,19 @@ function report(db,state,rawOrder,options,branding) {
     fail(409,"Approve the manufacturing stage before generating this order",{approval_required:true});
   const classification="";
   const title=approvals?t("حالة الاعتمادات","Approval Status"):loading?t("أمر تحميل","Loading Order")+" "+(order.loading_reference||order.reference):
-    factory(order)?(approved?t("أمر صيانة بالمصنع","Factory Maintenance Order"):t("طلب خامات صيانة","Maintenance Material Requisition")):approved?t("أمر تصنيع","Manufacturing Order"):t("طلب توريد الخامات","Material Requisition");
+    order.accessories_only?t('أمر توريد وتركيب إكسسوارات','Accessory Supply and Installation Order'):factory(order)?(approved?t("أمر صيانة بالمصنع","Factory Maintenance Order"):t("طلب خامات صيانة","Maintenance Material Requisition")):approved?t("أمر تصنيع","Manufacturing Order"):t("طلب توريد الخامات","Material Requisition");
+  const originalItems=order.items;order.report_source_items=originalItems;
+  const split=!loading&&!approvals?require('./shipped-items.cjs').partition(order):{active:order.items,shipped:[]};
+  if(!loading&&!approvals)order.items=split.active;
   const drawingSets=!loading && !approvals && options.drawings===true ? order.items.map((item)=>eligibleDrawings(db,item)) : [];
-  const body=projectBlock(db,project,customer,state,order,locale,branding)+(!loading&&!approvals?factoryInstructions(order,locale):'')+(approvals?approvalReport(db,order,locale):loading?loadingBlock(order,locale):
-    groupedWork(db,order.items,locale,drawingSets))+(!approvals?orderSummary(order,locale):'')+(loading?loadingTransportBlock(order,locale):'')+
+  const settings=workLayout.settings(rawOrder,options);
+  const shippedMode=settings.shipped_items;
+  const layout=loading||approvals?null:workLayout.layout(shippedMode==='append'?originalItems:order.items,state.details.building,settings);
+  const body=projectBlock(db,project,customer,state,{...order,items:originalItems},locale,branding,layout)+(!loading&&!approvals?factoryInstructions(order,locale):'')+(approvals?approvalReport(db,order,locale):loading?loadingBlock(order,locale,options.summary_unit):
+    groupedWork(db,order.items.filter(item=>item.specification.category!=='accessories'),locale,drawingSets.filter((_,index)=>order.items[index].specification.category!=='accessories'),options.summary_unit,layout)+shutterAccessoriesBlock(order,locale,options.summary_unit))+(!approvals?orderSummary(order,locale):'')+(loading?loadingTransportBlock(order,locale):'')+
     (approvals?'':signatures(db,project.id,order,loading?"loading":"manufacturing",locale,options.people));
+  const shippedAppendix=split.shipped.length&&shippedMode==='append'?'<div class="shipped-appendix"><h2>'+escape(t('تم التوريد','Shipped'))+'</h2>'+groupedWork(db,split.shipped.filter(item=>item.specification.category!=='accessories'),locale,[],options.summary_unit,layout)+shutterAccessoriesBlock({...order,items:split.shipped},locale,options.summary_unit)+orderSummary({...order,items:split.shipped},locale)+'</div>':'';
+  const shippedStyle='<style>.shipped-appendix{break-before:page;position:relative;background:#f0f2f3;color:#687680}.shipped-appendix:before{content:"'+t('تم التوريد','Shipped')+'";position:absolute;inset:35% 0 auto;text-align:center;font-size:56pt;opacity:.18;transform:rotate(-25deg);pointer-events:none}.shipped-appendix section{background:transparent}</style>';
   const measured=order.stage_approvals.find(({stage})=>stage==="measurement");
   const approvedMeasurements=measured?.items.filter(({approved})=>approved).length||0;
   const measurementState=measured?.approved?"approved":approvedMeasurements?"partial":"unapproved";
@@ -443,11 +520,11 @@ function report(db,state,rawOrder,options,branding) {
     unapproved:["مقاسات غير معتمدة","MEASUREMENTS UNAPPROVED"]};
   const watermark=!loading&&!approvals&&options.measurement_watermark===true?t(...measurementLabels[measurementState]):"";
   return {html:wrap({locale,branding,title,classification,watermark,watermarkColor:{approved:"#36864a",partial:"#ac7b20",unapproved:"#b84949"}[measurementState],
-    color:loading?"#7992a3":approved?"#90bc94":"#d5a1a1",body}),
+    color:loading?"#7992a3":approved?"#90bc94":"#d5a1a1",body:body+shippedStyle+shippedAppendix}),
     pdfDrawings:drawingSets.flat().filter(({mime})=>mime==="application/pdf")};
 }
 
-function snapshotReport(db,state,order,locale,branding){const t=(ar,en)=>locale==='ar'?ar:en,approved=order.stage_approvals?.find(stage=>stage.stage==='manufacturing')?.approved,project=getProject(db,state.project_id),customer=getCustomer(db,project.customer_id),drawingSets=order.items.map(item=>eligibleDrawings(db,item));const body=projectBlock(db,project,customer,state,order,locale,branding)+groupedWork(db,order.items,locale,drawingSets)+orderSummary(order,locale)+signatures(db,project.id,order,'manufacturing',locale);return {html:wrap({locale,branding,title:t('أمر تشغيل — إصدار سابق','Work Order — previous version')+' '+order.reference,color:approved?'#90bc94':'#d5a1a1',body}),pdfDrawings:drawingSets.flat().filter(drawing=>drawing.mime==='application/pdf')};}
+function snapshotReport(db,state,order,locale,branding){const t=(ar,en)=>locale==='ar'?ar:en,approved=order.stage_approvals?.find(stage=>stage.stage==='manufacturing')?.approved,project=getProject(db,state.project_id),customer=getCustomer(db,project.customer_id),drawingSets=order.items.map(item=>eligibleDrawings(db,item));const layout=workLayout.layout(order.items,state.details.building,workLayout.settings(order));const body=projectBlock(db,project,customer,state,order,locale,branding,layout)+groupedWork(db,order.items,locale,drawingSets,undefined,layout)+orderSummary(order,locale)+signatures(db,project.id,order,'manufacturing',locale);return {html:wrap({locale,branding,title:t('أمر تشغيل — إصدار سابق','Work Order — previous version')+' '+order.reference,color:approved?'#90bc94':'#d5a1a1',body}),pdfDrawings:drawingSets.flat().filter(drawing=>drawing.mime==='application/pdf')};}
 
 async function appendDrawings(buffer,drawings) {
   if (!drawings.length) return buffer;

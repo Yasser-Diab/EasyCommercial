@@ -16,7 +16,7 @@ function orderQuantities(order){
   for(const item of order.items||[]){
     const ordered=Number(item.quantity),spec=item.specification||{},technical=spec.technical||{},commercial=spec.commercial||{};
     if(!Number.isFinite(ordered)||ordered<0)continue;
-    count+=ordered;
+    if(spec.category!=='accessories')count+=ordered;
     const sourceCount=Number(technical.quantity),sourceQuantity=commercial.quantity==null||commercial.quantity===''?null:Number(commercial.quantity);
     const unit=unitKey(commercial.unit||commercial.unit_code);
     if(!unit||sourceQuantity==null||!Number.isFinite(sourceQuantity)||!Number.isFinite(sourceCount)||sourceCount<=0)continue;

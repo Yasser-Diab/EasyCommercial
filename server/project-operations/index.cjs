@@ -16,8 +16,15 @@ const {report,appendDrawings,reportFilename} = require("./reports.cjs");
 const {awardReference}=require("./references.cjs");
 
 function initializeOperations(db) {
+  require("./shipment-signatures.cjs").initialize(db);
   require("../document-edit-window.cjs").initialize(db);
+  require("../fabrication/index.cjs").initialize(db);
+  require("../integrations/hendasa/index.cjs").initialize(db);
+  require("../fabrication/scans.cjs").initialize(db);
   db.exec(fs.readFileSync(path.join(__dirname,"schema.sql"),"utf8"));
+  require('./installation-report.cjs').initialize(db);
+  require('./order-batches.cjs').initialize(db);
+  require('./allowance-deletion.cjs').initialize(db);
   db.transaction(()=>{
     const addColumn=(table,column,definition)=>{
       if (!db.all(`PRAGMA table_info(${table})`).some(({name})=>name===column))
@@ -44,6 +51,7 @@ function initializeOperations(db) {
     addColumn("ops_orders","service_data","TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(service_data))");
     addColumn("ops_orders","loading_settings","TEXT NOT NULL DEFAULT '{\"enabled\":false,\"rows\":[]}' CHECK(json_valid(loading_settings))");
     addColumn("ops_orders","loading_settings_version","INTEGER NOT NULL DEFAULT 0");
+    addColumn("ops_orders","output_settings","TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(output_settings))");
     addColumn("ops_loading_orders","vehicle_plate","TEXT NOT NULL DEFAULT ''");
     addColumn("ops_loading_orders","driver_name","TEXT NOT NULL DEFAULT ''");
     addColumn("ops_loading_orders","version","INTEGER NOT NULL DEFAULT 0");
@@ -85,6 +93,8 @@ function initializeOperations(db) {
     require('./manual-shipments.cjs').initialize(db);
     require('../inspections/index.cjs').initialize(db);
     require('./references.cjs').migrateLoadingReferences(db);
+    require('../company-library.cjs').initialize(db);
+    require('../material-library.cjs').initialize(db);
   });
 }
 
@@ -134,6 +144,7 @@ function saveSystem(db,body,actor) {
 
 function registerOperations(app,db,{branding,allocateDocument,renderPdf}) {
   const router=express.Router();
+  router.use(require('../document-edit-window.cjs').sessionPolicy(db));
   require('../inspections/index.cjs').register(router,db,{branding,renderPdf});
   function endpoint(method,route,capability,handler,write=false) {
     router[method](route,async(req,res)=>{
@@ -152,6 +163,10 @@ function registerOperations(app,db,{branding,allocateDocument,renderPdf}) {
   const order=(req,id)=>production.order(db,id,idOf(req.params.orderId));
   const change=(req,id)=>core.getChange(db,id,idOf(req.params.changeId));
   const base="/projects/:projectId";
+  endpoint('delete',base+'/orders/:orderId','ops_edit',(req,access,id)=>require('./allowance-deletion.cjs').order(db,access,order(req,id),req.body||{}),true);
+  require("../fabrication/index.cjs").register({db,get,endpoint,base,order,branding,renderPdf});
+  require('../integrations/hendasa/index.cjs').register({db,get,post,endpoint,base,order});
+  require('../fabrication/scans.cjs').register({db,get,post,base,order});
   get('/loading-options',(req,access)=>loadingOrders.options(db,access,req.query));
   get('/loading-orders',(req,access)=>loadingOrders.list(db,access,req.query));
   get('/loading-work-options',(req,access)=>require('./manual-shipments.cjs').workOptions(db,access,null,req.query.work_order_id,req.query.project_id));
@@ -161,23 +176,37 @@ function registerOperations(app,db,{branding,allocateDocument,renderPdf}) {
   get('/loading-orders/:loadingId',(req,access)=>loadingOrders.get(db,access,idOf(req.params.loadingId)));
   post('/loading-orders','ops_edit',(req,access)=>loadingOrders.create(db,access,req.body));
   patch('/loading-orders/:loadingId','ops_edit',(req,access)=>loadingOrders.update(db,access,idOf(req.params.loadingId),req.body));
-  endpoint('post','/loading-orders/:loadingId/pdf','ops_export',async(req,access,_,res)=>{
+  endpoint('delete','/loading-orders/:loadingId','ops_edit',(req,access)=>require('./allowance-deletion.cjs').loading(db,access,idOf(req.params.loadingId),req.body||{}),true);
+  endpoint('post',['/loading-orders/:loadingId/pdf','/loading-orders/:loadingId/xlsx'],'ops_export',async(req,access,_,res)=>{
     let order=loadingOrders.get(db,access,idOf(req.params.loadingId));
     if(req.body.history_id){const history=db.get("SELECT before_json FROM document_edit_history WHERE kind='manual_loading' AND document_id=? AND id=?",[order.id,idOf(req.body.history_id)]);if(!history)fail(404,'Loading order revision not found');order=JSON.parse(history.before_json);}
     const html=loadingOrders.manualReport(order,req.body,branding());
-    const pdf=await renderPdf(html,{report_language:req.body.locale==='en'?'en':'ar',prepared_by:access.user.display_name||access.user.username});
     const name=reportFilename(order.customer,{reference:order.edit_window?.active_reference||order.reference,loading_reference:order.edit_window?.active_reference||order.reference},{kind:'loading',locale:req.body.locale});
+    if(req.path.endsWith('/xlsx'))return require('./card-workbook.cjs').send(res,html,req.body.locale,name);
+    const pdf=await renderPdf(html,{report_language:req.body.locale==='en'?'en':'ar',prepared_by:access.user.display_name||access.user.username});
     res.set('Cache-Control','no-store').set('Access-Control-Expose-Headers','Content-Disposition, X-Report-Page-Setup').attachment(name).type('application/pdf').send(pdf);
   });
   get('/delivery-notes',(req,access)=>require('./delivery-notes.cjs').list(db,access,req.query));
   get('/delivery-notes/:noteId',(req,access)=>require('./delivery-notes.cjs').get(db,access,req.params.noteId));
   patch('/delivery-notes/:noteId','ops_load',(req,access)=>require('./delivery-notes.cjs').save(db,access,req.params.noteId,req.body));
-  endpoint('post','/delivery-notes/:noteId/pdf','ops_export',async(req,access,_,res)=>{
+  endpoint('delete','/delivery-notes/:noteId','ops_edit',(req,access)=>require('./allowance-deletion.cjs').delivery(db,access,req.params.noteId,req.body||{}),true);
+  endpoint('post',['/delivery-notes/:noteId/pdf','/delivery-notes/:noteId/xlsx'],'ops_export',async(req,access,_,res)=>{
     const note=require('./delivery-notes.cjs').get(db,access,req.params.noteId);
-    if(note.kind==='manual'){const output=require('./manual-shipments.cjs').report(db,access,note.id,req.body,branding());const pdf=await renderPdf(output.html,{report_language:req.body.locale==='en'?'en':'ar',prepared_by:access.user.display_name||access.user.username});res.set('Cache-Control','no-store').attachment(reportFilename(output.customer,{reference:output.reference,loading_reference:output.reference},{kind:'delivery',locale:req.body.locale})).type('application/pdf').send(pdf);return;}
-    let snapshot;if(req.body.history_id){const history=db.get("SELECT before_json FROM document_edit_history WHERE kind='delivery' AND document_id=? AND id=?",[note.id,idOf(req.body.history_id)]);if(!history)fail(404,'Delivery Note revision not found');snapshot=JSON.parse(history.before_json);}
-    const output=require('./shipment-report.cjs').shipmentReport(db,core.operation(db,note.project_id),note.order,note.id,req.body.locale,branding(),snapshot);
-    const pdf=await renderPdf(output.html,{report_language:req.body.locale==='en'?'en':'ar',prepared_by:access.user.display_name||access.user.username});res.set('Cache-Control','no-store').attachment(reportFilename(output.customer,{reference:output.reference,loading_reference:output.reference},{kind:'delivery',locale:req.body.locale})).type('application/pdf').send(pdf);
+    let output;
+    if(note.kind==='manual')output=require('./manual-shipments.cjs').report(db,access,note.id,req.body,branding());
+    else {
+      let snapshot;
+      if(req.body.history_id){
+        const history=db.get("SELECT before_json FROM document_edit_history WHERE kind='delivery' AND document_id=? AND id=?",[note.id,idOf(req.body.history_id)]);
+        if(!history)fail(404,'Delivery Note revision not found');
+        snapshot=JSON.parse(history.before_json);
+      }
+      output=require('./shipment-report.cjs').shipmentReport(db,core.operation(db,note.project_id),note.order,note.id,req.body.locale,branding(),snapshot,req.body.summary_unit);
+    }
+    const name=reportFilename(output.customer,{reference:output.reference,loading_reference:output.reference},{kind:'delivery',locale:req.body.locale});
+    if(req.path.endsWith('/xlsx'))return require('./card-workbook.cjs').send(res,output.html,req.body.locale,name);
+    const pdf=await renderPdf(output.html,{report_language:req.body.locale==='en'?'en':'ar',prepared_by:access.user.display_name||access.user.username});
+    res.set('Cache-Control','no-store').set('Access-Control-Expose-Headers','Content-Disposition, X-Report-Page-Setup').attachment(name).type('application/pdf').send(pdf);
   });
   get('/signature-directory',()=>require('../signature-directory.cjs').directory(db));
   get('/approval-options',(_,access)=>({name:access.user.display_name||access.user.username,...require('../signature-directory.cjs').directory(db)}));
@@ -302,7 +331,9 @@ function registerOperations(app,db,{branding,allocateDocument,renderPdf}) {
     core.operation(db,id);
     return production.addOrder(db,id,req.body,access.user);
   });
-  get(base+"/orders/:orderId",(req,_,id)=>production.orderDetails(db,order(req,id)));
+  get(base+"/orders/:orderId",(req,access,id)=>{const current=order(req,id);require('./source-refresh.cjs').syncApprovedAdditions(db,id,access.user);require('./order-batches.cjs').syncAdditions(db,current,access.user);return production.orderDetails(db,current);});
+  post(base+'/orders/:orderId/batches','ops_release',(req,access,id)=>require('./order-batches.cjs').create(db,order(req,id),req.body,access.user));
+  patch(base+'/orders/:orderId/accessory-links','ops_edit',(req,access,id)=>require('./shutter-accessories.cjs').save(db,order(req,id),req.body,access.user));
   patch(base+"/orders/:orderId/loading-settings","ops_edit",(req,access,id)=>
     production.saveLoadingSettings(db,order(req,id),req.body,access.user));
   post(base+"/orders/:orderId/loading-transport/prepare","ops_export",(req,access,id)=>production.loadingTransport(db,order(req,id),access.user,req.body.loading_reference));
@@ -317,6 +348,8 @@ function registerOperations(app,db,{branding,allocateDocument,renderPdf}) {
   get(base+'/orders/:orderId/review-changes',(req,_,id)=>require('./approval-review.cjs').changes(db,order(req,id)));
   post(base+'/orders/:orderId/review-changes','ops_release',(req,access,id)=>require('./approval-review.cjs').save(db,order(req,id),req.body,access));
   endpoint('post',base+'/orders/:orderId/history/:historyId/pdf','ops_export',async(req,access,id,res)=>{const current=order(req,id),history=db.get("SELECT * FROM document_edit_history WHERE kind='order' AND document_id=? AND id=?",[current.id,idOf(req.params.historyId)]);if(!history)fail(404,'Order revision not found');const output=require('./reports.cjs').snapshotReport(db,core.operation(db,id),JSON.parse(history.before_json),req.body.locale==='en'?'en':'ar',branding());const pdf=await appendDrawings(await renderPdf(output.html,{report_language:req.body.locale}),output.pdfDrawings);res.attachment(history.reference+' - previous.pdf').type('application/pdf').send(pdf);});
+  endpoint('post',base+'/orders/:orderId/installation/pdf','ops_export',async(req,access,id,res)=>{const current=order(req,id),locale=req.body.locale==='en'?'en':'ar',html=require('./installation-report.cjs').html(db,current,locale,branding(),req.body.summary_unit),pdf=await renderPdf(html,{landscape:true,report_language:locale,prepared_by:access.user.display_name||access.user.username});res.attachment(current.reference+' - Installation.pdf').type('application/pdf').send(pdf);});
+  endpoint('post',base+'/orders/:orderId/installation/xlsx','ops_export',async(req,access,id,res)=>{const current=order(req,id),buffer=await require('./installation-report.cjs').xlsx(db,current,req.body.locale==='en'?'en':'ar',branding(),req.body.summary_unit);res.attachment(current.reference+' - Installation.xlsx').type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(buffer);});
   get(base+'/orders/:orderId/installation',(req,_,id)=>require('./lifecycle.cjs').installation(db,order(req,id)));
   patch(base+'/orders/:orderId/installation','ops_edit',(req,access,id)=>require('./lifecycle.cjs').saveInstallation(db,order(req,id),req.body,access.user));
   patch(base+'/orders/:orderId/responsibilities','ops_edit',(req,access,id)=>require('./lifecycle.cjs').assign(db,order(req,id),req.body,access.user));
@@ -327,14 +360,25 @@ function registerOperations(app,db,{branding,allocateDocument,renderPdf}) {
   post(base+'/orders/:orderId/shipment','ops_release',(req,access,id)=>production.confirmShipment(db,order(req,id),req.body,access));
   endpoint('post',base+'/orders/:orderId/shipments/:loadId/pdf','ops_export',async(req,access,id,res)=>{
     const current=order(req,id),manual=db.get('SELECT m.id FROM ops_manual_shipments m JOIN ops_loads l ON l.id=m.linked_load_id WHERE l.id=? AND l.order_id=?',[idOf(req.params.loadId),current.id]);
-    const output=manual?require('./manual-shipments.cjs').report(db,access,'manual-'+manual.id,req.body,branding()):require('./shipment-report.cjs').shipmentReport(db,core.operation(db,id),current,idOf(req.params.loadId),req.body.locale,branding());
+    const output=manual?require('./manual-shipments.cjs').report(db,access,'manual-'+manual.id,req.body,branding()):require('./shipment-report.cjs').shipmentReport(db,core.operation(db,id),current,idOf(req.params.loadId),req.body.locale,branding(),null,req.body.summary_unit);
     const pdf=await renderPdf(output.html,{report_language:req.body.locale==='en'?'en':'ar',prepared_by:access.user.display_name||access.user.username});
     const name=reportFilename(output.customer,{reference:output.reference,loading_reference:output.reference},{kind:'delivery',locale:req.body.locale});
     res.set('Cache-Control','no-store').set('Access-Control-Expose-Headers','Content-Disposition, X-Report-Page-Setup').attachment(name).type('application/pdf').send(pdf);
   });
+  get(base+'/orders/:orderId/output-settings',(req,_,id)=>require('./work-order-layout.cjs').settings(order(req,id)));
+  patch(base+'/orders/:orderId/output-settings','ops_export',(req,access,id)=>{
+    const current=order(req,id),settings={...parse(current.output_settings,{}),...require('./work-order-layout.cjs').settings(current,req.body)};
+    db.run('UPDATE ops_orders SET output_settings=? WHERE id=?',[encode(settings),current.id]);
+    return settings;
+  });
   const prepareReport=(req,access,id)=>db.transaction(()=>{
     const current=production.prepareOutput(db,order(req,id),req.body,access.user);
-    const output=report(db,core.operation(db,id),current,req.body,branding());
+    const details=production.orderDetails(db,current);
+    if(req.body.card_output&&req.body.classification==='automatic'){
+      const approved=details.stage_approvals?.some(s=>s.stage==='manufacturing'&&s.approved);
+      req.body.classification=approved?'manufacturing':'materials';
+    }
+    const output=report(db,core.operation(db,id),current,req.body,branding(),details);
     return {current,...output,...editedReport(db,current,req.body,output.html)};
   });
   endpoint("post",base+"/orders/:orderId/report","ops_export",(req,access,id)=>{
@@ -344,18 +388,19 @@ function registerOperations(app,db,{branding,allocateDocument,renderPdf}) {
     const current=production.prepareOutput(db,order(req,id),req.body,access.user);
     return saveReportEdit(db,current,req.body,access.user);
   });
-  endpoint("post",base+"/orders/:orderId/pdf","ops_export",async(req,access,id,res)=>{
+  endpoint("post",[base+"/orders/:orderId/pdf",base+"/orders/:orderId/xlsx"],"ops_export",async(req,access,id,res)=>{
     const {current,html,pdfDrawings}=prepareReport(req,access,id);
-    const rendered=await renderPdf(html,{landscape:req.body.kind==='approvals',report_language:req.body.locale==="ar"?"ar":"en",prepared_by:access.user.display_name || access.user.username});
-    const pdf=await appendDrawings(rendered,pdfDrawings);
     const customer=getCustomer(db,getProject(db,id).customer_id);
     const name=reportFilename(customer,current,req.body);
+    if(req.path.endsWith('/xlsx'))return require('./card-workbook.cjs').send(res,html,req.body.locale,name);
+    const rendered=await renderPdf(html,{landscape:req.body.kind==='approvals',report_language:req.body.locale==="ar"?"ar":"en",prepared_by:access.user.display_name || access.user.username});
+    const pdf=await appendDrawings(rendered,pdfDrawings);
     res.set("Cache-Control","no-store").set("Access-Control-Expose-Headers","Content-Disposition, X-Report-Page-Setup").attachment(name).type("application/pdf").send(pdf);
   });
   get(base+"/loading",(_,__,id)=>{
     const rows=db.all(`SELECT o.id,o.reference,o.status FROM ops_orders o WHERE o.project_id=? ORDER BY o.id DESC`,[id])
       .map((order)=>({...order,items:production.loadingBalances(db,order.id)}));
-    return {orders:rows,totals:rows.flatMap(({items})=>items).reduce((sum,row)=>({
+    return {orders:rows,percentage_precision:require('../certificate-projects.cjs').getProfile(db,id).settings.percentage_precision,totals:rows.flatMap(({items})=>items).reduce((sum,row)=>({
       required:sum.required+row.required,loaded:sum.loaded+row.loaded,remaining:sum.remaining+row.remaining,
     }),{required:0,loaded:0,remaining:0})};
   });

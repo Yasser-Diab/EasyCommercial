@@ -1,20 +1,20 @@
 // Runs in the print window. Measure at the report's actual A4 content width,
 // keeping small groups intact while allowing long groups to start on page one.
 async function prepareOperationsPrint() {
-  const groups=[...document.querySelectorAll('.work-group')];
+  const groups=[...document.querySelectorAll('.work-group,.fab-opening')];
   if(!groups.length&&!document.querySelector('.loading-transport,.loading-sheet'))return {groups:0,flowing:0};
   await document.fonts?.ready;
   await Promise.all([...document.images].map(image=>image.decode().catch(()=>{})));
-  const custom=JSON.parse(document.body.dataset.pageSetup||'null');
-  document.body.style.width=custom?(custom.width-custom.margins.left-custom.margins.right)+'mm':'186mm';
+  const custom=JSON.parse(document.body.dataset.pageSetup||'null'),fabrication=Boolean(document.querySelector('.fabrication-content'));
+  document.body.style.width=custom?(custom.width-custom.margins.left-custom.margins.right)+'mm':fabrication?'273mm':'186mm';
   const ruler=document.createElement('div');
   // The native footer needs a real reserved margin; otherwise its white background clips the last row.
-  ruler.style.cssText='position:absolute;visibility:hidden;height:265mm;width:1mm;pointer-events:none';
+  ruler.style.cssText='position:absolute;visibility:hidden;height:'+(fabrication?'176':'265')+'mm;width:1mm;pointer-events:none';
   document.body.append(ruler);
   if(custom)ruler.style.height=(custom.height-custom.margins.top-custom.margins.bottom)+'mm';
   const pageHeight=ruler.getBoundingClientRect().height;ruler.remove();
   const style=document.createElement('style');
-  style.textContent='.work-group.ops-flow-group,.shared-specifications.ops-flow-block{break-inside:auto!important;page-break-inside:auto!important}.loading-dispatch{break-inside:avoid;page-break-inside:avoid}';
+  style.textContent='.work-group.ops-flow-group,.fab-opening.ops-flow-group,.shared-specifications.ops-flow-block{break-inside:auto!important;page-break-inside:auto!important}.loading-dispatch{break-inside:avoid;page-break-inside:avoid}';
   document.head.append(style);
   for(const transport of document.querySelectorAll('.loading-transport')){
     const signoffs=transport.nextElementSibling;

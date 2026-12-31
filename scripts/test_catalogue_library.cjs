@@ -1,0 +1,80 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const target=path.resolve('tmp/catalogue-rebuild-208');
+module.exports=async({api,db,user,customer,origin})=>{
+ const source=require('../server/fabrication/data/approved-catalogue-profiles.json');
+ const hashes=new Map(source.sources.map(s=>[s.sha256,s]));
+ assert.ok(source.profiles.length>2500);
+ for(const p of source.profiles){assert.ok(p.evidence.length);for(const e of p.evidence){assert.ok(hashes.has(e.sha256));assert.equal(e.file,hashes.get(e.sha256).file);assert.ok(/\.pdf$/i.test(e.file));assert.ok(e.page>0&&e.page<=hashes.get(e.sha256).pages);}}
+ assert.equal(require('../server/fabrication/data/catalogue.json').profiles.length,0);
+ const meta=await api('/project-operations/fabrication/library?mode=meta');assert.equal(meta.profile_count,(await import('../server/fabrication/profile-library.mjs')).workshopProfiles.filter(p=>p.code_verified).length);assert.equal(meta.can_delete_profiles,true);
+ for(const [name,kind] of [['Tempo 84','sliding'],['Alto 70','sliding'],['Nano 55','sliding'],['Sonata hinged','hinged'],['Acacia 42','other'],['Acacia 50','other'],['Alumil M19800','folding']])assert.equal(meta.families.find(f=>f.name===name)?.kind,kind,name);
+ const query=extra=>'/project-operations/fabrication/library?'+new URLSearchParams({system:'P.S. Mini / 6600',...extra});
+ const listed=await api(query({q:'PS6600'}));assert.ok(listed.items.some(p=>p.code==='PS6600'&&p.evidence.every(e=>/\.pdf$/i.test(e.file))));
+ const ar=await api(query({q:'PS6600',locale:'ar'}));assert.ok(ar.items.every(p=>/[\u0600-\u06ff]/.test(p.label_ar)));assert.deepEqual(ar.items.map(p=>p.label),listed.items.map(p=>p.label),'Catalogue names retain their spelling in both languages');
+ db.run('INSERT INTO ops_fabrication_components(data) VALUES(?)',[JSON.stringify({system:'P.S. Mini / 6600',type:'Profile',code:'EXCEL-GHOST',label:'Workbook-only name',role:'frame'})]);
+ const ghost={id:'GHOST',system:'P.S. Mini / 6600',cat:'Custom',desc:'Legacy rule',basis:'W/H mm',req:'W,H',src:'old.xlsx',items:[['Profile','Ghost','RULE-GHOST','W','',2]]};
+ db.run('INSERT INTO ops_fabrication_rules(data) VALUES(?)',[JSON.stringify({system:ghost.system,recipe:ghost})]);
+ assert.equal((await api(query({q:'GHOST'}))).total,0);
+ await api('/project-operations/fabrication/components','POST',{system:'P.S. Mini / 6600',type:'Profile',code:'EXCEL-GHOST',label:'not in catalogues'},400);
+ const pending=(await import('../server/fabrication/profile-library.mjs')).workshopProfiles.find(p=>!p.code_verified);
+ const pendingQuery='/project-operations/fabrication/library?'+new URLSearchParams({system:pending.system,q:pending.code});
+ assert.ok(!(await api(pendingQuery)).items.some(p=>p.code===pending.code));
+ assert.ok((await api(pendingQuery+'&pending=1')).items.some(p=>p.code===pending.code));
+ await api('/project-operations/fabrication/components','POST',{...pending},400);
+ await api('/project-operations/fabrication/components','POST',{...pending,catalogue_code_confirmed:true});
+ assert.ok((await api(pendingQuery)).items.some(p=>p.code===pending.code&&p.code_verified));
+ const project=await api('/certificates/projects','POST',{name:'Catalogue library verification',customer_id:customer.id},201),scope='/project-operations/projects/'+project.id;
+ const document=db.run("INSERT INTO documents(document_type,document_no,operation_no,status,party_id,party_role,project,customer_name) VALUES('invoice',991130,'991130','draft',?,'customer',?,?)",[customer.id,project.name,customer.name]).lastInsertRowid;
+ db.run("INSERT INTO work_items(document_id,party_id,project,description,item_count,width_cm,height_cm,total_quantity,quantity,unit,unit_code,rate,gross_total,net_total) VALUES(?,?,?,'Catalogue window',1,100,150,1,1,'Pcs','count',10,10,10)",[document,customer.id,project.name]);
+ await api('/documents/'+document,'PUT',{status:'approved'});await api(scope,'POST',{boq_id:document});
+ const items=(await api(scope+'/items?all=1')).items;
+ await api(scope+'/specifications','POST',{remember:false,rows:items.map(i=>({id:i.id,version:i.version,category:'windows',system:'windows-8',technical:{...i.technical,leaves:2,frames_per_opening:1,screen_leaves:0,profile:'PS6600',viewing:'Inside',lock_right:'Handle',lock_left:'Espagnolette',glass_type:'Tempered',infill:'6 mm clear',width_mm:1000,height_mm:1500,tag:'CAT-W01'}}))});
+ const order=await api(scope+'/orders','POST',{include_all:true,source_document_id:document,items:items.map(i=>({item_id:i.id,quantity:1}))}),endpoint=scope+'/orders/'+order.id,fab=endpoint+'/fabrication';
+ let draft=await api(fab);draft.rows=draft.rows.map(r=>({...r,system:'P.S. Mini / 6600',frame:'PS6600',leaf:'PS6602',recipe_id:'LH-PSM-2-2-S',calculation_mode:'workshop',screenCount:0,verifiedBasis:true,shopReview:'Catalogue reviewer'}));
+ const calc=await api(fab+'/calculate','POST',draft);assert.deepEqual(calc.results[0].issues,[]);assert.equal(calc.results[0].lines.find(l=>l.name==='Sash vertical').first,1435);
+ draft=await api(fab,'POST',draft);const ops=await api('/project-operations/catalogue');for(const stage of [...ops.approvalParts,'manufacturing'])await api(endpoint+'/approvals','POST',{stage,approved:true});
+ draft=await api(fab+'/issue','POST',{version:draft.version});
+ const service=await import('../server/fabrication/service.mjs'),current=require('../server/project-operations/production.cjs').order(db,project.id,order.id);
+ const before=service.output(db,current,{kind:'assembly',revision:1,locale:'en'},{}).html;
+ for(const locale of ['en','ar'])for(const kind of ['assembly-summary','appendix','tickets'])fs.writeFileSync(path.join(target,kind+'-'+locale+'.pdf'),await api(fab+'/pdf','POST',{kind,locale,revision:1}));
+ const who=require('../server/certificate-access.cjs'),credentials=[];
+ for(const role of ['employee','admin']){
+  const password=crypto.randomUUID(),id=db.run('INSERT INTO users(username,display_name,role,pin_hash) VALUES(?,?,?,?)',['catalogue-'+role,role,role,crypto.createHash('sha256').update(password).digest('hex')]).lastInsertRowid;
+  who.setGrant(db,user,id,{capabilities:who.CAPABILITIES,all_projects:true});
+  const login=await api('/auth/login','POST',{username:'catalogue-'+role,password});credentials.push({role,user:login.user});
+ }
+ async function as(account,route,method,body,status){const r=await fetch(origin+'/api/project-operations/fabrication'+route,{method,headers:{Authorization:'Bearer '+account.user.certificate_session,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const value=await r.json();assert.equal(r.status,status,JSON.stringify(value));return value;}
+ const employee=credentials[0],admin=credentials[1],identity={system:'P.S. Mini / 6600',code:'PS6600'};
+ assert.equal((await as(employee,'/library?mode=meta','GET',null,200)).can_delete_profiles,false);
+ await as(employee,'/profiles/delete-review','POST',identity,403);
+ await as(employee,'/profiles','DELETE',{...identity,role:'manager',acknowledged:true},403);
+ await api('/project-operations/fabrication/profiles','DELETE',identity,400);
+ const review=await api('/project-operations/fabrication/profiles/delete-review','POST',identity);assert.equal(review.impact.draft_orders,1);assert.equal(review.impact.issued_revisions,1);
+ const confirm={...identity,confirmation_token:review.confirmation_token,confirmation_code:'PS6600',confirmation_system:identity.system,reason:'Retired after catalogue review',acknowledged:true};
+ await api('/project-operations/fabrication/profiles','DELETE',{...confirm,confirmation_code:'PS6601'},400);
+ await api('/project-operations/fabrication/profiles','DELETE',{...confirm,acknowledged:false},400);
+ await api('/project-operations/fabrication/profiles','DELETE',{...confirm,reason:'x'},400);
+ await as(employee,'/profiles','DELETE',confirm,403);
+ const staleIdentity={system:identity.system,code:'PS6607'},stale=await api('/project-operations/fabrication/profiles/delete-review','POST',staleIdentity);
+ const oldProfile=(await api(query({q:'PS6607'}))).items.find(p=>p.code==='PS6607');
+ await api('/project-operations/fabrication/components','POST',{...oldProfile,ar:'مراجعة وصف القطاع',role:oldProfile.role});
+ const staleBody={...staleIdentity,confirmation_token:stale.confirmation_token,confirmation_code:staleIdentity.code,confirmation_system:staleIdentity.system,reason:'Profile confirmation must be current',acknowledged:true};
+ await api('/project-operations/fabrication/profiles','DELETE',staleBody,409);
+ const clock=Date.now;let expired;try{Date.now=()=>clock()-600000;expired=service.reviewProfileDeletion(db,staleIdentity,db.get('SELECT * FROM users WHERE id=?',[user.id]));}finally{Date.now=clock;}
+ await api('/project-operations/fabrication/profiles','DELETE',{...staleBody,confirmation_token:expired.confirmation_token},409);
+ await api('/project-operations/fabrication/profiles','DELETE',{...confirm,confirmation_token:'x'+confirm.confirmation_token.slice(1)},400);
+ await api('/project-operations/fabrication/profiles','DELETE',confirm);
+ assert.equal((await api(query({q:'PS6600'}))).total,0);
+ assert.ok(!(await api('/project-operations/fabrication/library?mode=meta')).guidedParts['P.S. Mini / 6600']?.frames.some(p=>p.code==='PS6600'));
+ await api('/project-operations/fabrication/components','POST',{...listed.items.find(p=>p.code==='PS6600'),label:'Frame'},409);
+ assert.ok((await api(fab+'/calculate','POST',draft)).results[0].issues.some(s=>s.includes('PS6600')));await api(fab+'/issue','POST',{version:draft.version},422);
+ assert.equal(service.output(db,current,{kind:'assembly',revision:1,locale:'en'},{}).html,before);
+ assert.ok(db.get('SELECT snapshot FROM ops_fabrication_profile_deletions WHERE code=?',['PS6600']));
+ const second={system:identity.system,code:'PS6601'},adminReview=await as(admin,'/profiles/delete-review','POST',second,200);
+ await as(admin,'/profiles','DELETE',{...second,confirmation_token:adminReview.confirmation_token,confirmation_code:second.code,confirmation_system:second.system,reason:'Admin catalogue cleanup verified',acknowledged:true},200);
+ assert.equal(db.all('PRAGMA foreign_key_check').length,0);
+ if(process.env.AM_CATALOGUE_UI==='1')await require('../tmp/catalogue-rebuild-208/ui.cjs')({origin,user,order,employee:employee.user,api,db});
+ fs.writeFileSync(path.join(target,'api-verification.json'),JSON.stringify({catalogue_profiles:source.profiles.filter(p=>p.code_verified).length,codes_awaiting_review:source.profiles.filter(p=>!p.code_verified).length,ocr_codes_quarantined:true,explicit_code_check_required:true,pdf_sources_only:true,legacy_profiles_not_suggested:true,rule_profiles_not_learned:true,arabic_briefs:true,correct_families:true,manual_excel_calculation:1435,manager_and_admin_deletion:true,employee_with_full_grants_rejected:true,typed_confirmation_enforced:true,audit_snapshot:true,deleted_profile_not_resurrected:true,new_issue_blocked:true,issued_snapshot_unchanged:true,pdf_outputs:['assembly-summary','appendix','tickets'],languages:['en','ar']},null,2));
+ console.log('Catalogue-only source integrity, manual calculations, protected deletion, historical snapshots and six PDF outputs passed.');
+};
+if(require.main===module){const result=require('node:child_process').spawnSync(process.execPath,[require.resolve('./test_vehicle_shipments.cjs')],{stdio:'inherit',env:{...process.env,AM_SHIPMENT_QA_HOOK:__filename}});process.exitCode=result.status||0;}

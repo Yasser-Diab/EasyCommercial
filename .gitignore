@@ -54,3 +54,38 @@ data/*.log
 *.bak
 .env
 .env.*
+
+/.ec-signing/
+*.dpapi
+*.p12
+*.pfx
+/.wrangler/
+.dev.vars*
+# Local release records, build output, databases and credentials
+/SHA256SUMS.txt
+/START HERE.txt
+/CLOUD MIGRATION STATUS.txt
+/CLOUD ROADMAP.txt
+*.db
+*.db-*
+*.sqlite*
+*.pem
+*.key
+*.der
+*.kdbx
+*.csv
+*.xlsx
+*.pdf
+*.aab
+*.apks
+*.dmg
+*.msi
+*.7z
+*.rar
+*.tar*
+.wrangler/
+.idea/
+.vscode/
+.DS_Store
+!/ENTRY GRID.md
+!/README.md

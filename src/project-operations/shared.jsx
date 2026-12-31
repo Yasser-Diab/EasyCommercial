@@ -1,8 +1,12 @@
+import {RecordCard,CardAction} from '../document-cards.jsx'
+import {ArrowUpRight,SlidersHorizontal,ClipboardList,Truck,PackageCheck,Building2} from 'lucide-react'
 import {useCallback,useEffect,useId,useMemo,useRef,useState} from "react";
 import {Field,queryString,useResource} from "../certificates/shared.jsx";
 import {TableSearchPanel} from '../table-tools.jsx';
 import {tableReplacementCandidates} from '../table-tools.mjs';
 import {findSmartTableMatches,normalizeSmartNumericClipboardValue} from '../smart-table-clipboard.mjs';
+
+export function percentage(value,precision=2){const places=Number.isInteger(Number(precision))?Math.max(0,Math.min(6,Number(precision))):2;return new Intl.NumberFormat('en-US',{minimumFractionDigits:places,maximumFractionDigits:places}).format(Number(value)||0)+'%';}
 
 export function useOperationsApi(api,session) {
   return useMemo(()=>(path,{method="GET",body,signal}={})=>api.request("/api/project-operations"+path,{
@@ -29,8 +33,8 @@ export function ErrorMessage({error}) {
   return error?<p className="pc-problem" role="alert">{error.message || String(error)}</p>:null;
 }
 
-export function Text({label,value,onChange,type="text",required=false,placeholder,min,max,step}) {
-  return <Field label={label}><input type={type} value={value??""} required={required} placeholder={placeholder}
+export function Text({label,value,onChange,type="text",required=false,placeholder,min,max,step,disabled=false}) {
+  return <Field label={label}><input type={type} value={value??""} required={required} placeholder={placeholder} disabled={disabled}
     dir={type==="text"?"auto":"ltr"} min={min} max={max} step={step} onChange={(event)=>onChange(event.target.value)} /></Field>;
 }
 
@@ -42,7 +46,7 @@ export function DimensionPair({values,locale}) {
 
 export function Pick({label,value,onChange,items,required=false,placeholder="—",disabled=false}) {
   return <Field label={label}><select value={value??""} required={required} disabled={disabled} onChange={(event)=>onChange(event.target.value)} dir="auto">
-    <option value="">{placeholder}</option>{items.map(([key,title])=><option key={key} value={key}>{title}</option>)}
+    <option value="">{placeholder}</option>{items.some(item=>item[3])?[...new Set(items.map(item=>item[3]||''))].map(group=><optgroup key={group} label={group}>{items.filter(item=>(item[3]||'')===group).map(([key,title])=><option key={key} value={key}>{title}</option>)}</optgroup>):items.map(([key,title])=><option key={key} value={key}>{title}</option>)}
   </select></Field>;
 }
 
@@ -50,7 +54,7 @@ export function SystemPick({t,items,...props}){
   const [search,setSearch]=useState('');
   useEffect(()=>setSearch(''),[items[0]?.[0]]);
   const normalized=text=>String(text).normalize('NFKD').replace(/[\u064b-\u065f]/g,'').replace(/[أإآ]/g,'ا').toLocaleLowerCase();
-  const filtered=items.filter(([id,title])=>String(id)===String(props.value)||normalized(title).includes(normalized(search)));
+  const filtered=items.filter(([id,title,aliases])=>String(id)===String(props.value)||normalized(title+' '+(aliases||'')).includes(normalized(search)));
   const choiceKey=items.map(([id])=>id).join('|');
   useEffect(()=>setSearch(''),[choiceKey]);
   return <div className="ops-system-pick"><Text label={t('بحث في طرق الفتح','Search operating types')} value={search} onChange={setSearch}/>
@@ -72,8 +76,31 @@ export function Page({data,onPage,t}) {
   </div>;
 }
 
-export function Table({headers,rows,empty,cellClassName}) {
+export function Table({headers,rows,empty,cellClassName,cards,t,outputs,records,onSettings,layout:displayMode}) {
   if (!rows.length) return <p className="pc-empty">{empty}</p>;
+  if(cards){
+    const layout={
+      projects:{icon:Building2,title:2,status:4},
+      work:{icon:ClipboardList,title:1,status:3},
+      loading:{icon:Truck,title:2,status:5,actions:6},
+      delivery:{icon:PackageCheck,title:2,actions:6},
+    }[cards]
+    return <div className="ec-records" data-layout={displayMode}>{rows.map(([key,cells],index)=>{
+      const first=cells[0].props,open=first.onClick
+      const record=records?.[index],preview=outputs?.enabled&&record
+      const settings=preview&&(cards==='delivery'||cards==='loading'&&record.kind!=='manual')
+      return <RecordCard key={key} id={key} icon={layout.icon} onOpen={preview?()=>outputs.preview(record):open} number={first.children}
+        title={cells[layout.title]} status={cells[layout.status]} actions={<>
+          {preview&&onSettings&&!settings&&<CardAction icon={SlidersHorizontal} label={t('إعدادات الإخراج','Report settings')} onClick={()=>onSettings(record)}/>}
+          {preview&&outputs.actions(record)}
+          <CardAction primary icon={settings?SlidersHorizontal:ArrowUpRight} label={settings?t('إعدادات الإخراج','Report settings'):t('فتح','Open')} disabled={first.disabled} onClick={open}/>
+          {cells[layout.actions]}
+        </>}>
+        <dl>{headers.map((name,i)=>i&&i!==layout.title&&i!==layout.status&&i!==layout.actions&&cells[i]!=null?
+          [<dt key={'l'+i}>{name}</dt>,<dd key={'v'+i}>{cells[i]||'—'}</dd>]:null)}</dl>
+      </RecordCard>
+    })}</div>
+  }
   return <div className="pc-table-scroll"><table className="pc-table">
     <thead><tr>{headers.map((title,index)=><th key={index} scope="col">{title}</th>)}</tr></thead>
     <tbody>{rows.map(([key,cells])=><tr key={key} data-table-row={key}>{cells.map((cell,index)=><td key={index} data-table-column={index} className={cellClassName?.(key,index)}>{cell}</td>)}</tr>)}</tbody>
