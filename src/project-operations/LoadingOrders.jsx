@@ -22,7 +22,7 @@ export default function LoadingOrders(props){
   const list=usePaged(request,active?'/loading-orders':null,{...view.params,q,customer_id:props.workspaceScope?.customer?.id,project_id:props.workspaceScope?.project?.id},revision);
   useEffect(()=>list.setPage(1),[props.workspaceScope]);
   const detail=useResource(request,selected?.kind==='manual'?'/loading-orders/'+selected.id:null,revision);
-  const output=useOrderOutput(props,'loading',list.data?.items)
+  const output=useOrderOutput(props,'loading',list.data?.items,{...view.params,q},list.pending||q!==search)
   const [settings,setSettings]=useState(null)
   const cached=useRef(null);if(detail.data)cached.current=detail.data;const current=detail.data?.id===selected?.id?detail.data:(cached.current?.id===selected?.id?cached.current:null);
   return <section className="pc-panel pc-stack"><div className="pc-toolbar"><h2>{t('أوامر التحميل','Loading Orders')}</h2>

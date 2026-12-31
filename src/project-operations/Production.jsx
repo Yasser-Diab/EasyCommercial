@@ -40,7 +40,7 @@ export default function Production(props) {
   const listing=props.visible!==false&&!orderId;
   const view=useCardView(props.workspaceScope?.key==='installation'?'installation':'work',t,['newest','oldest','reference','due'])
   const orders=usePaged(request,listing?path+"/orders":null,view.params,revision);
-  const output=useOrderOutput(props,props.workspaceScope?.key==='installation'?'installation':'manufacturing',orders.data?.items)
+  const output=useOrderOutput(props,props.workspaceScope?.key==='installation'?'installation':'manufacturing',orders.data?.items,view.params,orders.pending)
   const loading=useResource(request,listing?path+"/loading":null,revision);
   const active=useResource(request,props.visible!==false&&orderId?path+"/orders/"+orderId:null,revision);
   const [cachedOrder,setCachedOrder]=useState(null);
@@ -95,7 +95,7 @@ export default function Production(props) {
 }
 
 function CreateOrder({request,path,t,reload,close,onCreated,maintenance,ctx,preferred,onPrepareSource}) {
-  const sources=[...new Map([...ctx.boqs,...ctx.linked_boqs].map(source=>[source.id,source])).values()].sort((a,b)=>b.id-a.id);
+  const sources=[...new Map([...ctx.boqs,...ctx.linked_boqs].map(source=>[source.id,source])).values()].filter(source=>ctx.operations.details.invoice_modes?.[source.id]!=='closed').sort((a,b)=>b.id-a.id);
   const [sourceId,setSource]=useState(()=>String(sources.find(source=>source.id===preferred?.id)?.id||sources[0]?.id||''));
   const [maintenanceMode,setMaintenanceMode]=useState('site');
   const linked=ctx.linked_boqs.some(source=>String(source.id)===sourceId);

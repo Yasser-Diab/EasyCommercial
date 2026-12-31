@@ -5,6 +5,17 @@ export {Identity} from './gateway.mjs';
 import {Company as Runtime} from './business.mjs';
 import finalizer,{finishRequest} from './finalize.mjs';
 export class Company extends Runtime{
+  // Miniflare has no Browser Rendering binding. Capture the template and
+  // print flags for the local Chromium runner, only for this isolated route.
+  async business(req,...args){
+    if(this.env.EC_LOCAL_TEST!=='yes'||new URL(req.url).pathname!=='/api/project-operations/delivery-summary/pdf')
+      return super.business(req,...args);
+    await this.runtime();
+    const previous=this.db.cloudPrint;
+    this.db.cloudPrint=async(html,flags)=>({buffer:new TextEncoder().encode(JSON.stringify({html,flags}))});
+    try{return await super.business(req,...args)}
+    finally{this.db.cloudPrint=previous}
+  }
   async fetch(req){return req.headers.has('x-ec-final')?finishRequest(this,req):Importer.prototype.fetch.call(this,req)}
 }
 export default {async fetch(req,env){

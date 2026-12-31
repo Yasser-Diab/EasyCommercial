@@ -96,7 +96,9 @@ function addOrder(db,projectId,body,user,options={}) {
   if(!maintenance&&prepared.some(({item})=>item.category==='maintenance'))fail(400,'Create a maintenance order for maintenance work items');
   if(maintenance&&prepared.some(({item})=>item.category==='maintenance'&&maintenanceMode(item.technical)!==mode))fail(400,'Choose maintenance items with the same on-site or factory location');
   const sources=new Set(prepared.map(({item})=>item.source_document_id).filter(Boolean));
+  const modes=parse(db.get('SELECT details FROM ops_projects WHERE project_id=?',[projectId])?.details,{})?.invoice_modes;
   const source=idOf(options.parent?.source_document_id)||idOf(body.source_document_id)||(sources.size===1?[...sources][0]:null);
+  if([...sources,source].some(id=>modes?.[id]==='closed'))fail(409,'Reopen the invoice in Project details before creating a new order');
   if(!options.parent&&body.source_document_id!=null&&(!source||sources.size!==1||!sources.has(source)))fail(400,'Choose openings from the selected invoice or quotation');
   if(source&&!db.get('SELECT 1 FROM ops_project_boqs WHERE project_id=? AND document_id=?',[projectId,source]))fail(400,'The source is not linked to this project');
   // Explicit source selection opens one order per source; older partial-order clients remain compatible.

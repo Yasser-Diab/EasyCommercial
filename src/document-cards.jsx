@@ -58,10 +58,10 @@ export default function DocumentCards({api,kind,workflow,language,customer,proje
     return ()=>{active=false}
   },[api,query,refreshKey,term,q])
   const initial=doc=>({language:doc.report_language||services.defaultReportLanguage||language,dimension:currentUnit()})
-  const output=useCardOutput({t,kind,scope:cardScope(customer,project),choices:customerChoices(result?.items),
+  const output=useCardOutput({t,kind,scope:cardScope(customer,project),choices:customerChoices(result?.items),batchDisabled:pending||result?.query!==query||term!==q||!result?.items?.length,
     all:(selected,signal)=>collectCards((page,count)=>{
       const filters=new URLSearchParams(query)
-      filters.delete('q');filters.delete('card_filter');if(!workflow.documentStatus)filters.delete('status');filters.set('offset',count);filters.set('party_id',selected.id)
+      filters.set('offset',count);filters.set('party_id',selected.id)
       return api.request('/api/documents?'+filters)
     },signal),
     async load(doc,format,signal){
@@ -156,7 +156,7 @@ export function StatementCards({api,language,customer,project,term,setTerm,onSel
     return ()=>{active=false}
   },[api,path])
   const output=useCardOutput({t,kind:'statement',enabled:!!customer,scope:cardScope(customer,project),
-    all:records?async()=>records:null,
+    all:records?async()=>shown:null,batchDisabled:!records?.length,
     async load(item,format,signal,services){
       const params=new URLSearchParams({party_id:customer.id,report_language:services.defaultReportLanguage||language,
         ...(item.name?{project:item.name}:{})})

@@ -89,7 +89,7 @@ function Viewer({file,t,close,actions,message}){
   </Dialog>
 }
 
-export function useCardOutput({t,kind,load,all,scope,choices=[],enabled=true}){
+export function useCardOutput({t,kind,load,all,scope,choices=[],enabled=true,summary,batchDisabled=false}){
   const services=useContext(CardServices)
   const [view,setView]=useState(null),[busy,setBusy]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [format,setFormat]=useState('pdf'),[picked,setPicked]=useState('')
@@ -142,6 +142,12 @@ export function useCardOutput({t,kind,load,all,scope,choices=[],enabled=true}){
       (saved.size&&window.priceOfferDesktop?.saveReportFile?' · '+[...new Set([...saved].map(p=>p.replace(/[\\/][^\\/]+$/,'')))].join(' · '):''))
     if(failures.length)setError(failures.join('\n'))
   })
+  const combined=()=>run(async signal=>{
+    const file=await summary.load(selected,format,signal,services)
+    signal.throwIfAborted()
+    const path=await saveFile(file,format,kind,services)
+    if(path&&!signal.aborted)setNotice(t('تم الحفظ','Saved')+' · '+path)
+  })
   function actions(row){
     if(!enabled)return null
     return [['pdf',FileDown,t('حفظ PDF','Save PDF'),'PDF'],['xlsx',FileSpreadsheet,t('حفظ Excel','Save Excel'),'Excel'],
@@ -157,7 +163,14 @@ export function useCardOutput({t,kind,load,all,scope,choices=[],enabled=true}){
           <option value="">{t('اختر عميلاً للحفظ','Select customer to save')}</option>
           {choices.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select>}
         <select aria-label={t('صيغة الحفظ','Save all format')} disabled={!!busy} value={format} onChange={e=>setFormat(e.target.value)}><option value="pdf">PDF</option><option value="xlsx">Excel</option></select>
-        <button type="button" className="ec-save-all" disabled={!!busy||!selected} title={t('جميع المستندات من هذا النوع في كل الصفحات، بما فيها نتائج خارج البحث','All documents of this type across all pages, including those outside the search')} onClick={batch}><FolderDown size={17}/>{t('حفظ الكل','Save all')}</button>
+        <button type="button" className="ec-save-all" disabled={!!busy||!selected||batchDisabled} title={t('كل النتائج المطابقة للتصفية لهذا العميل أو المشروع في جميع الصفحات','All matching results across pages for this customer or project')} onClick={batch}><FolderDown size={17}/>{t('حفظ الكل','Save all')}</button>
+        {summary&&<div className="ec-combined-save">
+          {summary.options}
+          <button type="button" className="primary" onClick={combined} disabled={!!busy||!selected||batchDisabled||summary.invalid}
+            title={t('ملف واحد يجمع نتائج التصفية في كل الصفحات','One file for the filtered results across all pages')}>
+            <FileDown size={16}/>{t('حفظ حصر التحميل','Save loading summary')}
+          </button>
+        </div>}
       </>}
       {busy&&<button type="button" onClick={()=>running.current?.abort()}>{t('إيقاف','Stop')}</button>}
       {!view&&message}

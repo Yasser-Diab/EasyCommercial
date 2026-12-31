@@ -133,10 +133,12 @@ function CertificateList({ can,canDelete,customer,active,customerId,request, rev
   const view=useCardView('certificates',t,['newest','oldest','project','customer']);
   const [page, setPage] = useState(1);
   const query = useDebounce(search);
-  const results = useResource(request, active?`/${queryString({ cards:1,customer_id:customerId,project_id: project?.id, card_sort:view.sort,status:view.filter, q: query, page, limit: pageSize })}`:null, revision);
+  const filters={cards:1,customer_id:customerId,project_id:project?.id,card_sort:view.sort,status:view.filter,q:query,limit:pageSize};
+  const results=useResource(request,active?'/'+queryString({...filters,page}):null,revision);
   const items = results.data?.items || [];
   const output=useCardOutput({t,kind:'certificate',enabled:can('export'),scope:cardScope(customer,project),choices:customerChoices(items),
-    all:(selected,signal)=>collectCards(page=>request('/'+queryString({customer_id:selected.id,project_id:project?.id,page,limit:pageSize})),signal),
+    batchDisabled:results.pending||search!==query||!items.length,
+    all:(selected,signal)=>collectCards(page=>request('/'+queryString({...filters,customer_id:selected.id,page})),signal),
     async load(item,format,signal,{apiBase,session}){
       const file=await fetchOutput({apiBase,session,certificate:item,resource:format==='pdf'?'preview':'xlsx',
         variant:'customer',options:{saved:true},signal})

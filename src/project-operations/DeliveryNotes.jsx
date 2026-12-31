@@ -6,14 +6,35 @@ import ManualShipmentEntry from './ManualShipmentEntry.jsx';
 import {useRef,useState} from 'react';
 import {useResource,queryString,Dialog} from '../certificates/shared.jsx';
 import {Text,Table,Page,ErrorMessage} from './shared.jsx';
+import {reportFile,reportRequest} from '../card-output.jsx';
+import {currentUnit} from './length-units.mjs';
 import {PdfOutput,useOrderOutput} from './OperationsReports.jsx';
 import ShipmentEntry from './ShipmentEntry.jsx';
 import {useCardView} from '../card-view.jsx'
 export default function DeliveryNotes(props){const {request,t,active,revision,reload,can}=props,[search,setSearch]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[page,setPage]=useState(1),[selected,setSelected]=useState(props.workspaceScope?.selectedId||null),[edit,setEdit]=useState(false),[history,setHistory]=useState(null);
  React.useEffect(()=>setPage(1),[props.workspaceScope]);
  const view=useCardView('delivery',t,['newest','oldest','reference','project','customer'])
- const list=useResource(request,active?'/delivery-notes'+queryString({...view.params,q:search,from,to,page,customer_id:props.workspaceScope?.customer?.id,project_id:props.workspaceScope?.project?.id}):null,revision),detail=useResource(request,selected?'/delivery-notes/'+selected:null,revision);
- const output=useOrderOutput(props,'delivery',list.data?.items)
+ const filters={...view.params,q:search,from,to,customer_id:props.workspaceScope?.customer?.id,project_id:props.workspaceScope?.project?.id}
+ const list=useResource(request,active?'/delivery-notes'+queryString({...filters,page}):null,revision),detail=useResource(request,selected?'/delivery-notes/'+selected:null,revision);
+ const [area,setArea]=useState('actual'),[minimum,setMinimum]=useState('1')
+ const output=useOrderOutput(props,'delivery',list.data?.items,filters,list.pending,{
+   options:<>
+     <select aria-label={t('مساحة حصر التحميل','Loading summary area')} value={area} onChange={e=>setArea(e.target.value)}>
+       <option value="actual">{t('مساحة فعلية','Actual area')}</option>
+       <option value="minimum">{t('حد أدنى لكل فتحة','Minimum per opening')}</option>
+       <option value="none">{t('بدون مساحة','Hide area')}</option>
+     </select>
+     {area==='minimum'&&<label>{t('الحد الأدنى م²','Minimum m²')} <input type="number" min="0.0001" step="any" value={minimum} onChange={e=>setMinimum(e.target.value)}/></label>}
+   </>,
+   invalid:area==='minimum'&&!(Number(minimum)>0&&Number.isFinite(Number(minimum))),
+   async load(target,format,signal,services){
+     const response=await reportRequest(services,'project-operations/delivery-summary/'+format,{
+       ...filters,customer_id:target.id,kind:'delivery',locale:props.uiLanguage,summary_unit:currentUnit(),area,
+       ...(area==='minimum'?{minimum_area:Number(minimum)}:{})
+     },signal)
+     return reportFile(response,t('حصر تحميل','Loading summary')+'.'+format,target.name,props.workspaceScope?.project?.name)
+   }
+ })
   const cached=useRef(null);if(detail.data)cached.current=detail.data;const current=String(detail.data?.id)===String(selected)?detail.data:(String(cached.current?.id)===String(selected)?cached.current:null);
  return <section className="pc-panel pc-stack"><h2>{t('أذون التسليم','Delivery Notes')}</h2><div className="pc-form"><Text label={t('بحث برقم الإذن أو أمر التشغيل أو المشروع أو العميل','Search note, work order, project or customer')} value={search} onChange={value=>{setSearch(value);setPage(1);}}/><Text type="date" label={t('من','From')} value={from} onChange={v=>{setPage(1);setFrom(v)}}/><Text type="date" label={t('حتى','Through')} value={to} onChange={v=>{setPage(1);setTo(v)}}/></div><ErrorMessage error={list.error||detail.error}/>
  {view.tools([['manual',t('يدوي','Manual')],['linked',t('مرتبط بأمر تشغيل','From work order')]],()=>setPage(1),t('كل الأنواع','All types'))}

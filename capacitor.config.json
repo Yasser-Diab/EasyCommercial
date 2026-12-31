@@ -1,7 +1,7 @@
 {
   "appId": "com.sherifalihassan.priceoffer",
   "appName": "Easy Commercial",
-  "appVersion": "3.0.7",
+  "appVersion": "3.0.8",
   "webDir": "dist",
   "server": {
     "androidScheme": "http",

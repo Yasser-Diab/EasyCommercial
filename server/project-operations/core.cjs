@@ -219,7 +219,19 @@ function setup(db,project,boqId,user,reviewDate) {
 function changeProjectDetails(db,state,body,user) {
   if (Number(body.version)!==state.version) fail(409,"Reload the project before saving");
   if(Object.hasOwn(body.details||{},'customer_project_code'))updateProject(db,getProject(db,state.project_id),{customer_project_code:body.details.customer_project_code});
-  const details=projectDetails({...body.details,report_signatures:body.details?.report_signatures??state.details.report_signatures});
+  const details=projectDetails({...state.details,...body.details,report_signatures:body.details?.report_signatures??state.details.report_signatures});
+  // Operational scope only. Never change the underlying accounting document.
+  const modes=body.details?.invoice_modes;
+  if(modes===undefined)details.invoice_modes=state.details.invoice_modes||{};
+  else {
+    if(!modes||typeof modes!=='object'||Array.isArray(modes))fail(400,'Invalid invoice settings');
+    const invoices=new Set(db.all("SELECT b.document_id FROM ops_project_boqs b JOIN documents d ON d.id=b.document_id WHERE b.project_id=? AND d.document_type='invoice'",[state.project_id]).map(row=>String(row.document_id)));
+    details.invoice_modes={};
+    for(const [id,mode] of Object.entries(modes)){
+      if(!invoices.has(id)||!['active','reference','closed'].includes(mode))fail(400,'Choose a linked project invoice and a valid status');
+      if(mode!=='active')details.invoice_modes[id]=mode;
+    }
+  }
   db.run("UPDATE ops_projects SET details=?,version=version+1 WHERE project_id=?",[encode(details),state.project_id]);
   record(db,user,state.project_id,"project_updated",state.project_id,{before:state.details,after:details});
   return operation(db,state.project_id);
@@ -585,10 +597,12 @@ function contacts(db,access,query) {
     [idOf(query.id),idOf(query.id),q,q,access.all_projects?1:0,...scope.params]);
 }
 
-function dashboard(db,projectId) {
+function dashboard(db,projectId,modes={}) {
   const rows=db.all(`SELECT category,COUNT(*) AS items,COALESCE(SUM(json_extract(technical,'$.quantity')),0) AS quantity,
     COALESCE(SUM(json_extract(technical,'$.quantity')*json_extract(technical,'$.width_mm')*json_extract(technical,'$.height_mm')/1000000.0),0) AS estimated_area
-    FROM ops_items WHERE project_id=? AND active=1 GROUP BY category`,[projectId]);
+    FROM ops_items WHERE project_id=? AND active=1
+      AND (source_document_id IS NULL OR source_document_id NOT IN (SELECT value FROM json_each(?)))
+    GROUP BY category`,[projectId,JSON.stringify(Object.keys(modes).map(Number))]);
   const total=rows.reduce((a,r)=>({items:a.items+r.items,quantity:a.quantity+r.quantity,estimated_area:a.estimated_area+r.estimated_area}),
     {items:0,quantity:0,estimated_area:0});
   const approvals=db.get(`SELECT COUNT(CASE WHEN c.status='pending' THEN 1 END) AS pending_changes,
@@ -607,7 +621,7 @@ function projectContext(db,id) {
   return {project,customer:publicCustomer,operations:state,boqs:eligibleBoqs(db,project),
     specification_defaults:db.all('SELECT description,category,system,technical FROM ops_project_specs WHERE project_id=? ORDER BY save_sequence DESC,updated_at DESC,rowid DESC',[id])
       .map(row=>({...row,technical:parse(row.technical,{})})),
-    linked_boqs:linked.map(({document_id,snapshot,...source})=>({...parse(snapshot),...source,id:document_id})),dashboard:state?dashboard(db,id):null};
+    linked_boqs:linked.map(({document_id,snapshot,...source})=>({...parse(snapshot),...source,id:document_id})),dashboard:state?dashboard(db,id,state.details.invoice_modes):null};
 }
 
 module.exports = {authorizeOperations,record,pageOptions,projectChoices,projectContext,operation,setup,changeProjectDetails,getItem,

@@ -1,11 +1,13 @@
 {
   "name": "easy-commercial",
-  "version": "3.0.7",
+  "version": "3.0.8",
   "description": "Easy Commercial — Quotes, invoices, accounts, payments, and progress certificates.",
   "author": "Yasser Diab",
   "main": "electron/main.cjs",
   "private": true,
   "scripts": {
+    "app:push": "node scripts/release-git.cjs push",
+    "test:delivery-cards": "node scripts/test-delivery-cards.cjs",
     "app": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/app.ps1",
     "app:check": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/app.ps1 -Check",
     "app:signing": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/app.ps1 -Setup",

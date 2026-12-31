@@ -23,7 +23,7 @@ module.exports=async({api,db,user,project,customer,endpoint,order,first,second,.
  const leaves=await confirm(['leaves','blades'],'2026-11-29');assert.notEqual(frames.reference,leaves.reference);
  const service=require('../server/project-operations/manual-shipments.cjs'),access={user,all_projects:true,capabilities:['ops_view','ops_edit','ops_load','ops_release','ops_export']};
  for(const locale of ['en','ar'])fs.writeFileSync(path.join(dir,'manual-frames-'+locale+'.pdf'),await api(notes+'/'+frames.id+'/pdf','POST',{locale}));
- if(process.env.AM_SHIPMENT_UI==='1')await require('../tmp/shipment-stability-208-review/ui.cjs')({...context,api,db,user,project,customer,origin:context.origin,plan});
+ if(process.env.AM_SHIPMENT_UI==='1')await require('./fixtures/shipment-stability-208-review/ui.cjs')({...context,api,db,user,project,customer,origin:context.origin,plan});
  const firstHtml=service.report(db,access,frames.id,{locale:'en'},{}).html;assert.ok(firstHtml.includes('Shipment date')&&firstHtml.includes('2026-11-26'));assert.ok(firstHtml.includes('Loaded 2')&&firstHtml.includes('Frames')&&firstHtml.includes('Components on this vehicle only'));assert.ok(firstHtml.includes('Size cm')&&firstHtml.includes('120')&&firstHtml.includes('150'));
  const mmHtml=service.report(db,access,frames.id,{locale:'en',summary_unit:'mm'},{}).html;
  assert.ok(mmHtml.includes('Size mm')&&/1,?200/.test(mmHtml)&&/1,?500/.test(mmHtml));

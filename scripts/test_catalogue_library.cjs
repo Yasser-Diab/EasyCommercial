@@ -73,7 +73,7 @@ module.exports=async({api,db,user,customer,origin})=>{
  const second={system:identity.system,code:'PS6601'},adminReview=await as(admin,'/profiles/delete-review','POST',second,200);
  await as(admin,'/profiles','DELETE',{...second,confirmation_token:adminReview.confirmation_token,confirmation_code:second.code,confirmation_system:second.system,reason:'Admin catalogue cleanup verified',acknowledged:true},200);
  assert.equal(db.all('PRAGMA foreign_key_check').length,0);
- if(process.env.AM_CATALOGUE_UI==='1')await require('../tmp/catalogue-rebuild-208/ui.cjs')({origin,user,order,employee:employee.user,api,db});
+ if(process.env.AM_CATALOGUE_UI==='1')await require('./fixtures/catalogue-rebuild-208/ui.cjs')({origin,user,order,employee:employee.user,api,db});
  fs.writeFileSync(path.join(target,'api-verification.json'),JSON.stringify({catalogue_profiles:source.profiles.filter(p=>p.code_verified).length,codes_awaiting_review:source.profiles.filter(p=>!p.code_verified).length,ocr_codes_quarantined:true,explicit_code_check_required:true,pdf_sources_only:true,legacy_profiles_not_suggested:true,rule_profiles_not_learned:true,arabic_briefs:true,correct_families:true,manual_excel_calculation:1435,manager_and_admin_deletion:true,employee_with_full_grants_rejected:true,typed_confirmation_enforced:true,audit_snapshot:true,deleted_profile_not_resurrected:true,new_issue_blocked:true,issued_snapshot_unchanged:true,pdf_outputs:['assembly-summary','appendix','tickets'],languages:['en','ar']},null,2));
  console.log('Catalogue-only source integrity, manual calculations, protected deletion, historical snapshots and six PDF outputs passed.');
 };

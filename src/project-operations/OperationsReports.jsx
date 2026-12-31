@@ -14,13 +14,14 @@ const stageNames={installation:["التركيب","Installation"],specifications:
   completed:["مكتمل","Completed"],review:["مراجعة التعديلات","Changes to review"],rejected:["مرفوض","Rejected"]};
 const unit=(name,locale)=>locale==="ar"?({"m²":"م²","l.m":"م.ط",Pcs:"عدد",kg:"كجم","m³":"م³",ton:"طن","Lump sum":"مقطوعية"}[name]||name):name;
 
-export function useOrderOutput(props,kind,rows){
+export function useOrderOutput(props,kind,rows,filters={},pending=false,summary){
   const {request,t,can,workspaceScope,uiLanguage,ctx,path}=props
   const work=kind==='manufacturing'||kind==='installation'
   const project=work?ctx?.project:workspaceScope?.project
   const list=work?path+'/orders':kind==='delivery'?'/delivery-notes':'/loading-orders'
   return useCardOutput({t,kind,enabled:can('export'),scope:cardScope(work?ctx?.customer:workspaceScope?.customer,project),choices:customerChoices(rows),
-    all:(selected,signal)=>collectCards(page=>request(list+queryString(work?{page}:{customer_id:selected.id,project_id:project?.id,page})),signal),
+    batchDisabled:pending||!rows?.length,summary,
+    all:(selected,signal)=>collectCards(page=>request(list+queryString({...filters,...(!work?{customer_id:selected.id,project_id:project?.id}:{}),page})),signal),
     async load(row,format,signal,services){
       let endpoint=list+'/'+row.id
       const options={locale:uiLanguage,summary_unit:currentUnit(),card_output:true,kind}
@@ -90,7 +91,7 @@ export function RunningProjects(props){
  useEffect(()=>{let live=true;request('/progress-preferences').then(value=>{if(live){setPreferences({stages:[],responsibles:[],include_completed:false,...value});setReady(true);}}).catch(()=>setReady(true));return()=>{live=false;};},[request]);
  function change(next){setPreferences(next);setPage(1);request('/progress-preferences',{method:'PATCH',body:next}).catch(()=>{});}
  const view=useCardView('progress',t,['newest','oldest','name','customer','loading','installation']);
- const filters={q,stages:preferences.stages.join(','),responsibles:preferences.responsibles.join(','),include_completed:preferences.include_completed?'1':'0',...view.params};
+ const filters={q,customer_id:props.workspaceScope?.customer?.id,project_id:props.workspaceScope?.project?.id,stages:preferences.stages.join(','),responsibles:preferences.responsibles.join(','),include_completed:preferences.include_completed?'1':'0',...view.params};
  const data=useResource(request,active&&ready?'/reports/progress'+queryString({...filters,page}):null,revision);
  const items=data.data?.items||[];
  return <section className="pc-panel pc-stack ops-progress" data-localized>
@@ -134,7 +135,7 @@ export function RunningProjects(props){
 
 export function QuantityTakeoff(props){
   const {request,t,active,revision,uiLanguage}=props;
-  const [mode,setMode]=useState("project"),[project,setProject]=useState(""),[customer,setCustomer]=useState(""),[page,setPage]=useState(1);
+  const [mode,setMode]=useState("project"),[project,setProject]=useState(String(props.workspaceScope?.project?.id||"")),[customer,setCustomer]=useState(String(props.workspaceScope?.customer?.id||"")),[page,setPage]=useState(1);
   const [from,setFrom]=useState(localDate().slice(0,8)+"01"),[to,setTo]=useState(localDate());
   const choices=useResource(request,active?"/report-options":null,revision);
   const ready=mode==="loading"||mode==="project"&&project||mode==="customer"&&customer;
@@ -157,9 +158,9 @@ export function QuantityTakeoff(props){
       <div><span>{t("المساحة التقديرية م²","Estimated area m²")}</span><strong dir="ltr">{quantity(data.data.totals.estimated_area)}</strong></div></div>
       {mode==="loading"&&<><div className="pc-toolbar">{Object.entries(data.data.totals.components).map(([kind,value])=><span className="pc-chip" key={kind}>{display(panelNames,kind,t)}: <bdi>{quantity(value)}</bdi></span>)}</div>
         <p className="pc-caption">{t("تُحصر الفتحات المكتملة بعد تحميل جميع مكوناتها؛ وتظهر مكونات التحميل الجزئي منفصلة.","Complete openings require all their components to be loaded; partial loading components are shown separately.")}</p></>}
-      <Table headers={[t("المشروع","Project"),t("البند / الفتحة","Item / opening"),...(mode==="loading"?[t("أمر التشغيل","Work order")]:[]),t("كمية الأعمال","Work quantity"),
+      <Table headers={[t("المشروع","Project"),t("البند / الفتحة","Item / opening"),...(mode==="loading"?[t("أمر التشغيل / التحميل","Work / loading order")]:[]),t("كمية الأعمال","Work quantity"),
         t("الوحدة","Unit"),t("العدد","Count"),lengthLabel(t("المقاس","Size"),currentUnit(),uiLanguage)]}
-        rows={data.data.items.map(item=>[item.key,[item.project,<>{item.tag}<br/>{item.description}</>,...(mode==="loading"?[<>{item.order}<small className="pc-caption">{item.loading_references.join(" / ")}</small></>]:[]),<bdi>{quantity(item.quantity)}</bdi>,
+        rows={data.data.items.map(item=>[item.key,[item.project,<>{item.tag&&<>{item.tag}<br/></>}{item.description}{item.manual&&mode!=="loading"&&<small className="pc-caption"><bdi>{[item.order,...item.loading_references].join(" / ")}</bdi></small>}</>,...(mode==="loading"?[<>{item.order}<small className="pc-caption">{item.loading_references.join(" / ")}</small></>]:[]),<bdi>{quantity(item.quantity)}</bdi>,
           unit(item.unit,uiLanguage),<bdi>{quantity(item.count)}</bdi>,item.width_mm!=null&&item.height_mm!=null?<DimensionPair values={[quantity(shownLength(item.width_mm)),quantity(shownLength(item.height_mm))]} locale={uiLanguage}/>:"—"]])}
         empty={t("لا توجد كميات في هذا النطاق.","No quantities in this scope.")}/><Page data={data.data} onPage={setPage} t={t}/></>}
     {ready&&<PdfOutput key={queryString(filters)} {...props} kind="quantities" filters={filters} disabled={data.pending||choices.pending}/>}

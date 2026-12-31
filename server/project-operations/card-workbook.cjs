@@ -45,7 +45,7 @@ async function workbook(html,locale){
   for(const {cells,style} of rows){
     if(style==='head')labels=cells
     const data=cells.map((v,i)=>{
-      if(['data','total'].includes(style)&&i>0&&/quantity|count|frames|leaves|screens|blades|fixed|الكمية|العدد|الحلوق|الضلف|السكاكين|السلك|الثوابت/i.test(labels[i]||'')&&/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(v))return Number(v.replaceAll(',',''))
+      if(['data','total'].includes(style)&&i>0&&/quantity|count|area|المساحة|frames|leaves|screens|blades|fixed|الكمية|العدد|الحلوق|الضلف|السكاكين|السلك|الثوابت/i.test(labels[i]||'')&&/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(v))return Number(v.replaceAll(',',''))
       return v.slice(0,32767)
     })
     const row=sheet.addRow(data)

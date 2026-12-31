@@ -778,6 +778,7 @@ async function main() {
     assert.ok((await api(ops+'/catalogue')).categories.find(row=>row.id==='doors').systems.some(row=>row.id==='doors-25'));
     assert.equal((await api(typePath+'/items/'+b.id)).description,'Custom bedroom opening');
     assert.equal(db.all('PRAGMA foreign_key_check').length,0);
+    await require('./test-delivery-summary.cjs')({api,db,origin,activeToken,customer,compactProject,compactItems,groupDoc,seedBoq,manager});
     console.log("Project Operations integration, grouped descriptions, customer type defaults, exceptions, catalogue upgrades, locks, per-order loading extras, finance and loading passed");
   } finally {
     global.fetch=nativeFetch;

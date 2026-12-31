@@ -186,6 +186,14 @@ function registerOperations(app,db,{branding,allocateDocument,renderPdf}) {
     const pdf=await renderPdf(html,{report_language:req.body.locale==='en'?'en':'ar',prepared_by:access.user.display_name||access.user.username});
     res.set('Cache-Control','no-store').set('Access-Control-Expose-Headers','Content-Disposition, X-Report-Page-Setup').attachment(name).type('application/pdf').send(pdf);
   });
+  endpoint('post',['/delivery-summary/pdf','/delivery-summary/xlsx'],'ops_export',async(req,access,_,res)=>{
+    const {html,name,locale,projectId,landscape}=require('./delivery-summary.cjs').report(db,access,req.body,branding());
+    // Export routing uses the resolved scope even when the search narrowed a customer to one project.
+    req.deliveryProject=projectId;
+    if(req.path.endsWith('/xlsx'))return require('./card-workbook.cjs').send(res,html,locale,name);
+    const pdf=await renderPdf(html,{landscape,report_language:locale,prepared_by:access.user.display_name||access.user.username});
+    res.set('Cache-Control','no-store').set('Access-Control-Expose-Headers','Content-Disposition, X-Report-Page-Setup').attachment(name).type('application/pdf').send(pdf);
+  });
   get('/delivery-notes',(req,access)=>require('./delivery-notes.cjs').list(db,access,req.query));
   get('/delivery-notes/:noteId',(req,access)=>require('./delivery-notes.cjs').get(db,access,req.params.noteId));
   patch('/delivery-notes/:noteId','ops_load',(req,access)=>require('./delivery-notes.cjs').save(db,access,req.params.noteId,req.body));

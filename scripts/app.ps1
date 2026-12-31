@@ -32,11 +32,21 @@ if ($policy.androidTrack -eq 'legacy') {
   Assert-ECAndroidIdentity "$dir\easycommercial.p12" (Get-Content "$dir\password.dpapi" | ConvertTo-SecureString)
 } else {throw 'Unknown Android signing channel'}
 Write-Host 'Windows unsigned. Installer version, blockmap and update digests are checked.'
+if (!(Get-Command git.exe -ErrorAction SilentlyContinue)) {
+  $gitDir=@("$env:ProgramFiles\Git\cmd","I:\codingTools\git\cmd","E:\codingTools\git\cmd") |
+    Where-Object {Test-Path -LiteralPath "$_\git.exe"} | Select-Object -First 1
+  if (!$gitDir) {throw 'Install Git for Windows or add git.exe to PATH'}
+  $env:Path="$gitDir;$env:Path"
+}
+node scripts/release-git.cjs check
+if ($LASTEXITCODE) {throw 'GitHub release check failed before building'}
 if ($Check) {return}
 $env:EC_ISOLATED_TEST='0'
 $env:AM_APP_VARIANT='main'
 npm.cmd run test:cloud
 if ($LASTEXITCODE) {throw 'Cloud or chat checks failed'}
+node scripts/release-git.cjs snapshot
+if ($LASTEXITCODE) {throw 'Could not record the source commit for this build'}
 npm.cmd run release:build
 if ($LASTEXITCODE) {throw 'EasyCommercial installer build failed'}
 $cloud = Get-Content -Raw -Encoding UTF8 electron/cloud-target.json | ConvertFrom-Json
@@ -46,5 +56,9 @@ if ($cloud.enabled) {
   & .\node_modules\.bin\electron.cmd scripts/check-cloud-desktop.cjs
   if ($LASTEXITCODE) {throw 'Packaged cloud sign-in or service check failed before publication'}
 }
+node scripts/release-git.cjs verify
+if ($LASTEXITCODE) {throw 'Source verification failed before publication'}
 npm.cmd run release:publish
 if ($LASTEXITCODE) {throw 'EasyCommercial publication failed. Check the last completed step above.'}
+node scripts/release-git.cjs push
+if ($LASTEXITCODE) {throw 'The Cloudflare release completed. Retry only the source push with npm.cmd run app:push.'}

@@ -14,8 +14,10 @@ const format=value=>value==null?"—":new Intl.NumberFormat("en-US",{maximumFrac
 function projectRows(db,access,query={}){
   const scope=scopeSql(access,"p.id"),project=idOf(query.project_id),customer=idOf(query.customer_id),q=lookup(query.q);
   const rows=db.all(`SELECT p.id,p.name,p.code,p.customer_id,p.created_at,c.created_at AS customer_created_at,c.display_name AS customer,o.details
-    FROM ops_projects o JOIN cert_projects p ON p.id=o.project_id JOIN parties c ON c.id=p.customer_id
+    FROM cert_projects p LEFT JOIN ops_projects o ON p.id=o.project_id JOIN parties c ON c.id=p.customer_id
     WHERE ${scope.clause} AND (? IS NULL OR p.id=?) AND (? IS NULL OR p.customer_id=?)
+      AND (o.project_id IS NOT NULL OR EXISTS(SELECT 1 FROM ops_manual_loading_orders m
+        JOIN ops_manual_shipments s ON s.loading_order_id=m.id WHERE m.project_id=p.id))
     ORDER BY p.created_at DESC,p.id DESC`,[...scope.params,project,project,customer,customer]);
   if(project&&!rows.length)fail(404,"Operational project not found");
   const matchingOrders = new Set(q && query.search_orders==='1' ? db.all(
@@ -35,11 +37,15 @@ function reportOptions(db,access){
 function grouped(rows,key){const result=new Map();for(const item of rows){const entries=result.get(item[key])||[];entries.push(item);result.set(item[key],entries);}return result;}
 function sourceData(db,projects){
   const ids=JSON.stringify(projects.map(({id})=>id)),inside="IN (SELECT value FROM json_each(?))";
+  const modes=new Map(projects.map(p=>[p.id,p.details.invoice_modes||{}]));
+  const included=row=>!modes.get(row.project_id)?.[row.source_document_id];
   const items=db.all(`SELECT id,code,project_id,source_document_id,active,version,category,system,technical,commercial FROM ops_items WHERE appendix_origin_item_id IS NULL AND project_id ${inside}`,[ids])
-    .map(item=>({...item,technical:parse(item.technical,{}),commercial:parse(item.commercial,{})}));
-  const orders=db.all(`SELECT * FROM ops_orders WHERE project_id ${inside} ORDER BY id DESC`,[ids]);
+    .filter(included).map(item=>({...item,technical:parse(item.technical,{}),commercial:parse(item.commercial,{})}));
+  const itemIds=new Set(items.map(item=>item.id));
+  const orders=db.all(`SELECT * FROM ops_orders WHERE project_id ${inside} ORDER BY id DESC`,[ids]).filter(included);
+  const orderIds=new Set(orders.map(order=>order.id));
   const openings=db.all(`SELECT oi.*,o.project_id,o.status,o.kind,o.service_data FROM ops_order_items oi JOIN ops_orders o ON o.id=oi.order_id
-    WHERE o.project_id ${inside} AND oi.item_id IN(SELECT id FROM ops_items WHERE appendix_origin_item_id IS NULL)`,[ids]).map(item=>{
+    WHERE o.project_id ${inside} AND oi.item_id IN(SELECT id FROM ops_items WHERE appendix_origin_item_id IS NULL)`,[ids]).filter(item=>itemIds.has(item.item_id)&&orderIds.has(item.order_id)).map(item=>{
       const quantities=parse(item.quantities,{}),specification=parse(item.specification,{}),technical=specification.technical||{};
       if(Object.keys(quantities).length){
         if(['draft','released'].includes(item.status)&&quantities.sliding>0&&!Object.hasOwn(quantities,'sliding_blades'))quantities.sliding_blades=quantities.sliding;
@@ -51,8 +57,9 @@ function sourceData(db,projects){
       }
       return {...item,quantities,specification};
     });
+  const openingIds=new Set(openings.map(item=>item.id));
   const loads=db.all(`SELECT l.*,b.loading_date,b.order_id,b.reference,o.project_id,o.status FROM ops_load_lines l JOIN ops_loads b ON b.id=l.load_id
-    JOIN ops_orders o ON o.id=b.order_id WHERE o.project_id ${inside} AND l.order_item_id IN(SELECT oi.id FROM ops_order_items oi JOIN ops_items i ON i.id=oi.item_id WHERE i.appendix_origin_item_id IS NULL) ORDER BY b.loading_date,b.id`,[ids]);
+    JOIN ops_orders o ON o.id=b.order_id WHERE o.project_id ${inside} AND l.order_item_id IN(SELECT oi.id FROM ops_order_items oi JOIN ops_items i ON i.id=oi.item_id WHERE i.appendix_origin_item_id IS NULL) ORDER BY b.loading_date,b.id`,[ids]).filter(load=>openingIds.has(load.order_item_id));
   return {items,orders,openings,loads,ids,itemsByProject:grouped(items,"project_id"),ordersByProject:grouped(orders,"project_id"),
     openingsByProject:grouped(openings,"project_id"),loadsByProject:grouped(loads,"project_id"),loadsByOpening:grouped(loads,"order_item_id")};
 }
@@ -190,6 +197,7 @@ function workQuantities(db,access,query={},all=false){
       count,quantity:perOpening==null?null:round(perOpening*count),components:loaded,
       estimated_area:technical.width_mm!=null&&technical.height_mm!=null?round(count*technical.width_mm*technical.height_mm/1e6):null}));
   }
+  for(const row of require('./manual-takeoff.cjs').manualTakeoff(db,projects,from,to))records.push(row);
   const quantities=new Map(),totals={quantities:[],count:null,estimated_area:null,components:{}};
   for(const item of records){if(item.quantity!=null&&item.unit)quantities.set(item.unit,round((quantities.get(item.unit)||0)+item.quantity));
     if(item.count!=null&&item.category!=='accessories')totals.count=Number(totals.count||0)+Number(item.count);
@@ -222,11 +230,11 @@ function managementReport(kind,data,options,branding){
       [t("من","From"),data.from],[t("حتى","Through"),data.to],[t("الكميات","Quantities"),data.totals.quantities.map(item=>format(item.quantity)+' '+unitName(item.unit,locale)).join(' + ')],
       [loaded?t("الفتحات المكتملة التحميل","Complete loaded openings"):t("العدد الفني","Technical count"),format(data.totals.count)],
       [t("المساحة التقديرية م²","Estimated area m²"),format(data.totals.estimated_area)]])+'</section>'+
-      (loaded?'<section>'+grid(Object.entries(data.totals.components).map(([kind,value])=>[t(...components[kind]),format(value)]))+
+      (loaded?'<section>'+grid(Object.entries(data.totals.components).map(([kind,value])=>[components[kind]?t(...components[kind]):kind,format(value)]))+
         '<p>'+escape(t("تُحصر كميات الفتحات المكتملة بعد تحميل جميع مكوناتها. تظهر مكونات التحميل الجزئي منفصلة.","Complete opening quantities require all their components to be loaded. Partial loading components are shown separately."))+'</p></section>':'')+
-      '<section class="loading"><table><thead>'+row([t("المشروع","Project"),t("البند / الفتحة","Item / opening"),...(loaded?[t("أمر التشغيل","Work order")]:[]),
+      '<section class="loading"><table><thead>'+row([t("المشروع","Project"),t("البند / الفتحة","Item / opening"),...(loaded?[t("أمر التشغيل / التحميل","Work / loading order")]:[]),
         t("كمية الأعمال","Work quantity"),t("الوحدة","Unit"),t("العدد","Count"),units.title(t("العرض × الارتفاع مم","Width × height mm")),t("المساحة التقديرية م²","Estimated area m²")],"th")+
-      '</thead><tbody>'+data.items.map(item=>row([item.project_code+' · '+item.project,item.tag+' · '+item.description,...(loaded?[[item.order,...item.loading_references].join(' / ')]:[]),format(item.quantity),unitName(item.unit,locale),
+      '</thead><tbody>'+data.items.map(item=>row([item.project_code+' · '+item.project,[item.tag,item.description,!loaded&&item.manual?[item.order,...item.loading_references].join(' / '):''].filter(Boolean).join(' · '),...(loaded?[[item.order,...item.loading_references].join(' / ')]:[]),format(item.quantity),unitName(item.unit,locale),
         format(item.count),item.width_mm!=null&&item.height_mm!=null?dimensionPair([format(units.size(item.width_mm)),format(units.size(item.height_mm))],locale):'',format(item.estimated_area)])).join('')+'</tbody></table></section>';
   }
   return wrap({locale,branding,title,color:"#adc4cf",body}).replace('</style>','bdi[dir="ltr"]{white-space:nowrap;font-variant-numeric:tabular-nums}</style>');

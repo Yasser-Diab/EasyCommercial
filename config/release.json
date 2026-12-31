@@ -5,8 +5,8 @@
   "androidSigner": "498fc9a4d2a5f8c4ab024f3681d1fd9dc28fea04635ecc4af8431ad79c367519",
   "keepVersions": 3,
   "notes": {
-    "en": "Fill from each cell corner. Numbered fills offer Copy Cells or Copy Series. On Android, hold two seconds to select and three for the menu. Delete clears the selection. Certificate totals omit unit prices.",
-    "ar": "السحب من زاوية كل خلية للنسخ أو إنشاء سلسلة عند وجود أرقام. على أندرويد اضغط ثانيتين للتحديد وثلاثًا للقائمة. زر Delete يمسح محتوى الخلايا المحددة. إخفاء سعر الوحدة في إجماليات المستخلصات."
+    "en": "Save filtered delivery notes separately or as one loading summary. Manual deliveries appear in quantity takeoffs. Open operations tools directly from Projects and manage each invoice separately.",
+    "ar": "حفظ أذون التسليم المصفاة منفردة أو في حصر تحميل واحد. يشمل حصر الكميات الأذون اليدوية. أدوات التشغيل ظاهرة في المشروعات ويمكن استبعاد أو إغلاق كل فاتورة على حدة."
   },
   "mandatory": false,
   "minimumServerVersion": "2.3.3",

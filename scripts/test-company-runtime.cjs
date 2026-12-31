@@ -5,7 +5,7 @@ module.exports=async mf=>{
     console.log(path,r.status);
     if(r.status!==status){console.error((await r.text()).slice(0,650));throw Error('Unexpected status '+r.status+' for '+path);}
     if(r.headers.get('Content-Type')==='application/pdf')return Buffer.from(await r.arrayBuffer());
-    if(path.includes('/xlsx?'))return Buffer.from(await r.arrayBuffer());
+    if(path.endsWith('/xlsx')||path.includes('/xlsx?'))return Buffer.from(await r.arrayBuffer());
     if(path.includes('/html?'))return r.text();
     if(r.headers.get('Content-Type')==='application/vnd.easycommercial.print+json')return {job:await r.json()};
     return r.json();
@@ -26,6 +26,34 @@ module.exports=async mf=>{
   const made=await call('parties',201,11,{base_name:newParty,display_name:newParty});
   assert((await call('lookups')).customers.some(c=>c.id===made.id));
   await call('project-operations/loading-orders');
+  const notes=await call('project-operations/delivery-notes');
+  if(notes.items.length){
+    const first=notes.items[0];
+    const filters={project_id:first.project_id,customer_id:first.customer_id,locale:'ar',area:'minimum',minimum_area:1};
+    const job=JSON.parse((await call('project-operations/delivery-summary/pdf',200,11,filters)).toString());
+    assert(job.flags.legacy&&job.flags.footer);
+    assert(job.html.includes('حصر تحميل')&&job.html.includes('امر التحميل'));
+    const bytes=await call('project-operations/delivery-summary/xlsx',200,11,filters);
+    const book=new (require('exceljs').Workbook)();
+    await book.xlsx.load(bytes);
+    const sheet=book.worksheets[0],values=sheet.getSheetValues(),header=values.findIndex(row=>row?.includes('امر التحميل'));
+    assert(header>0&&sheet.views[0].rightToLeft);
+    assert(values.slice(header+1).some(row=>/^\d+$/.test(row?.[1])));
+    if(process.argv.includes('--print')){
+      const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+      const browser=await chromium.launch({headless:true,channel:process.env.EC_TEST_BROWSER||'chrome'});
+      try{
+        const page=await browser.newPage();
+        await page.route('**/*',r=>r.abort());
+        await page.setContent(job.html);
+        await page.evaluate(()=>document.fonts.ready.then(()=>true));
+        const buffer=await page.pdf({format:'A4',landscape:job.flags.landscape,printBackground:true,displayHeaderFooter:true,
+          headerTemplate:'<div></div>',footerTemplate:job.flags.footer,margin:{top:'0.35in',bottom:'1.35in',left:'0.35in',right:'0.35in'}});
+        assert((await require('pdf-lib').PDFDocument.load(buffer)).getPageCount()>0);
+      }finally{await browser.close()}
+      console.log('Filtered delivery summary PDF and Excel passed in the cloud runtime');
+    }
+  }
   await call('users');
   await call('documents');
   await call('parties');

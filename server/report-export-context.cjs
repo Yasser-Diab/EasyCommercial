@@ -3,6 +3,10 @@ function identity(db){let id=db.get("SELECT value FROM app_settings WHERE key='p
 const folders={loading:'Loading orders',delivery:'Delivery notes',manufacturing:'Manufacturing orders','assembly-summary':'Assembly orders',cutting:'Cutting orders',drawings:'Workshop drawings',tickets:'Tickets',glass:'Glass orders',accessories:'Accessory orders','accessory-appendix':'Accessory appendices',appendix:'Cutting appendices',materials:'Material takeoffs',IR:'Inspection requests',MIR:'Material inspection requests',offer:'Price offers',price_offer:'Price offers',invoice:'Invoices',statement:'Account statements',certificate:'Progress certificates',bundle:'Manufacturing orders',approvals:'Approvals',maintenance:'Maintenance orders',installation:'Installation reports',iso_ipc:'ISO-IPC certificates'};
 function resolve(db,req){
  const route=req.path||req.url||'',q={...req.query,...req.body};let projectId=Number(q.project_id)||null,kind=q.kind,match;
+ if(route.includes('/delivery-summary/')){
+  const project=req.deliveryProject&&db.get('SELECT name FROM cert_projects WHERE id=?',[req.deliveryProject]);
+  return project?{key:'database:'+identity(db)+'|project:'+req.deliveryProject,name:project.name,folder:folders.delivery}:null;
+ }
  if((match=route.match(/\/projects\/(\d+)/)))projectId=Number(match[1]);
  if((match=route.match(/\/loading-orders\/(\d+)/))){projectId=db.get('SELECT project_id FROM ops_manual_loading_orders WHERE id=?',[Number(match[1])])?.project_id;kind='loading';}
  if((match=route.match(/\/delivery-notes\/(manual-)?(\d+)/))){projectId=match[1]?db.get('SELECT o.project_id FROM ops_manual_shipments s JOIN ops_manual_loading_orders o ON o.id=s.loading_order_id WHERE s.id=?',[Number(match[2])])?.project_id:db.get('SELECT o.project_id FROM ops_loads s JOIN ops_orders o ON o.id=s.order_id WHERE s.id=?',[Number(match[2])])?.project_id;kind='delivery';}

@@ -3,7 +3,7 @@ import {useSectionBack} from '../workspace-trail.jsx'
 import {SignatureInput,useSignatureDirectory} from '../signature-directory.jsx';
 import DeliveryNotes from './DeliveryNotes.jsx';
 import {lazy,Suspense,useCallback,useEffect,useState} from "react";
-import {ClipboardList,Factory,History,Layers3,Truck,Users} from "lucide-react";
+import {ClipboardList,Factory,History,Layers3,Truck,Users,PackageCheck,ClipboardCheck,ChartNoAxesCombined,FileSpreadsheet,FolderOpen} from "lucide-react";
 import {queryString,useDebounce,useResource} from "../certificates/shared.jsx";
 import "../certificates/certificates.css";
 import "./operations.css";
@@ -117,12 +117,21 @@ export default function ProjectOperations({destination,onNavigate,onOrderRemoved
   }
   const documentLabel=(doc)=>doc.document_type==="invoice"?t("فاتورة","Invoice"):t("عرض سعر","Quotation");
   return <div className="pc-workspace ops-workspace" dir={uiLanguage==="ar"?"rtl":"ltr"}>
-    {!focused&&view==='projects'&&!projectId&&<details className="ec-ops-tools"><summary>{t('أدوات التشغيل','Operations tools')}</summary>
-    <nav className="pc-tabs" aria-label={t("أقسام إدارة التشغيل","Operations management sections")}>
-      {[["projects","المشروعات","Projects"],["loading","أوامر التحميل","Loading Orders"],["delivery","أذون التسليم","Delivery Notes"],["inspections","الفحص والاستلام IR / MIR","Inspections IR / MIR"],["fabrication","القص والتجميع والتصنيع","Cutting and fabrication"],["progress","متابعة التشغيل","Work progress"],["quantities","حصر الكميات","Quantity takeoff"]].map(([id,ar,en])=>
-        <button type="button" key={id} aria-pressed={view===id} onClick={()=>onNavigate?onNavigate({key:({fabrication:'hd',projects:'project-operations',quantities:'takeoff'})[id]||id,customer:workspaceScope?.customer}):setView(id)}>{t(ar,en)}</button>)}
-    </nav>
-    </details>}
+    {!focused&&!projectId&&(!onNavigate||view==='projects')&&
+      <nav className="ec-ops-tools" aria-label={t('أدوات التشغيل','Operations tools')}>
+        {[
+          ['projects','المشروعات','Projects',FolderOpen],
+          ['loading','أوامر التحميل','Loading orders',Truck],
+          ['delivery','أذون التسليم','Delivery notes',PackageCheck],
+          ['inspections','الفحص والاستلام IR / MIR','Inspections IR / MIR',ClipboardCheck],
+          ['fabrication','القص والتجميع والتصنيع','Cutting and fabrication',Factory],
+          ['progress','متابعة التشغيل','Work progress',ChartNoAxesCombined],
+          ['quantities','حصر الكميات','Quantity takeoff',FileSpreadsheet]
+        ].map(([id,ar,en,Icon])=>
+          <button type="button" key={id} aria-pressed={view===id} onClick={()=>onNavigate?onNavigate({key:({fabrication:'hd',projects:'project-operations',quantities:'takeoff'})[id]||id,customer:workspaceScope?.customer}):setView(id)}>
+            <Icon size={18}/>{t(ar,en)}
+          </button>)}
+      </nav>}
     {active!==false&&<div className="ec-scan-strip">
       {projectId&&view==='projects'&&<><div className="ec-order-title"><bdi>{current?.project.code}</bdi> <strong>{current?.project.name}</strong> · {current?.customer.name}</div>
         {!focused&&<button type="button" onClick={()=>{if(destination?.project&&onNavigate)onNavigate({key:destination.key,customer:destination.customer});else releaseProject()}}>{t("اختيار مشروع آخر","Choose another project")}</button>}
@@ -213,6 +222,7 @@ function Overview({ctx,request,path,t,can,catalogue,reload,onOpenDocument,uiLang
   const totals=loading.data?.totals;
   const boq=state.boq_snapshot;
   const total=ctx.dashboard.total;
+  const invoices=ctx.linked_boqs.filter(doc=>doc.document_type==='invoice');
   return <>
     <div className="pc-toolbar"><h3>{t("بيانات المشروع","Project details")}</h3>
       <button type="button" onClick={()=>onOpenDocument(boq,ctx.customer)}>
@@ -235,6 +245,23 @@ function Overview({ctx,request,path,t,can,catalogue,reload,onOpenDocument,uiLang
       rows={ctx.dashboard.rows.map((row)=>[row.category,[catalogue.categories.find(({id})=>id===row.category)?.[uiLanguage] ||
         t("بانتظار التصنيف","Unclassified"),quantity(row.items),quantity(row.quantity),quantity(row.estimated_area)]])} empty=""/>
     <form className="pc-stack" onSubmit={(event)=>{event.preventDefault();action.run(path,"PATCH",{version:state.version,details:draft});}}>
+      {invoices.length>0&&<fieldset className="ec-invoice-scope" disabled={!can("edit")||action.busy}>
+        <legend>{t('الفواتير في الحصر والمتابعة','Invoices in takeoff and progress')}</legend>
+        <p className="pc-caption">{t('تُستبعد الفاتورة المرجعية والمغلقة من الحصر والمتابعة. الإغلاق يمنع أيضًا إنشاء أوامر جديدة. لا تتغير الحسابات أو الأذون السابقة.',
+          'Reference and closed invoices are excluded from takeoff and progress. Closing also prevents new orders. Accounts and existing delivery notes are preserved.')}</p>
+        <div className="pc-form">{invoices.map(doc=><label key={doc.id}>
+          <span>{t('فاتورة','Invoice')} <bdi>{doc.operation_no||doc.document_no}</bdi> {doc.title}</span>
+          <select value={draft.invoice_modes?.[doc.id]||'active'} onChange={e=>{
+            const invoice_modes={...draft.invoice_modes};
+            if(e.target.value==='active')delete invoice_modes[doc.id];else invoice_modes[doc.id]=e.target.value;
+            setDraft({...draft,invoice_modes});
+          }}>
+            <option value="active">{t('نشطة · ضمن الحصر','Active · include in takeoff')}</option>
+            <option value="reference">{t('مرجع فقط · خارج الحصر','Reference only · exclude')}</option>
+            <option value="closed">{t('مغلقة لهذا المشروع','Closed for this project')}</option>
+          </select>
+        </label>)}</div>
+      </fieldset>}
       <fieldset disabled={!can("edit")||action.busy}><legend>{t("بيانات الموقع والتسليم","Site & delivery")}</legend><div className="pc-form">
         {fields.filter(([key])=>["customer_project_code","address","building","start_date","delivery_date","contract_ref"].includes(key))
           .map(([key,ar,en,type])=><Text key={key} label={t(ar,en)} value={draft[key]} type={type} onChange={(value)=>setDraft({...draft,[key]:value})}/>)}

@@ -93,9 +93,21 @@
 .ec-hd-choice .hd-diagram svg{max-height:128px}
 .ec-hd-chips{display:flex;gap:8px;flex-wrap:wrap;max-height:120px;overflow:auto}
 .ec-hd-chips span,.ec-order-title bdi{border:1px solid var(--line);color:var(--accent);padding:4px 8px;border-radius:7px}
-.ec-ops-tools summary,.ec-order-title{padding:10px 6px;font-size:14px;color:var(--muted)}
+.ec-order-title{padding:10px 6px;font-size:14px;color:var(--muted)}
 .ec-order-title strong{color:var(--text);margin-inline:12px}
-.ec-ops-tools summary{cursor:pointer}
+nav.ec-ops-tools{display:flex;flex-wrap:wrap;gap:7px;align-items:stretch}
+nav.ec-ops-tools button{display:flex;flex:1 1 auto;gap:9px;align-items:center;justify-content:center;padding:11px 14px;border-radius:11px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-weight:600}
+nav.ec-ops-tools button svg{color:var(--accent);flex:none}
+nav.ec-ops-tools button[aria-pressed=true],nav.ec-ops-tools button:hover{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+.ec-combined-save{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-inline-start:1px solid var(--line);padding-inline-start:12px}
+.ec-combined-save label{display:flex;align-items:center;gap:6px}
+.ec-combined-save input[type=number]{width:82px}
+.ec-invoice-scope select{width:100%}
+@media(max-width:740px){
+ nav.ec-ops-tools{display:grid;grid-template-columns:1fr 1fr}
+ nav.ec-ops-tools button{justify-content:flex-start;padding:10px;font-size:13px;white-space:normal;text-align:start}
+ .ec-combined-save{border-inline:0;padding:8px 0 0;border-top:1px solid var(--line);width:100%}
+}
 
 .ec-scan-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ec-scan-strip>details.pc-panel{padding:6px 10px;min-height:0;margin-inline-start:auto}
@@ -137,3 +149,5 @@
  .pc-grid-fullscreen>.pc-grid-toolbar{flex:none;max-height:min(24dvh,110px);overflow:auto}
  :is(.pc-grid-fullscreen,.data-grid-full,.ops-grid-full,.smart-table-section.expanded):focus-within{gap:4px}
 }
+
+details.ec-ops-tools summary{cursor:pointer;padding:10px 6px;color:var(--muted)}
