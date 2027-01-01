@@ -3331,6 +3331,39 @@ function App({workspace,onCloudLogout,onCompanies}) {
     setPaymentFocus(target.paymentFocus||null)
   }
   const trail=useWorkspaceTrail({...route,editing:entryForm.document_id&&entryForm.operation_no},restoreTask,uiLanguage,apiBase+'/'+currentUser?.id)
+  function customerChanged({id,customer,project,notice}){
+    // Keep the directory, history and parked tabs on the same record IDs.
+    const party=customer&&{id,display_name:customer.display_name,name:customer.name,base_name:customer.name,
+      code:customer.code,alternate_name:customer.alternate_name,category:customer.category}
+    function context(value){
+      if(!value)return value
+      const owned=value.customer?.id===id
+      if(owned&&!party)return null
+      const next={...value}
+      if(owned)next.customer={...value.customer,...party}
+      if(project&&value.project?.id===project.id)next.project={...value.project,name:project.name,code:project.code}
+      if(next.loaded){delete next.loaded;next.offset=0}
+      return next
+    }
+    function update(item){
+      if(!party&&item.tab!=='entry'&&(item.destination?.customer?.id===id||item.report?.party?.id===id||
+        (item.tab==='customers'&&item.scope?.customer?.id===id)))return null
+      const next={...item,destination:context(item.destination),scope:context(item.scope)}
+      if(item.report?.party?.id===id){
+        next.report={...item.report,party:{...item.report.party,...party},partySearch:party.display_name}
+        if(project&&item.destination?.project?.id===project.id)Object.assign(next.report,{workspaceProject:project.name,projectFilter:project.name,projectFilters:[project.name]})
+      }
+      return next
+    }
+    trail.reconcile(update);desk.reconcile(update)
+    if(party){setScope(context);setDestination(context)}
+    else{
+      setScope(null);setDestination({key:'customers',tab:'customers'});showTab('customers')
+      setMessage(notice,{type:'success'})
+    }
+    setRefreshKey(n=>n+1)
+    api.request('/api/lookups').then(data=>setLookups(before=>({...before,...data}))).catch(()=>{})
+  }
   function resumeTask(task){
     if(!allowDraftNavigation())return
     trail.push();restoreTask(task)
@@ -4627,7 +4660,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
             {uiLanguage==="ar"?"يلزم إذن عرض عمليات المشروعات.":"Project Operations viewing permission is required."}
           </div>}
 
-          {activeTab==='customer-data'&&canViewCertificates&&<Suspense fallback={<LoadingOverlay/>}><CustomersData initialCustomer={destination?.customer} {...{api,session:certificateSession,access:certificateAccess,uiLanguage}}/></Suspense>}
+          {activeTab==='customer-data'&&canViewCertificates&&<Suspense fallback={<LoadingOverlay/>}><CustomersData key={destination?.customer?.id||'directory'} initialCustomer={destination?.customer} initialProject={destination?.project} onChanged={customerChanged} {...{api,session:certificateSession,uiLanguage}}/></Suspense>}
           {activeTab==='retentions'&&canViewRetentions&&<Suspense fallback={<LoadingOverlay/>}><Retentions {...{api,apiBase,session:certificateSession,access:certificateAccess,uiLanguage,refreshKey}}
             saveNativeReport={window.Capacitor?.isNativePlatform?.()?(blob,name)=>saveNativeReport(blob,name,{folder:'Retentions'}):undefined}
             shareNativeReport={fileSharingAvailable()?shareNativeReport:undefined}/></Suspense>}

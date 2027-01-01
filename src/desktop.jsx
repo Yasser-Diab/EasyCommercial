@@ -45,7 +45,10 @@ export function useDesktop(userKey,route,canOpen){
  },[serial,restored,canOpen(route.tab)])
  useEffect(()=>{if(restored)saveLocal(key,state.tasks)},[restored,state])
  useEffect(()=>{toggle(false);if(route.tab==='dashboard')focus(false)},[id])
- return {id,tasks,ready:restored,key,wide,focus,menu,toggle,drop(target=id){change(s=>({...s,tasks:s.tasks.filter(x=>routeId(x)!==target)}))}}
+ function reconcile(update){
+   change(s=>({...s,tasks:s.tasks.map(update).filter(Boolean)}))
+ }
+ return {id,tasks,ready:restored,key,wide,focus,menu,toggle,reconcile,drop(target=id){change(s=>({...s,tasks:s.tasks.filter(x=>routeId(x)!==target)}))}}
 }
 export function DesktopHeader({desk,en,home,brand,bar,enter,minimize,close,children}){
  const t=(a,b)=>en?b:a

@@ -70,6 +70,7 @@ async function main() {
     assert.deepEqual(grants[manager.id].explicit_grant.capabilities,[]);
     assert.equal(grants[manager.id].inherited_from_role,true);
 
+    await require("./test-customer-settings.cjs")({db,api,token,viewer,viewToken,manager});
     const customer = await api(cert + "/customers",token,"POST",{name:"مقاولات تجريبية",category:"corporate"},201);
     assert.match(customer.code,/^CL\d+$/);
     assert.equal((await api(cert + "/customers",token,"POST",{name:"مقاولات تجريبية"})).id,customer.id);

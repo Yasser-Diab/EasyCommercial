@@ -122,5 +122,6 @@ export function useWorkspaceTrail(route,restore,language,userKey){
     <bdi aria-current="page">{child?.label||label(route)}</bdi></div>
   </nav>
   function forget(matches){setStack(old=>old.filter(item=>!matches(item)))}
-  return {bar,register,push,reset,back,forget,hasParent:!!stack.length}
+  function reconcile(update){setStack(old=>old.map(update).filter(Boolean))}
+  return {bar,register,push,reset,back,forget,reconcile,hasParent:!!stack.length}
 }

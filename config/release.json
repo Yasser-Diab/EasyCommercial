@@ -5,8 +5,8 @@
   "androidSigner": "498fc9a4d2a5f8c4ab024f3681d1fd9dc28fea04635ecc4af8431ad79c367519",
   "keepVersions": 3,
   "notes": {
-    "en": "Grant Create and Edit separately for each project document and report. Check today’s connected time, export filtered customer balances and activity, and summarize loaded openings with totals and optional remaining parts.",
-    "ar": "صلاحيات مستقلة للإنشاء والتعديل لكل مستند مشروع وتقرير. عرض وقت اليوم والإجمالي، واستخراج تقرير العملاء بالأرصدة وآخر حركة، وحصر التحميل بالفتحات والإجماليات مع خيار إظهار الأجزاء المتبقية."
+    "en": "Edit customer details, logos, certificate defaults and linked projects from Customer details. Review protected records and confirm any draft offers and invoices before deleting an eligible customer.",
+    "ar": "تعديل بيانات العميل وشعاراته وإعدادات المستخلصات ومشروعاته من شاشة واحدة. مراجعة السجلات المانعة للحذف وتأكيد حذف مسودات عروض الأسعار والفواتير قبل حذف العميل."
   },
   "mandatory": false,
   "minimumServerVersion": "2.3.3",

@@ -9370,25 +9370,13 @@ async function createServer(options = {}) {
     const id = Number(req.params.id);
     const current = database.get("SELECT * FROM parties WHERE id = ?", [id]);
     if (!current) return res.status(404).json({ error: "Party not found" });
-    const linkedProjects = database.all(`
-      SELECT project.id,
-        COALESCE(json_extract(project.raw_json, '$.host_seeded'), 0) = 1
-        AND NOT EXISTS (SELECT 1 FROM cert_revisions WHERE project_id = project.id)
-        AND NOT EXISTS (SELECT 1 FROM cert_receipts WHERE project_id = project.id)
-        AND NOT EXISTS (SELECT 1 FROM cert_legacy_records WHERE project_id = project.id)
-        AND NOT EXISTS (SELECT 1 FROM cert_rule_versions WHERE project_id = project.id)
-        AND NOT EXISTS (SELECT 1 FROM cert_project_grants WHERE project_id = project.id)
-        AND NOT EXISTS (SELECT 1 FROM cert_audit WHERE project_id = project.id)
-        AND NOT EXISTS (SELECT 1 FROM ops_projects WHERE project_id = project.id) AS disposable
-      FROM cert_projects project WHERE project.customer_id = ?
-    `, [id]);
-    if (linkedProjects.some((project) => !project.disposable)) {
-      return res.status(409).json({ error: "This customer is assigned to a project with certificate or operational records." });
+    if(current.role==='customer'){
+      try{
+        const access=require('./certificate-access.cjs').accessFor(database,req);
+        return res.json(require('./customer-removal.cjs').remove(database,id,access,req.body,true));
+      }catch(error){return res.status(error.status||500).json({error:error.message});}
     }
     database.transaction(() => {
-      for (const project of linkedProjects) {
-        database.run("DELETE FROM cert_projects WHERE id = ?", [project.id]);
-      }
       database.run("UPDATE documents SET party_id = NULL WHERE party_id = ?", [id]);
       database.run("UPDATE work_items SET party_id = NULL WHERE party_id = ?", [id]);
       database.run("DELETE FROM parties WHERE id = ?", [id]);

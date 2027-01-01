@@ -87,7 +87,7 @@ function ProjectDetailsForm({ project, request, canManage, t, onSaved }) {
   </form>;
 }
 
-function SettingsForm({ project, request, canManage, t, onSaved }) {
+export function SettingsForm({ project, request, canManage, t, onSaved, customerDefaults=false }) {
   const signatureDirectory=useSignatureDirectory(request);
   const profile = project.settings || {};
   const settings = profile.settings || {};
@@ -127,7 +127,8 @@ function SettingsForm({ project, request, canManage, t, onSaved }) {
     setBusy(true); setError(null);
     try {
       const workTypes = types.split("\n").map((value) => value.trim()).filter(Boolean);
-      await request(`/projects/${project.id}/settings`, { method: "PUT", body: {
+      await request((customerDefaults?'/customers/':'/projects/')+project.id+'/settings', { method: "PUT", body: {
+        ...(customerDefaults?{stamp:profile.stamp}:{}),
         expected_version: profile.latest_version ?? profile.version ?? 0,
         reason, effective_at: effectiveAt,
         rules: ruleDraft.map(rule => ({ ...rule, rate: numberText(rule.rate), amount: numberText(rule.amount), cap: numberText(rule.cap) })),
@@ -141,8 +142,8 @@ function SettingsForm({ project, request, canManage, t, onSaved }) {
   }
 
   return <div className="pc-stack">
-    <div className="pc-toolbar"><span className="pc-chip">{t("إصدار الإعدادات", "Profile version")} <bdi>&nbsp;{profile.version ?? 0}</bdi></span>
-      <span className="pc-caption">{profile.version ? t("قواعد المشروع", "Project rules") : t("القيم الموروثة", "Inherited defaults")}</span></div>
+    {customerDefaults?<p className="pc-caption">{t("تسري الإعدادات على مشروعات العميل التي ترث هذه القيم. تبقى إعدادات كل مشروع وإصدارات المستخلصات المحفوظة كما هي.","These defaults apply to projects that inherit them. Project overrides and issued certificates are preserved.")}</p>:<div className="pc-toolbar"><span className="pc-chip">{t("إصدار الإعدادات", "Profile version")} <bdi>&nbsp;{profile.version ?? 0}</bdi></span>
+      <span className="pc-caption">{profile.version ? t("قواعد المشروع", "Project rules") : t("القيم الموروثة", "Inherited defaults")}</span></div>}
     <fieldset disabled={!canManage || busy}>
       <legend>{t("القياس والعرض", "Measurement and presentation")}</legend>
       <div className="pc-form">
@@ -159,7 +160,7 @@ function SettingsForm({ project, request, canManage, t, onSaved }) {
         }} />
       </div>
     </fieldset>
-    <PaymentStages value={draft.payment_stages} onChange={plan=>update('payment_stages',plan)} disabled={!canManage||busy} {...{request,t}}/>
+    {!customerDefaults&&<PaymentStages value={draft.payment_stages} onChange={plan=>update('payment_stages',plan)} disabled={!canManage||busy} {...{request,t}}/>}
     {!draft.payment_stages?.enabled&&<fieldset disabled={!canManage||busy}>
       <legend>{t("مراحل التنفيذ التعاقدية","Contract execution stages")}</legend>
       <p className="pc-caption">{t("أدخل النسبة التراكمية المستحقة عند بلوغ كل مرحلة. اختيار المرحلة في جدول الأعمال يطبق النسبة ويخصم ما سبق اعتماده.","Enter the cumulative percentage earned at each milestone. Choosing it in a work row credits only the change from previously certified work.")}</p>
@@ -221,7 +222,19 @@ function SettingsForm({ project, request, canManage, t, onSaved }) {
       {!taxRules.length && <p className="pc-caption">{t("لم تضاف ضرائب أو استقطاعات إضافية.", "No additional taxes or deductions are listed.")}</p>}
       {canManage && <div><button type="button" onClick={() => setRuleDraft((rows) => [...rows, { key: newKey(), category: "vat", enabled: true, basis: "work", sign: "addition" }])}><Plus size={17} />{t("إضافة قاعدة", "Add rule")}</button></div>}
     </fieldset>
-    {canManage && <div><button className="primary" type="button" onClick={() => { setError(null); setConfirm(true); }}><Save size={16} />{t("مراجعة إصدار الإعدادات", "Review settings version")}</button></div>}
+    {customerDefaults&&canManage&&<div className="pc-stack">
+      <Problem error={error} t={t}/>
+      <div className="pc-toolbar">
+        <button type="button" className="primary" disabled={busy} onClick={save}><Save size={16}/>{t('حفظ إعدادات العميل','Save customer defaults')}</button>
+        {profile.configured&&<button type="button" disabled={busy} onClick={async()=>{
+          if(!window.confirm(t('إزالة تخصيصات العميل والعودة إلى إعدادات الشركة؟','Remove these overrides and use company defaults?')))return;
+          setBusy(true);setError(null);
+          try{await request('/customers/'+project.id+'/settings',{method:'PUT',body:{stamp:profile.stamp,reset:true}});await onSaved();}
+          catch(e){setError(e);}finally{setBusy(false);}
+        }}>{t('استعادة إعدادات الشركة','Restore company defaults')}</button>}
+      </div>
+    </div>}
+    {!customerDefaults&&canManage && <div><button className="primary" type="button" onClick={() => { setError(null); setConfirm(true); }}><Save size={16} />{t("مراجعة إصدار الإعدادات", "Review settings version")}</button></div>}
     {confirm && <Dialog title={t("حفظ إصدار إعدادات المشروع", "Save project settings version")} onClose={() => { if (!busy) setConfirm(false); }} t={t}>
       <form className="pc-stack" onSubmit={save}>
         <p>{t("سيستخدم تقييم المسودات القواعد النافذة لهذا المشروع بعد حفظ الإصدار.", "Draft valuation will use the rules effective for this project once this version is saved.")}</p>

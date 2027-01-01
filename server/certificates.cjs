@@ -419,32 +419,91 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
     });
     res.status(customer.created ? 201 : 200).json(customer);
   });
+  const customerSettings=require('./customer-settings.cjs');
+  const removal=require('./customer-removal.cjs');
   function scopedCustomer(req,capability){
     const access=checked(req,capability),id=idOf(req.params.customerId),scope=scopeSql(access,'cp.id');
-    if(!access.all_projects&&!database.get(`SELECT 1 FROM cert_projects cp WHERE cp.customer_id=? AND ${scope.clause}`,[id,...scope.params]))fail(404,'Customer not found');
+    if(!id)fail(404,'Customer not found');
+    if(!access.all_projects&&!database.get(`SELECT 1 FROM cert_projects cp WHERE cp.customer_id=? AND ${scope.clause}`,[id,...scope.params])
+      &&!database.get('SELECT 1 FROM cert_customer_creators WHERE customer_id=? AND user_id=?',[id,access.user.id]))fail(404,'Customer not found');
     return {access,id};
   }
-  router.get('/customers/:customerId',(req,res)=>{const {id,access}=scopedCustomer(req,'view');res.json({...customerData(database,id),can_edit:access.capabilities.includes('create_master')&&hasMasterPermission(access)});});
+  router.get('/customers/:customerId',(req,res)=>{
+    const {id,access}=scopedCustomer(req,'view');
+    res.json({...customerSettings.profile(database,id),can_edit:!!(access.capabilities.includes('create_master')&&hasMasterPermission(access)&&customerSettings.fullScope(database,access,id))});
+  });
+  router.get('/customers/:customerId/workspace',(req,res)=>{
+    const {id,access}=scopedCustomer(req,'view');
+    res.set('Cache-Control','no-store');
+    res.json(customerSettings.workspace(database,id,access,hasMasterPermission(access)));
+  });
+  router.post('/customers/:customerId/projects',(req,res)=>{
+    const {id,access}=scopedCustomer(req,'view');
+    res.json(customerSettings.saveProject(database,id,access,req.body));
+  });
+  router.get('/customers/:customerId/removal',(req,res)=>{
+    const {id,access}=scopedCustomer(req,'create_master');
+    res.set('Cache-Control','no-store');
+    res.json(removal.review(database,id,access));
+  });
+  router.delete('/customers/:customerId',(req,res)=>{
+    const {id,access}=scopedCustomer(req,'create_master');
+    res.json(removal.remove(database,id,access,req.body));
+  });
+  function logoScope(req){
+    const {access,id}=scopedCustomer(req,'view');
+    const selected=req.query.project_id;
+    const projectId=selected?idOf(selected):null;
+    if(selected){
+      if(!projectId||!inScope(access,projectId)||getProject(database,projectId).customer_id!==id)fail(404,'Project not found');
+      if(!access.capabilities.includes('manage_settings'))fail(403,'Project settings permission required');
+    }else if(!hasMasterPermission(access)||!access.capabilities.includes('create_master')||!customerSettings.fullScope(database,access,id))
+      fail(403,'Customer settings permission required');
+    getCustomer(database,id);
+    return {access,identity:{customerId:id,projectId},scope:projectId?'project':'customer',scopeId:projectId||id};
+  }
+  router.get('/customers/:customerId/logos',(req,res)=>{
+    const {identity,scope,scopeId}=logoScope(req);
+    const row=database.get('SELECT version,data FROM report_logo_profiles WHERE scope=? AND scope_id=?',[scope,scopeId]);
+    res.json({version:row?.version||0,data:row?parse(row.data):require('./report-logos.cjs').inherited(database,identity.customerId,identity.projectId)});
+  });
+  router.put('/customers/:customerId/logos',async(req,res,next)=>{
+    try{
+      const {access,identity,scope,scopeId}=logoScope(req);
+      await require('./report-logos.cjs').save(database,access,identity,scope,scopeId,req.body);
+      res.json({ok:true});
+    }catch(e){next(e);}
+  });
+  router.get('/customers/:customerId/settings',(req,res)=>{
+    const {id,access}=scopedCustomer(req,'manage_settings');
+    if(!customerSettings.fullScope(database,access,id))fail(403,'Full customer scope required');
+    getCustomer(database,id);
+    const raw=database.get('SELECT settings_json FROM cert_customer_profiles WHERE customer_id=?',[id])?.settings_json;
+    const company=parse(setting(database,'certificates_company_defaults','{}'),{});
+    const client=parse(raw,{});
+    res.json({...client,rules:client.rules??company.rules??[],stamp:customerSettings.stamp(raw||null),configured:!!raw});
+  });
   router.put('/customers/:customerId',(req,res)=>{
     const {access,id}=scopedCustomer(req,'create_master');
     if(!hasMasterPermission(access))fail(403,'Company settings permission is required to edit customer data');
-    res.json(database.transaction(()=>saveCustomerData(database,id,req.body,access.user)));
+    if(!customerSettings.fullScope(database,access,id))fail(403,'Full customer scope required');
+    res.json(database.transaction(()=>{
+      if(req.body.stamp)customerSettings.checkStamp(req.body.stamp,customerSettings.profile(database,id).stamp);
+      saveCustomerData(database,id,req.body,access.user);
+      return customerSettings.profile(database,id);
+    }));
   });
   router.put("/customers/:customerId/settings",(req,res) => {
-    const access = checked(req,"manage_settings");
-    const customerId = idOf(req.params.customerId);
-    const scope = scopeSql(access,"cp.id");
-    if (!access.all_projects && !database.get(`
-      SELECT 1 FROM cert_projects cp WHERE cp.customer_id=? AND ${scope.clause}`,[customerId,...scope.params]))
-      fail(404,"Customer not found");
-    if (!access.all_projects && database.get(`SELECT 1 FROM cert_projects cp
-      WHERE cp.customer_id=? AND NOT (${scope.clause})`,[customerId,...scope.params]))
-      fail(403,"Customer defaults require access to all of this customer's projects");
+    const {id:customerId,access}=scopedCustomer(req,'manage_settings');
+    if(!customerSettings.fullScope(database,access,customerId))fail(403,"Customer defaults require access to all of this customer's projects");
     getCustomer(database,customerId);
     const input = {rules:req.body.rules === undefined ? undefined : cleanRules(req.body.rules),
       settings:cleanSettings(req.body.settings)};
     database.transaction(() => {
-      database.run(`INSERT INTO cert_customer_profiles (customer_id,settings_json) VALUES (?,?)
+      const raw=database.get('SELECT settings_json FROM cert_customer_profiles WHERE customer_id=?',[customerId])?.settings_json;
+      if(req.body.stamp)customerSettings.checkStamp(req.body.stamp,customerSettings.stamp(raw||null));
+      if(req.body.reset===true)database.run('UPDATE cert_customer_profiles SET settings_json=NULL WHERE customer_id=?',[customerId]);
+      else database.run(`INSERT INTO cert_customer_profiles (customer_id,settings_json) VALUES (?,?)
         ON CONFLICT(customer_id) DO UPDATE SET settings_json=excluded.settings_json`,[customerId,encode(input)]);
       audit(database,access.user,"customer_defaults_updated",{details:{customer_id:customerId}});
     });

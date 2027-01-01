@@ -27,6 +27,12 @@ function report(db,access,document,query={}){
  const result=inherited(db,document.party_id,matches.length===1?matches[0].id:null,document.project);
  return {...result,enabled:query.show_logos==='1'||query.show_logos!=='0'&&result.enabled};
 }
+async function save(db,a,i,scope,scopeId,body){
+  const logos={};for(const role of roles){const image=body.data?.logos?.[role];if(!image?.data_uri){logos[role]=null;continue;}const match=/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(image.data_uri);if(!match)fail(400,'Choose PNG, JPEG or WebP logos');const file=await require('./inspections/assets.cjs').prepare({mime:match[1],base64:match[2],name:image.name});logos[role]={name:file.name,data_uri:'data:'+file.mime+';base64,'+file.content.toString('base64')};}
+  db.transaction(()=>{const old=db.get('SELECT version FROM report_logo_profiles WHERE scope=? AND scope_id=?',[scope,scopeId]);if(Number(body.version)!==Number(old?.version||0))fail(409,'Logo settings changed. Reload before saving');
+   db.run(`INSERT INTO report_logo_profiles(scope,scope_id,customer_id,project_id,data) VALUES(?,?,?,?,?) ON CONFLICT(scope,scope_id) DO UPDATE SET data=excluded.data,version=report_logo_profiles.version+1,updated_at=CURRENT_TIMESTAMP`,[scope,scopeId,i.customerId,scope==='project'?i.projectId:null,JSON.stringify({enabled:body.data?.enabled===true,logos})]);audit(db,a.user,'report_logos_saved',{projectId:i.projectId,details:{scope,scope_id:scopeId}});
+  });
+}
 function register(app,db){
  const router=require("express").Router();
  function access(req){const user=certificateSessionUser(db,req);if(!user)fail(401,'Sign in to manage report logos');return accessFor(db,req);}
@@ -39,10 +45,7 @@ function register(app,db){
   const a=access(req),i=identity(db,a,req.body.document_id),scope=req.body.scope==='customer'?'customer':'project',scopeId=scope==='customer'?i.customerId:i.projectScopeId;
   if(!(a.user.can_create_invoices||a.capabilities.includes('edit_draft')||a.capabilities.includes('ops_edit')))fail(403,'Document editing permission is required');
   if(scope==='customer'&&!a.all_projects)fail(403,'Customer-wide logo changes require access to all projects');if(!scopeId)fail(400,'Save this project in Customers Data before applying project-specific logos');
-  const logos={};for(const role of roles){const image=req.body.data?.logos?.[role];if(!image?.data_uri){logos[role]=null;continue;}const match=/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(image.data_uri);if(!match)fail(400,'Choose PNG, JPEG or WebP logos');const file=await require('./inspections/assets.cjs').prepare({mime:match[1],base64:match[2],name:image.name});logos[role]={name:file.name,data_uri:'data:'+file.mime+';base64,'+file.content.toString('base64')};}
-  db.transaction(()=>{const old=db.get('SELECT version FROM report_logo_profiles WHERE scope=? AND scope_id=?',[scope,scopeId]);if(Number(req.body.version)!==Number(old?.version||0))fail(409,'Logo settings changed. Reload before saving');
-   db.run(`INSERT INTO report_logo_profiles(scope,scope_id,customer_id,project_id,data) VALUES(?,?,?,?,?) ON CONFLICT(scope,scope_id) DO UPDATE SET data=excluded.data,version=report_logo_profiles.version+1,updated_at=CURRENT_TIMESTAMP`,[scope,scopeId,i.customerId,scope==='project'?i.projectId:null,JSON.stringify({enabled:req.body.data?.enabled===true,logos})]);audit(db,a.user,'report_logos_saved',{projectId:i.projectId,details:{scope,scope_id:scopeId}});
-  });res.json({ok:true});
+  await save(db,a,i,scope,scopeId,req.body);res.json({ok:true});
  });
  router.use((error,req,res,next)=>{if(error.status)return res.status(error.status).json({error:error.message});next(error);});
  app.use("/api/report-logos",router);
@@ -57,4 +60,4 @@ function html(set, bounds){
   return '<div class="report-logo-set" style="display:grid;grid-template-columns:repeat('+active.length+', minmax(0,1fr));gap:3mm;align-items:center;break-inside:avoid">'+images.join('')+'</div>';
  }
  const images=roles.filter(role=>set.logos?.[role]?.data_uri).map(role=>{const value=set.logos[role];return '<img alt="'+role+'" src="'+value.data_uri+'" style="width:42mm;height:24mm;object-fit:contain"/>';});return images.length?'<div class="report-logo-set" style="display:flex;justify-content:space-evenly;align-items:center;gap:4mm;flex-wrap:wrap;margin:3mm 0;break-inside:avoid">'+images.join('')+'</div>':'';}
-module.exports={initialize,register,report,html,inherited,identity};
+module.exports={initialize,register,report,html,inherited,identity,save};

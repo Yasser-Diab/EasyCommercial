@@ -28,6 +28,29 @@ module.exports=async mf=>{
   await call('project-operations/loading-orders');
   const clock=(await call('users/11/presence',200,11,{})).user.work_clock;
   assert(clock&&clock.today>=0&&clock.today<=clock.total);
+  const directory='certificates/customers';
+  const disposable=await call(directory,201,11,{name:'QA empty customer '+crypto.randomUUID()});
+  const customerPath=directory+'/'+disposable.id;
+  const workspace=await call(customerPath+'/workspace');
+  assert(workspace.can_edit&&workspace.can_delete);
+  const updatedOwner=await call(customerPath,200,11,{stamp:workspace.customer.stamp,name:'QA renamed '+crypto.randomUUID(),phone:'01234'},'PUT');
+  assert.equal(updatedOwner.phone,'01234');
+  const fresh=await call(customerPath+'/projects',200,11,{changes:{name:'QA sample project'}});
+  const renamed=await call(customerPath+'/projects',200,11,{id:fresh.id,stamp:fresh.stamp,changes:{name:'QA renamed project'}});
+  assert.equal(renamed.name,'QA renamed project');
+  assert.equal((await call(customerPath+'/logos')).version,0);
+  await call(customerPath+'/logos',200,11,{version:0,data:{enabled:true,logos:{}}},'PUT');
+  assert((await call(customerPath+'/logos')).data.enabled);
+  assert(!(await call(customerPath+'/settings')).configured);
+  const plan=await call(customerPath+'/removal');
+  assert(!plan.blocked&&plan.projects.length===1);
+  await call(customerPath,409,11,{stamp:plan.stamp},'DELETE');
+  await call(customerPath,200,11,{stamp:plan.stamp,confirm_customer:true},'DELETE');
+  assert(!(await call('lookups')).customers.some(c=>c.id===disposable.id));
+  for(const lang of ['ar','en']){
+    const customer=await call(directory,201,11,{name:'QA customer '+lang,category:'corporate'});
+    await call(directory+'/'+customer.id+'/projects',200,11,{changes:{name:'River Centre',address:'Cairo',contract_ref:'PO 022'}});
+  }
   const overview=await call('certificates/customer-report?locale=en');
   assert(overview.rows.length>24);
   assert.equal(overview.rows.length,overview.totals[1]);

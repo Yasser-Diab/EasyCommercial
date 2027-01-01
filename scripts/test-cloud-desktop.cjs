@@ -14,12 +14,17 @@ module.exports=async(mf,email,password,staff=false)=>{
      localStorage.setItem('priceOfferApiBase','http://localhost:4181');
      localStorage.setItem('priceOfferUser',JSON.stringify({id:99999,role:'admin'}));
    },lang);
+   let draftReview=false;
    await page.route('**/*',async r=>{
      const req=r.request(),url=new URL(req.url()),route=url.pathname;
      if(url.origin!==origin){errors.push('unexpected network destination');return r.abort()}
      if(route==='/'||route.startsWith('/assets/'))return r.fulfill({path:path.join('tmp/cloud-trial',route==='/'?'index.html':decodeURIComponent(route))});
      if(!/^\/(platform|api)\//.test(route))return r.fulfill({status:404});
      if(route==='/api/update/latest')return r.fulfill({json:{updateAvailable:false}});
+     if(draftReview&&route.endsWith('/removal'))return r.fulfill({json:{name:'QA Owner '+lang,code:'CL900',
+       projects:[{id:1,code:'PRJ100',name:'QA New Centre'}],drafts:[
+         {id:1,document_type:'invoice',operation_no:'QA-123',project:'QA New Centre'},
+         {id:2,document_type:'price_offer',operation_no:'QA-124',project:'QA New Centre'}],problems:{},blocked:false,stamp:'preview-only'}});
      calls.add(route);
      const method=req.method();
      const res=await mf.dispatchFetch('http://localhost/trial'+route+url.search,{method,headers:{authorization:req.headers().authorization||'','content-type':'application/json'},body:req.postData()??undefined});
@@ -63,6 +68,59 @@ module.exports=async(mf,email,password,staff=false)=>{
      if(process.env.AM_TEST_TEMP)await page.screenshot({path:path.join(process.env.AM_TEST_TEMP,'customers-'+lang+'.png')});
      await page.keyboard.press('Escape');
      await customerReport.waitFor({state:'detached',timeout:5000});
+     const rtl=lang==='ar';
+     await page.locator('.ec-search input').first().fill('QA customer '+lang);
+     await page.locator('.ec-tiles .ec-tile').filter({hasText:'QA customer '+lang}).first().click();
+     await page.locator('[data-nav-id=customer-data]:visible').first().click();
+     const editor=page.locator('.ec-customer-editor');
+     await editor.locator('[name="display_name"]').waitFor();
+     const wide=()=>page.evaluate(()=>[...document.querySelectorAll('.ec-customer-editor,.pc-dialog[open]')].some(e=>e.scrollWidth>e.clientWidth+3));
+     assert(!await wide(),'customer page is wider than phone');
+     await editor.locator('[name="display_name"]').fill('QA Owner '+lang);
+     await editor.locator('[name="contact_name"]').fill('Customer contact');
+     await editor.locator('form button[type=submit]').click();
+     await editor.locator('.ec-owner-name').filter({hasText:'QA Owner '+lang}).waitFor();
+     await editor.locator('.ec-customer-nav button').nth(1).click();
+     const projects=editor.locator('.ec-client-projects');
+     await projects.getByText('River Centre',{exact:true}).waitFor();
+     if(process.env.AM_TEST_TEMP)await page.screenshot({path:path.join(process.env.AM_TEST_TEMP,'linked-'+lang+'.png')});
+     await projects.locator('article button').first().click();
+     const dlg=page.locator('.pc-dialog[open]').last();
+     await dlg.getByLabel(rtl?'الاسم الرسمي':'Official name',{exact:true}).fill('QA New Centre');
+     assert(!await wide(),'project editor is wider than phone');
+     await dlg.locator('button[type=submit]').click();
+     await projects.getByText('QA New Centre',{exact:true}).waitFor();
+     await editor.locator('.ec-customer-nav button').nth(2).click();
+     await dlg.locator('.report-logo-card').first().waitFor();
+     await page.keyboard.press('Escape');
+     await editor.locator('.ec-customer-nav button').nth(3).click();
+     await dlg.locator('.pc-advance-settings').waitFor();
+     await page.keyboard.press('Escape');
+     await editor.locator('.ec-customer-heading .ec-remove-customer').click();
+     await dlg.locator('.ec-remove-customer').waitFor();
+     await dlg.getByText('QA New Centre',{exact:true}).waitFor();
+     await page.keyboard.press('Escape');
+     draftReview=true;
+     await editor.locator('.ec-customer-heading .ec-remove-customer').click();
+     const warning=dlg.locator('.ec-draft-warning');
+     await warning.waitFor();
+     assert.equal(await warning.locator('li').count(),2);
+     assert(await dlg.locator('.ec-remove-customer').isDisabled());
+     if(process.env.AM_TEST_TEMP)await page.screenshot({path:path.join(process.env.AM_TEST_TEMP,'warning-'+lang+'.png')});
+     await warning.locator('input').check();
+     assert(await dlg.locator('.ec-remove-customer').isEnabled());
+     assert(!await wide(),'delete warning is wider than phone');
+     draftReview=false;
+     await page.keyboard.press('Escape');
+     await page.setViewportSize({width:1280,height:800});
+     await editor.locator('.ec-customer-nav button').first().click();
+     assert.equal(await editor.locator('[name="contact_name"]').inputValue(),'Customer contact');
+     if(process.env.AM_TEST_TEMP)await page.screenshot({path:path.join(process.env.AM_TEST_TEMP,'profile-'+lang+'.png')});
+     await editor.locator('.ec-customer-heading .ec-remove-customer').click();
+     await dlg.getByText('QA Owner '+lang,{exact:true}).waitFor();
+     await dlg.locator('.ec-remove-customer').click();
+     await page.locator('.ec-search input').first().waitFor();
+     console.log('Customer identity, contact, project rename, defaults, logos, draft warning and deletion passed',lang);
      await page.setViewportSize({width:1280,height:800});
      await page.locator('[data-nav-id=dashboard]:visible').first().click();
      await page.locator('.ec-tile[data-nav-id=settings]').click();

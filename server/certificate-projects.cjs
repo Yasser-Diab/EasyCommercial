@@ -121,6 +121,15 @@ function requestedCode(database, table, ownerColumn, owner, input, fromWorkbook)
   return collision ? "" : code;
 }
 
+// An existing master code may be corrected without changing the numeric ID or
+// the reference printed on any issued document.
+function editedCode(db,table,column,id,current,input){
+  if(input===undefined || (input===current&&current))return current;
+  const code=str(input).toUpperCase(),prefix=table==='cert_projects'?'PRJ':'CL';
+  if(!new RegExp('^'+prefix+'[0-9]{1,12}$').test(code))fail(400,'Invalid '+prefix+' code');
+  return requestedCode(db,table,column,id,code,false);
+}
+
 function saveCustomerProfile(database, customerId, input, {fromWorkbook = false} = {}) {
   const code = requestedCode(database,"cert_customer_profiles","customer_id",customerId,input.code,fromWorkbook);
   database.run(`
@@ -142,25 +151,34 @@ function customerData(database,id){
 function saveCustomerData(database,id,input,user){
   const before=customerData(database,id);
   const name=stripPartyPrefix(str(input.name??before.name));if(!name)fail(400,'Customer name is required');
+  const code=editedCode(database,'cert_customer_profiles','customer_id',id,before.code,input.code);
   const oldCategory=['retail','corporate'].includes(before.category)?before.category:null;
   const category=Object.hasOwn(input,'category')?(['retail','corporate'].includes(input.category)?input.category:null):oldCategory;
   const tax=str(input.tax_no??before.tax_no),search=lookup(name);
   const other=database.get("SELECT id,tax_no FROM parties WHERE role='customer' AND search_name=? AND id<>?",[search,id]);
   if(other&&(!tax||!other.tax_no||other.tax_no===tax))fail(409,'Another customer already uses this name');
-  const display=Object.hasOwn(input,'display_name')&&input.display_name!==before.display_name?str(input.display_name):
-    (name===before.name||input.name===before.name)&&category===oldCategory?before.display_name:displayPartyName(name,category||'unselected');
+  if(tax&&tax!==before.tax_no&&database.get("SELECT 1 FROM parties WHERE role='customer' AND id<>? AND TRIM(tax_no)=?",[id,tax]))
+    fail(409,'Another customer already uses this tax number');
+  const automatic=displayPartyName(name,category||'unselected');
+  const custom=before.display_name&&before.display_name!==displayPartyName(before.name,oldCategory||'unselected');
+  const display=Object.hasOwn(input,'display_name')?(str(input.display_name)||automatic):custom?before.display_name:automatic;
   const raw=parse(database.get('SELECT raw_json FROM cert_customer_profiles WHERE customer_id=?',[id])?.raw_json,{});
-  const keys=['legal_name','commercial_registration','vat_registration','tax_office','billing_address','contact_name','contact_position','website'];
+  const keys=['legal_name','commercial_registration','vat_registration','tax_office','billing_address','contact_name','contact_position','website','mobile','contact_phone','contact_email','postal_code','city','country'];
   raw.company_data={...raw.company_data,...Object.fromEntries(keys.filter(key=>Object.hasOwn(input,key)).map(key=>[key,str(input[key],2000)]))};
   database.run('UPDATE parties SET address=?,tax_no=?,phone=?,email=?,notes=?,updated_at=CURRENT_TIMESTAMP WHERE id=?',
     [str(input.address??before.address,2000),tax,str(input.phone??before.phone),str(input.email??before.email),str(input.notes??before.notes,4000),id]);
   database.run('UPDATE parties SET base_name=?,display_name=?,search_name=?,category=? WHERE id=?',[name,display,other?search+' '+lookup(tax):search,category,id]);
-  database.run("UPDATE documents SET customer_name=?,search_party_name=?,party_category=?,updated_at=CURRENT_TIMESTAMP WHERE party_id=?",[display,search,category||'unselected',id]);
-  database.run("UPDATE work_items SET customer_name=?,customer_display_name=?,search_party_name=?,party_category=?,updated_at=CURRENT_TIMESTAMP WHERE party_id=?",[name,display,search,category||'unselected',id]);
+  if(display!==before.display_name||name!==before.name||category!==oldCategory){
+    database.run("UPDATE documents SET customer_name=?,search_party_name=?,party_category=?,updated_at=CURRENT_TIMESTAMP WHERE party_id=? AND deleted_at IS NULL",[display,search,category||'unselected',id]);
+    database.run(`UPDATE work_items SET base_party_name=?,customer_name=?,customer_display_name=?,search_party_name=?,party_category=?,updated_at=CURRENT_TIMESTAMP
+      WHERE deleted_at IS NULL AND (party_id=? OR (party_id IS NULL AND document_id IN (SELECT id FROM documents WHERE party_id=? AND deleted_at IS NULL)))`,
+      [name,name,display,search,category||'unselected',id,id]);
+    database.run('UPDATE work_items SET source_customer_name=? WHERE source_customer_id=? AND deleted_at IS NULL',[display,id]);
+  }
   database.run(`INSERT INTO cert_customer_profiles(customer_id,raw_json) VALUES(?,?)
     ON CONFLICT(customer_id) DO UPDATE SET raw_json=excluded.raw_json`,[id,encode(raw)]);
-  database.run('UPDATE cert_customer_profiles SET alternate_name=?,print_contact=? WHERE customer_id=?',
-    [str(input.alternate_name??before.alternate_name),str(input.print_contact??before.print_contact),id]);
+  database.run('UPDATE cert_customer_profiles SET code=?,alternate_name=?,print_contact=? WHERE customer_id=?',
+    [code,str(input.alternate_name??before.alternate_name),str(input.print_contact??before.print_contact),id]);
   audit(database,user,'customer_data_updated',{details:{customer_id:id,before,after:{name,display_name:display,category}}});
   return customerData(database,id);
 }
@@ -198,6 +216,7 @@ function updateProject(database, project, body) {
   const name = str(body.name ?? project.name);
   const searchName = lookup(name);
   if (!searchName) fail(400, "Project name is required");
+  const code=editedCode(database,'cert_projects','id',project.id,project.code,body.code);
   const alternateName = str(body.alternate_name ?? project.alternate_name);
   const address = str(body.address ?? project.address);
   const contract = str(body.contract_ref ?? project.contract_ref);
@@ -207,19 +226,27 @@ function updateProject(database, project, body) {
   const current = database.get("SELECT raw_json FROM cert_projects WHERE id=?", [project.id]);
   const raw = parse(current.raw_json) ?? {};
   if(Object.hasOwn(body,'customer_project_code'))raw.customer_project_code=str(body.customer_project_code);
-  const currentNames = new Set([searchName,lookup(alternateName),""]);
-  const previousNames = [...parse(project.name_history,[]),project.name,project.alternate_name];
+  const currentNames = new Set([searchName,lookup(alternateName),lookup(code),""]);
+  const previousNames = [...parse(project.name_history,[]),project.name,project.alternate_name,project.code];
   raw.name_history = [...new Set(previousNames.filter((previous) => !currentNames.has(lookup(previous))))];
   if (project.historical_only && (address || searchName !== lookup(project.name))) delete raw.workbook_project_missing;
-  database.run(`UPDATE cert_projects SET name=?,search_name=?,alternate_name=?,address=?,contract_ref=?,contract_date=?,currency=?,raw_json=? WHERE id=?`,
-    [name,searchName,alternateName,address,contract,contractDate,currency(body.currency??project.currency),encode(raw),project.id]);
+  database.run(`UPDATE cert_projects SET name=?,search_name=?,alternate_name=?,code=?,address=?,contract_ref=?,contract_date=?,currency=?,raw_json=? WHERE id=?`,
+    [name,searchName,alternateName,code,address,contract,contractDate,currency(body.currency??project.currency),encode(raw),project.id]);
   if(name!==project.name){
+    // Only change references belonging unambiguously to this customer/project.
+    // Shared historical aliases must not redirect another project's records.
     const aliases=projectLookupKeys(project);
-    const ambiguous=database.all('SELECT id,name,alternate_name,code,raw_json FROM cert_projects WHERE customer_id=? AND id<>?',[project.customer_id,project.id])
-      .some(other=>[other.name,other.alternate_name,...parse(other.raw_json,{}).name_history||[]].some(value=>aliases.has(lookup(value))));
-    if(!ambiguous)for(const table of ['documents','work_items'])
-      for(const row of database.all(`SELECT id,project FROM ${table} WHERE party_id=? AND project<>''`,[project.customer_id]))
-        if(aliases.has(lookup(row.project)))database.run(`UPDATE ${table} SET project=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`,[name,row.id]);
+    for(const other of database.all(`SELECT name,alternate_name,code,json_extract(raw_json,'$.name_history') name_history
+      FROM cert_projects WHERE customer_id=? AND id<>?`,[project.customer_id,project.id]))
+      for(const alias of projectLookupKeys(other))aliases.delete(alias);
+    for(const table of ['documents','work_items']){
+      const belongs=table==='documents'?'party_id=?':'(party_id=? OR (party_id IS NULL AND document_id IN (SELECT id FROM documents WHERE party_id=?)))';
+      const params=table==='documents'?[project.customer_id]:[project.customer_id,project.customer_id];
+      const values=database.all(`SELECT DISTINCT project FROM ${table} WHERE ${belongs} AND deleted_at IS NULL AND project<>''`,params)
+        .map(row=>row.project).filter(value=>aliases.has(lookup(value)));
+      if(values.length)database.run(`UPDATE ${table} SET project=?,updated_at=CURRENT_TIMESTAMP WHERE ${belongs} AND deleted_at IS NULL
+        AND project IN (SELECT value FROM json_each(?))`,[name,...params,encode(values)]);
+    }
   }
   if(database.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ops_projects'")){
     const state=database.get('SELECT details FROM ops_projects WHERE project_id=?',[project.id]);
@@ -400,6 +427,6 @@ function checkedLocation(database, projectId, locationId) {
   return locationId;
 }
 
-module.exports = {initializeMasterCodes, getProject, getCustomer, customerData,saveCustomerData,createCustomer, saveCustomerProfile, createProject, updateProject,
+module.exports = {initializeMasterCodes, editedCode, getProject, getCustomer, customerData,saveCustomerData,createCustomer, saveCustomerProfile, createProject, updateProject,
   projectLookupKeys, projectLocations, projectEntrySuggestions,
   createLocation, getProfile, cleanRules, cleanSettings, latestVersion, saveProjectRules, checkedLocation};

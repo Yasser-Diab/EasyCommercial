@@ -17,6 +17,14 @@ On Android, hold a cell for two seconds, then drag to select. Move close to an e
 
 Run `node scripts/test-document-permissions.cjs` to check employee defaults, project restrictions and linked payments in memory. The local company runtime and desktop tests also exercise saving permissions and access from an active session.
 
+## Customer details
+
+From **All customers**, choose a customer and open **Customer details** (بيانات العميل). You can also open this screen directly from the customer directory. Edit identity, display name, customer code, address, contact and tax information. The **Projects** tab lists registered projects and, for users who can see the full customer history, names found only on offers and invoices. Saving one of these names links it to a new project. The project editor supports names, codes, contracts and, for configured operations, site information. Existing issued files keep their original references.
+
+Open **Logos** or **Certificate defaults** to configure the customer. Each project has separate logo and certificate settings. An explicit project setting takes precedence over the inherited value.
+
+Administrators with full project and customer management access can choose **Delete customer**. Review the list of empty projects and any draft offers or invoices. Deleting drafts and their lines requires acknowledging the warning and confirming the deletion. Approved work, operational records, payments, certificates, loading orders and delivery notes protect the customer. The service rechecks the records in one transaction and refuses a changed list. Review the current records again before retrying.
+
 ## Connected time and customer reports
 
 - The status indicator shows today's connected time. Tap it to see the running total. The day changes at midnight in Cairo. Presence checks more than three minutes apart do not add the gap. Multiple connected devices share the same counter. The earlier session timer is carried into the total only.

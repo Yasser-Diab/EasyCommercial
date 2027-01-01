@@ -1,5 +1,5 @@
 {
-  "version": "3.0.10",
+  "version": "3.0.11",
   "baseAppId": "com.sherifalihassan.priceoffer",
   "desktopOutput": "dist-installer",
   "androidOutput": "dist-android",
