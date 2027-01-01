@@ -5,8 +5,8 @@
   "androidSigner": "498fc9a4d2a5f8c4ab024f3681d1fd9dc28fea04635ecc4af8431ad79c367519",
   "keepVersions": 3,
   "notes": {
-    "en": "Control visibility and deletion by document type, including payments. Find employees quickly and edit permissions on any screen. Reports now fit small screens, with steadier two-second hold selection and slower edge scrolling.",
-    "ar": "تحديد العرض والحذف لكل نوع من المستندات والدفعات، مع البحث عن الموظفين وتعديل صلاحياتهم. تحسين عرض التقارير على الشاشات الصغيرة وتثبيت التحديد بالضغط لثانيتين وإبطاء التمرير عند حواف الجداول."
+    "en": "Grant Create and Edit separately for each project document and report. Check today’s connected time, export filtered customer balances and activity, and summarize loaded openings with totals and optional remaining parts.",
+    "ar": "صلاحيات مستقلة للإنشاء والتعديل لكل مستند مشروع وتقرير. عرض وقت اليوم والإجمالي، واستخراج تقرير العملاء بالأرصدة وآخر حركة، وحصر التحميل بالفتحات والإجماليات مع خيار إظهار الأجزاء المتبقية."
   },
   "mandatory": false,
   "minimumServerVersion": "2.3.3",

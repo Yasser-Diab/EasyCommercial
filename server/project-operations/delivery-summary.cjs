@@ -11,6 +11,17 @@ const digits=v=>clean(v).replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)&15)).
 const numeric=new Intl.NumberFormat('en-US',{maximumFractionDigits:4});
 const number=n=>n==null?'':numeric.format(n);
 const size=n=>Number(n)>0?Number(n):null;
+function outstanding(required,done,locale,parts=[]){
+  const names={...require('./manual-opening-parts.cjs').labels,sliding:['ضلفة جرار','Sliding leaf'],hinged:['ضلفة مفصلية','Hinged leaf'],
+    other:['ضلفة','Leaf'],sliding_blades:['سكينة','Blade'],items:['قطعة','Piece']};
+  const language=locale==='ar'?0:1;
+  return Object.entries(required).map(([key,amount])=>{
+    const remaining=Number(amount)-Number(done?.[key]||0);
+    if(!(remaining>1e-8))return '';
+    const part=parts.find(p=>p.kind===key);
+    return number(remaining)+' '+(part?.component_label?.[language]||names[key]?.[language]||part?.label||key);
+  }).filter(Boolean).join(' / ');
+}
 
 // A delivery is a vehicle receipt. Its identifier is different from the plan
 // that authorized it. Read the original snapshots, never today's open plan.
@@ -54,7 +65,8 @@ function snapshotRows(db,list,locale){
       snapshot=shipmentData(db,order,note.id);
     }
     const loading=digits(manual?record.plan:snapshot.loading_reference||record.plan);
-    const common={project:note.project,projectId:note.project_id,loading};
+    const common={project:note.project,projectId:note.project_id,loading,
+      sequence:String(note.loading_date||'')+':'+String(record.linked_load_id||String(note.id).replace('manual-','')).padStart(16,'0')};
     if(manual){
       const work=snapshot.work_snapshot;
       for(const item of snapshot.items||[]){
@@ -64,11 +76,16 @@ function snapshotRows(db,list,locale){
         const components=item.shipment_parts?.map(p=>number(p.quantity)+' '+(p.component_label?.[locale==='ar'?0:1]||p.label||p.kind)).join(' / ');
         if(item.shipment_parts?.length&&!manualCounts){
           const projects=[...new Set(list.filter(n=>String(n.id).startsWith('manual-')).map(n=>n.project_id))].map(id=>({id,details:{}}));
-          manualCounts=new Map(require('./manual-takeoff.cjs').manualTakeoff(db,projects,null,null).map(row=>[row.key,row.quantity]));
+          manualCounts=new Map(require('./manual-takeoff.cjs').manualTakeoff(db,projects,null,null,true).map(row=>[row.key,row]));
         }
-        rows.push({...common,building:clean(item.building||tech.building),room:clean(item.room||[tech.floor,tech.room].filter(Boolean).join(' / ')||item.location),
+        const manualRow=manualCounts?.get(note.id+':'+item.id);
+        const config=require('./manual-opening-parts.cjs').configuration(item);
+        const required=Object.fromEntries(Object.entries(config||{}).map(([k,n])=>[k,n*Number(item.required||item.quantity)]));
+        rows.push({...common,openingKey:'manual:'+record.plan+':'+item.id,
+          remaining:manualRow?outstanding(required,manualRow.loadedByKind,locale):'',
+          building:clean(item.building||tech.building),room:clean(item.room||[tech.floor,tech.room].filter(Boolean).join(' / ')||item.location),
           type:clean(item.label||item.category_snapshot?.[locale]||item.category_id),tag:clean(item.tag||tech.tag),components,
-          unit:unitKey(item.unit),quantity:manualCounts?.get(note.id+':'+item.id)??Number(item.quantity),width:size(item.width_mm||tech.width_mm),height:size(item.height_mm||tech.height_mm),
+          unit:unitKey(item.unit),quantity:manualRow?.quantity??Number(item.quantity),width:size(item.width_mm||tech.width_mm),height:size(item.height_mm||tech.height_mm),
           length:size(item.length_mm),opening:item.category_id==='opening'||!!item.opening_parts||!!item.shipment_parts||!!spec});
       }
       if(!record.linked_load_id||!work?.items)continue;
@@ -84,7 +101,10 @@ function snapshotRows(db,list,locale){
         const completed=values=>completedOpenings(part.item.quantities,values,Number(part.item.quantity));
         quantity=completed(counts.after)-completed(counts.before);
       }
-      rows.push({...common,building:clean(tech.building||part.building),room:clean([tech.floor,tech.room].filter(Boolean).join(' / ')||part.location),
+      const remaining=opening&&counts?outstanding(part.item.quantities||{},counts.after,locale,
+        snapshot.parts.filter(p=>p.order_item_id===part.item.id)):'';
+      rows.push({...common,openingKey:opening?'linked:'+part.item.id:null,remaining,
+        building:clean(tech.building||part.building),room:clean([tech.floor,tech.room].filter(Boolean).join(' / ')||part.location),
         type:clean(spec?openingDescription(spec):part.label),tag:clean(tech.tag||part.opening_tag),opening,
         unit:opening?'Pcs':unitKey(part.unit),quantity,width:size(tech.width_mm||part.width_mm),height:size(tech.height_mm||part.height_mm),
         length:size(tech.length_mm||part.length_mm),components:opening?loadedComponents(snapshot,locale,part.item.id):''});
@@ -93,7 +113,38 @@ function snapshotRows(db,list,locale){
   return rows;
 }
 
-function summarize(records,{area='actual',minimum_area=1,locale='ar'}={}){
+// Keep dispatch order for presentation, but use the latest selected shipment
+// for the outstanding balance, even when the cards are sorted newest first.
+function openings(records,grouping,scope){
+  if(!['opening','order'].includes(grouping)||!['all','openings','completed','partial'].includes(scope))
+    fail(400,'Invalid loading summary options');
+  const grouped=new Map(),items=[];
+  for(const record of records){
+    if(!record.opening||!record.openingKey){items.push({...record});continue;}
+    const key=JSON.stringify([record.projectId,record.openingKey,record.unit,record.width,record.height,record.length,
+      record.room,record.building,record.tag,grouping==='order'?record.loading:null]);
+    let item=grouped.get(key);
+    if(!item){
+      item={...record,quantity:0,plans:new Set(),components:''};
+      grouped.set(key,item);
+      items.push(item);
+    }
+    item.quantity+=record.quantity;
+    if(record.loading)item.plans.add(record.loading);
+    if(record.components)item.components=[item.components,record.components].filter(Boolean).join(' / ');
+    if(record.sequence>=item.sequence){
+      item.remaining=record.remaining;
+      item.sequence=record.sequence;
+    }
+  }
+  return items.filter(item=>scope==='all'||item.opening&&(scope==='openings'||
+    (scope==='partial'?!!item.remaining:item.quantity>0))).map(({sequence,plans,...item})=>
+      plans?{...item,loading:[...plans].join(' / ')}:item);
+}
+
+function summarize(records,{area='actual',minimum_area=1,locale='ar',grouping='opening',scope='all',
+    show_remaining=true,show_components=false,show_sizes=true,show_tags=true}={}){
+  records=openings(records,grouping,scope);
   if(!records.length)fail(404,locale==='ar'?'لا توجد بنود مطابقة للتصفية':'No matching delivery items');
   const minimum=Number(minimum_area);
   if(!['actual','minimum','none'].includes(area)||area==='minimum'&&(!Number.isFinite(minimum)||minimum<=0))
@@ -107,6 +158,8 @@ function summarize(records,{area='actual',minimum_area=1,locale='ar'}={}){
   let totalArea=null;
   for(const item of records){
     const {quantity,...fields}=item;
+    if(!show_components)delete fields.components;
+    if(!show_remaining)delete fields.remaining;
     if(!(quantity>=0&&Number.isFinite(quantity)))fail(409,'Invalid confirmed shipment quantity');
     // Preserve distinct loading numbers, opening tags and measurements.
     const key=JSON.stringify(fields);
@@ -122,8 +175,9 @@ function summarize(records,{area='actual',minimum_area=1,locale='ar'}={}){
     if(area!=='none'&&value!=null){group.area=(group.area||0)+value;totalArea=(totalArea||0)+value;}
   }
   return {title,projectId,project,items:[...groups.values()],totals,totalArea,
-    columns:{project:!project,building:!building&&present('building'),room:!room&&present('room'),tag:present('tag'),
-      size:present('width')||present('height')||present('length'),components:present('components'),area:totalArea!=null}};
+    columns:{project:!project,building:!building&&present('building'),room:!room&&present('room'),tag:show_tags&&present('tag'),
+      size:show_sizes&&(present('width')||present('height')||present('length')),components:show_components&&present('components'),
+      remaining:show_remaining&&present('remaining'),area:totalArea!=null}};
 }
 
 function report(db,access,body,branding){
@@ -144,8 +198,9 @@ function report(db,access,body,branding){
     c.size&&[t('المقاس','Size')+' ('+units.label+')',item=>item.width&&item.height?
       dimensionPair([units.size(item.width),units.size(item.height)],locale):units.size(item.length||item.width||item.height)],
     c.components&&[t('المكونات المحملة','Loaded parts'),item=>item.components||''],
+    c.remaining&&[t('المتبقي من الأجزاء','Parts remaining'),item=>item.remaining||''],
     [t('الوحدة','Unit'),item=>unitName(item.unit,locale)],
-    [items.some(i=>i.components&&i.quantity===0)?t('الكمية المكتملة','Completed quantity'):t('الكمية','Quantity'),item=>number(item.quantity)],
+    [items.some(i=>i.opening&&i.quantity===0)?t('الكمية المكتملة','Completed quantity'):t('الكمية','Quantity'),item=>number(item.quantity)],
     c.area&&[t('المساحة (م²)','Area (m²)'),item=>number(item.area)]
   ].filter(Boolean);
   const info=grid([[t('العميل','Customer'),list[0].customer],[t('عدد الأذون','Delivery notes'),list.length],
@@ -165,12 +220,20 @@ function report(db,access,body,branding){
     cells[cells.length-1]=number(totalArea);
     footer+=row(cells);
   }
+  const completed=items.filter(r=>r.opening&&r.unit==='Pcs').reduce((n,r)=>n+r.quantity,0);
+  if(items.some(r=>r.opening&&r.unit==='Pcs')){
+    const cells=fields.map(()=>'');
+    cells[0]=t('إجمالي الفتحات المكتملة','Total completed openings');
+    cells[fields.length-(c.area?2:1)]=number(completed);
+    footer+=row(cells);
+  }
   const landscape=fields.length>7;
   const style=(landscape?'@page{size:A4 landscape}':'')+
     '.delivery-info dl{display:flex;flex-wrap:wrap;gap:6px 20px}.delivery-info dl div{flex:1 0 auto;max-width:100%}'+
     '.delivery-takeoff{table-layout:auto;width:100%;font-size:9pt}.delivery-takeoff thead{display:table-header-group}'+
     '.delivery-takeoff tfoot{display:table-row-group;font-weight:bold;background:#eef1f3}.delivery-takeoff tr{break-inside:avoid}'+
-    '.delivery-takeoff td:first-child{white-space:nowrap;font-variant-numeric:tabular-nums}';
+    '.delivery-takeoff td:first-child{max-width:40mm;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}'+
+    '.delivery-takeoff tfoot td{border-top:1px solid #999;padding-block:5px;font-weight:bold}';
   const html=wrap({locale,branding,title,color:'#9daab3',body:'<section class="delivery-info">'+info+'</section><section class="loading"><table class="delivery-takeoff"><thead>'+
     row(fields.map(([label])=>label),'th')+'</thead><tbody>'+items.map(item=>row(fields.map(([,getter])=>getter(item)))).join('')+
     '</tbody><tfoot>'+footer+'</tfoot></table></section>'})
@@ -178,4 +241,4 @@ function report(db,access,body,branding){
   const name=(title+(result.project?'':' - '+list[0].customer)).replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').slice(0,155)+'.pdf';
   return {html,name,locale,landscape,projectId:result.projectId};
 }
-module.exports={report,summarize,snapshotRows};
+module.exports={report,summarize,snapshotRows,outstanding};

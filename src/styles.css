@@ -2146,7 +2146,13 @@ td {
   font-weight: 700;
 }
 
+.ec-work-clock {position:relative;display:inline-flex;min-width:0}
+.ec-clock-details {position:absolute;top:calc(100% + 8px);inset-inline-start:0;display:grid;gap:8px;min-width:215px;padding:12px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 20px #0003;z-index:105}
+.ec-clock-details span {display:flex;justify-content:space-between;gap:12px;font-size:12px}
 .session-chip .presence-dot {
+  flex: 0 0 9px;
+  box-sizing:border-box;
+  aspect-ratio:1;
   width: 9px;
   height: 9px;
   border-radius: 50%;

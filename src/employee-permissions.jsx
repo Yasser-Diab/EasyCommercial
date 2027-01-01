@@ -25,6 +25,7 @@ export function mayOpen(user,tab){
   if(tab==='entry')return ['offer','invoice','contractor'].some(k=>canDocument(user,k,'create')||canDocument(user,k,'edit'))
   if(tab==='statement')return can(tab)&&can('payments')&&can('invoice')&&can('contractor')
   if(tab==='quantities')return can(tab)&&can('invoice')&&can('contractor')
+  if(tab==='customer-report')return can(tab)&&can('statement')&&can('work')&&can('progress-certificates')&&['payments','invoice','offer'].every(can)
   if(tab==='analytics')return can(tab)&&types.filter(t=>t[3]==='commercial').every(([k])=>can(k))
   if(tab==='retentions')return can('payments')
   return !byKey.has(aliases[tab]||tab)||can(tab)
@@ -34,7 +35,7 @@ const actions=[['view','عرض','View'],['create','إنشاء','Create'],['edit'
 const common=[['can_change_status','تغيير حالة المستند','Change status'],['can_edit_terms','تعديل الشروط والأحكام','Edit terms'],['can_edit_company_settings','تعديل بيانات الشركة','Edit company settings'],['can_edit_table_styles','تعديل أنماط الجداول','Edit table styles']]
 const groups=[['commercial','المستندات التجارية','Commercial documents'],['project','مستندات المشروعات','Project documents'],['report','التقارير','Reports']]
 function preset(view){
-  return Object.fromEntries(types.map(([id])=>[id,{view}]))
+  return Object.fromEntries(types.map(([id,,,group])=>[id,{view,create:false,edit:false,...(group==='report'?{}:{delete:false})}]))
 }
 export function PermissionMatrix({staff,change,en}){
   const t=(ar,english)=>en?english:ar
@@ -61,13 +62,14 @@ export function PermissionMatrix({staff,change,en}){
         const label=t(a,e),row=rights[id]||{}
         return <div className="ec-policy-row" key={id} data-policy={id}>
           <span>{label}{group==='report'&&row.view&&!mayOpen(staff,id)&&<small>{t('يتطلب عرض المستندات المرتبطة','Requires access to source documents')}</small>}</span>
-          {actions.map(([key,ar,en])=>group==='commercial'||key==='view'||(group==='project'&&key==='delete')?
+          {actions.map(([key,ar,en])=>group!=='report'||key!=='delete'?
             <label key={key} title={label+' · '+t(ar,en)}><input type="checkbox" aria-label={label+' · '+t(ar,en)}
               checked={!!(row.view&&row[key])} disabled={key!=='view'&&!row.view}
               onChange={ev=>toggle(id,key,ev.target.checked)}/></label>:<span key={key} aria-hidden>–</span>)}
         </div>
       })}
-      {group==='project'&&<small>{t('اختر المشروعات وصلاحيات التشغيل والمستخلصات أدناه أيضاً. يظل الإنشاء والتعديل خاضعين لصلاحيات كل مشروع.','Project assignments and workflow permissions below still apply, including create and edit.')}</small>}
+      {group==='project'&&<small>{t('حدّد نطاق المشروعات أدناه. تتطلب الموافقات والشحن والإصدار صلاحيات مستقلة.','Assign projects below. Approval, shipping and release require separate permissions.')}</small>}
+      {group==='report'&&<small>{t('الإنشاء يتيح استخراج التقرير. التعديل يتيح تغيير تنسيقه أو فترة التحليل دون تغيير المستندات الأصلية.','Create allows export. Edit allows changes to the layout or analysis period. Source records are unaffected.')}</small>}
     </div>)}
     <div className="ec-access-flags">{common.map(([key,a,e])=><label key={key}>
       <input type="checkbox" checked={!!staff[key]} onChange={ev=>change({...staff,[key]:Number(ev.target.checked)})}/>{t(a,e)}
@@ -119,7 +121,7 @@ export function Employees({users,currentUser,cloud,en,staff,change,editId,setEdi
         <div>{roles[user.role]} · {user.is_active?t('نشط','Active'):t('موقوف','Suspended')}
           {user.role==='user'&&<small>{user.document_permissions_configured?t('صلاحيات مخصصة','Custom access'):
             Object.values(user.document_permissions||{}).some(r=>r.create||r.edit||r.delete)?t('الصلاحيات السابقة','Existing permissions'):t('عرض فقط','View only')}</small>}</div>
-        <div><small>{t('آخر ظهور','Last seen')} {lastSeen(user.last_seen_at)}</small><small>{t('وقت العمل','Work time')} {user.work_time_label||'—'}</small></div>
+        <div><small>{t('آخر ظهور','Last seen')} {lastSeen(user.last_seen_at)}</small><small>{t('اليوم','Today')} <bdi>{user.work_time_label||'—'}</bdi></small><small>{t('الإجمالي','Total')} <bdi>{user.work_total_label||'—'}</bdi></small></div>
         <div className="ec-access-line">
           <button type="button" disabled={cloud&&user.id===currentUser?.id} onClick={()=>begin(user)}><Pencil size={15}/>{t('تعديل','Edit')}</button>
           {!cloud&&<button type="button" className="danger" onClick={()=>remove(user.id)}><UserMinus size={15}/>{t('إيقاف','Suspend')}</button>}

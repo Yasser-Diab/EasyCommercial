@@ -201,9 +201,24 @@ function accessFor(database, req) {
   rights.attach(database,user);
   const payments=rights.can(user,'payments');
   const capabilities=grant.capabilities.filter(k=>payments || !['view_collections','manage_collections'].includes(k));
+  // Project membership, approval, release and import remain separate checks.
+  // Derive the two draft actions exclusively from the effective document policy.
+  if(user.role==='user'){
+    for(const [action,cap] of [['create','create'],['edit','edit_draft']]){
+      const index=capabilities.indexOf(cap);
+      if(index>=0)capabilities.splice(index,1);
+      if(rights.can(user,'progress-certificates',action)){
+        if(!capabilities.includes('view'))capabilities.push('view');
+        capabilities.push(cap);
+      }
+    }
+    if(!capabilities.includes('ops_view') && ['work','loading','delivery','fabrication','inspections']
+      .some(key=>rights.can(user,key,'create')||rights.can(user,key,'edit')))capabilities.push('ops_view');
+  }
   return {...grant,capabilities,user,enabled,can_admin:isAdmin(user),
     can_delete_documents:rights.can(user,'progress-certificates','delete'),
-    can_delete_payments:rights.can(user,'payments','delete'),
+    // A settings administrator has no implicit right to delete posted receipts.
+    can_delete_payments:hasManagerRole(user)||(user.document_permissions_configured&&rights.can(user,'payments','delete')),
     can_create_payments:rights.can(user,'payments','create'),
     can_edit_payments:rights.can(user,'payments','edit'),
     document_permissions:user.document_permissions};

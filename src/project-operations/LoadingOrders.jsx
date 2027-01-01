@@ -14,7 +14,7 @@ import {parseSmartClipboardGrid,normalizeSmartNumericClipboardValue} from '../sm
 export default function LoadingOrders(props){
   const {request,t,active,revision,reload,can}=props;
   const slot=['loading',props.workspaceScope?.customer?.id,props.workspaceScope?.project?.id,props.workspaceScope?.selection?.id].join(':')
-  const recovery=useRecovery(can('edit')?slot:null)
+  const recovery=useRecovery(can('create')?slot:null)
   const [resume,setResume]=useState(()=>{const d=recovery.initial;return d?.draft&&(!d.project||props.access?.all_projects||props.access?.project_ids?.includes(Number(d.project)))?d:null})
   function clearDraft(){recovery.clear();setResume(null)}
   const [search,setSearch]=useState(''),q=useDebounce(search),[selected,setSelected]=useState(props.workspaceScope?.selection||null);
@@ -26,7 +26,7 @@ export default function LoadingOrders(props){
   const [settings,setSettings]=useState(null)
   const cached=useRef(null);if(detail.data)cached.current=detail.data;const current=detail.data?.id===selected?.id?detail.data:(cached.current?.id===selected?.id?cached.current:null);
   return <section className="pc-panel pc-stack"><div className="pc-toolbar"><h2>{t('أوامر التحميل','Loading Orders')}</h2>
-    {can('edit')&&<button type="button" className="primary" onClick={()=>setSelected({kind:'new'})}>{resume?t('متابعة مسودة التحميل','Resume loading draft'):t('أمر تحميل يدوي جديد','New manual loading order')}</button>}</div>
+    {can('create')&&<button type="button" className="primary" onClick={()=>setSelected({kind:'new'})}>{resume?t('متابعة مسودة التحميل','Resume loading draft'):t('أمر تحميل يدوي جديد','New manual loading order')}</button>}</div>
     <Text label={t('بحث برقم الأمر أو العميل أو المشروع','Search by order, customer or project')} value={search} onChange={value=>{setSearch(value);list.setPage(1);}}/>
     <ErrorMessage error={list.error||detail.error}/>{view.tools([['manual',t('يدوي','Manual')],['linked',t('مرتبط بأمر تشغيل','From work order')]],()=>list.setPage(1),t('كل الأنواع','All types'))}
     {output.controls}<Table layout={view.layout} onSettings={setSettings}
@@ -83,10 +83,10 @@ function ManualEditor(props){
   }
   function rows(changes){change({...draft,items:draft.items.map((row,index)=>({...row,...Object.fromEntries(changes.filter(cell=>cell.rowId===String(index)).map(cell=>[cell.key,cell.value]))}))});}
   return <Dialog t={t} wide dirty={dirty||!!paste.trim()} title={initial?.reference||t('أمر تحميل يدوي جديد','New manual loading order')} onClose={close}>
-    <form className="pc-stack" onSubmit={event=>{event.preventDefault();if(!projectReady)return;action.run(initial?'/loading-orders/'+initial.id:'/loading-orders',initial?'PATCH':'POST',{
+    <form className="pc-stack" onSubmit={event=>{event.preventDefault();if(!projectReady||!can(initial?"edit":"create"))return;action.run(initial?'/loading-orders/'+initial.id:'/loading-orders',initial?'PATCH':'POST',{
       ...draft,correction:initial?.edit_window?.correction_required===true,reason:correctionReason,project_id:Number(project),customer_id:customer?.id,version:initial?.version});}}>
       {recovery?.error&&<span role="alert">{t("تعذر حفظ المسودة محليًا","Could not store the draft locally")}</span>}
-      <fieldset className="pc-stack" disabled={!can('edit')||action.busy}>
+      <fieldset className="pc-stack" disabled={!can(initial?'edit':'create')||action.busy}>
         {initial?<p><bdi>{customer?.display_name} · {initial.project.name} · {initial.project.code}</bdi></p>:<div className="pc-form">
           <Combobox label={t('العميل','Customer')} selected={customer} options={choices.data?.customers||[]} onSearch={setCustomerSearch} onSelect={chooseCustomer} onClear={()=>chooseCustomer(null)} t={t}/>
           <Pick label={t('المشروع','Project')} value={project} required disabled={!customer||projects.pending||!!projects.error}
@@ -102,7 +102,7 @@ function ManualEditor(props){
         <Pick label={t('أمر التشغيل المرتبط (اختياري)','Related work order (optional)')} value={draft.work_order_id||''} disabled={initial?.rows?.some(row=>row.loaded>0&&row.part_id)}
           items={(work.data?.orders||[]).map(order=>[order.id,order.reference+(order.source_reference?' · '+order.source_reference:'')])} onChange={value=>change({...draft,work_order_id:value?Number(value):null,items:draft.items.map(item=>({...item,part_id:''}))})}/>
         {initial?.rows&&<p className="pc-caption" role="status">{t('حالة التحميل: ','Loading status: ')+({pending:t('لم يبدأ','Not started'),partial:t('جزئي','Partially loaded'),complete:t('مكتمل','Complete')})[initial.loading_state]}</p>}
-        {initial?.shipments?.length>0&&can('load')&&can('release')&&<div className="pc-toolbar">
+        {initial?.shipments?.length>0&&can('deliveryEdit')&&can('load')&&can('release')&&<div className="pc-toolbar">
           <span className="pc-caption">{t('لتقليل كمية محمّلة، عدّل إذن التسليم أولاً.','To reduce an already loaded quantity, edit its Delivery Note first.')}</span>
           {initial.shipments.map(note=><button type="button" key={note.id} disabled={action.busy} onClick={()=>setShipment({noteId:note.id})}>{t('تعديل الإذن','Edit note')} <bdi>{note.reference}</bdi></button>)}
         </div>}
@@ -124,10 +124,10 @@ function ManualEditor(props){
       </fieldset><ErrorMessage error={action.error||projects.error||choices.error||work.error}/>
     </form>
     {initial&&<DeleteWithinWindow {...{request,t,can}} endpoint={'/loading-orders/'+initial.id} version={initial.version} shipments={initial.shipments} editable={initial.edit_window.editable} onDeleted={()=>{close();reload();}}/>}
-    {initial&&can('load')&&can('release')&&<button type="button" className="primary" disabled={dirty||action.busy||initial.status!=='issued'} onClick={()=>setShipment({})}>{t('تأكيد شحنة','Confirm shipment')}</button>}
+    {initial&&can('deliveryCreate')&&can('load')&&can('release')&&<button type="button" className="primary" disabled={dirty||action.busy||initial.status!=='issued'} onClick={()=>setShipment({})}>{t('تأكيد شحنة','Confirm shipment')}</button>}
     {initial&&initial.status==='draft'&&<p className="pc-caption">{t('احفظ أمر التحميل بحالة صادر لتأكيد الشحنات.','Save the loading order as Issued to confirm shipments.')}</p>}
-    {initial?.shipments?.length>0&&<section className="pc-stack"><h3>{t('الشحنات وأذون التسليم','Shipments and Delivery Notes')}</h3>{initial.shipments.map(note=><div className="pc-toolbar" key={note.id}><button type="button" disabled={!can('load')||!can('release')} onClick={()=>setShipment({noteId:note.id})}>{note.reference}</button><span>{note.loading_date} · {note.vehicle_plate} · {note.driver_name}</span><PdfOutput {...props} kind="delivery" filters={{}} endpoint={'/api/project-operations/delivery-notes/'+note.id+'/pdf'}/></div>)}</section>}
-    {shipment&&<ManualShipmentEntry {...props} manualOrderId={initial.id} noteId={shipment.noteId} close={()=>{setShipment(null);reload();}}/>}
+    {initial?.shipments?.length>0&&<section className="pc-stack"><h3>{t('الشحنات وأذون التسليم','Shipments and Delivery Notes')}</h3>{initial.shipments.map(note=><div className="pc-toolbar" key={note.id}><button type="button" disabled={!can('deliveryEdit')||!can('load')||!can('release')} onClick={()=>setShipment({noteId:note.id})}>{note.reference}</button><span>{note.loading_date} · {note.vehicle_plate} · {note.driver_name}</span><PdfOutput {...props} kind="delivery" filters={{}} endpoint={'/api/project-operations/delivery-notes/'+note.id+'/pdf'}/></div>)}</section>}
+    {shipment&&can(shipment.noteId?'deliveryEdit':'deliveryCreate')&&<ManualShipmentEntry {...props} manualOrderId={initial.id} noteId={shipment.noteId} close={()=>{setShipment(null);reload();}}/>}
     {mapping!==null&&<Dialog t={t} title={t('ربط بند بمكون عمل','Link a loading item to work')} onClose={()=>setMapping(null)}><Pick label={t('مكون العمل','Work component')} value={draft.items[mapping]?.part_id||''} items={(work.data?.parts||[]).map(part=>[part.part_id,part.description+' · '+(part.label||display(panelNames,part.kind,t))+' · '+part.remaining+' '+part.unit])} onChange={value=>{const part=work.data?.parts.find(part=>part.part_id===value);change({...draft,items:draft.items.map((item,index)=>index===mapping?{...item,part_id:value,unit:part?.unit||item.unit,label:item.label||part?.description||'',quantity:part?Math.min(Number(item.quantity)||part.required,part.required):item.quantity}:item)});setMapping(null);}}/></Dialog>}
     {initial&&<PdfOutput {...props} kind="loading" filters={{}} endpoint={'/api/project-operations/loading-orders/'+initial.id+'/pdf'} disabled={dirty||action.busy}/>}
     {initial?.document_history?.length>0&&<details><summary>{t('النسخ السابقة','Previous versions')}</summary>{initial.document_history.map(version=><button key={version.id} type="button" onClick={()=>setPreviousVersion(version)}><bdi>{version.reference} · {version.created_at}</bdi></button>)}</details>}

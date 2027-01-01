@@ -61,7 +61,7 @@ export default function Production(props) {
     {!orderId&&<div className="pc-stack">
     {props.workspaceScope?.key==='installation'&&<p>{t('اختر أمر التشغيل لعرض متابعة التركيب','Choose a work order to view installation progress')}</p>}
     <div className="pc-toolbar"><h3>{t("أوامر التشغيل والتحميل","Work Orders & Loading")}</h3>
-      {can("edit")&&<>
+      {can("create")&&<>
         <button type="button" className="primary" onClick={()=>setCreate("manufacturing")}>{t("أمر تشغيل جديد","New work order")}</button>
         <button type="button" onClick={()=>setCreate("maintenance")}>{t("أمر صيانة جديد","New maintenance order")}</button>
       </>}
@@ -204,7 +204,7 @@ function MaintenanceDetails({order,path,request,t,can,reload,...props}) {
 
 function OrderDetails({workspaceScope,openHD,api,order,path,t,request,can,reload,revision,uiLanguage,apiBase,session,saveNativeReport,shareNativeReport,ctx,onDeleted,onOpenOrder}) {
   const allowed=useDocumentAccess();
-  const dispatch=allowed("loading")&&allowed("delivery");
+  const dispatch=allowed("loading")&&allowed("delivery","create");
   const [dialog,setDialog]=useState(null);
   const [copyApprovals,setCopyApprovals]=useState(false);
   const [reason,setReason]=useState("");
@@ -223,7 +223,7 @@ function OrderDetails({workspaceScope,openHD,api,order,path,t,request,can,reload
       {can("release")&&dispatch&&can('load')&&order.status==="released"&&<button type="button" disabled={action.busy} onClick={()=>setDialog('shipment')}>
         {t("تأكيد الشحن","Confirm shipment")}</button>}
       {can("release")&&!["closed","shipped"].includes(order.status)&&<button type="button" onClick={()=>setDialog("close")}>{t("إغلاق الأمر","Close order")}</button>}
-      {allowed("inspections")&&can("qc")&&order.status!=="closed"&&<button type="button" onClick={()=>setDialog("qc")}>{t("تسجيل فحص","Record inspection")}</button>}
+      {allowed("inspections","create")&&can("qc")&&order.status!=="closed"&&<button type="button" onClick={()=>setDialog("qc")}>{t("تسجيل فحص","Record inspection")}</button>}
       {dispatch&&can("load")&&order.status==="released"&&<button type="button" onClick={()=>setDialog("load")}>{t("تسجيل التحميل","Record loading")}</button>}
       {can("export")&&<><button type="button" onClick={()=>setDialog("manufacturing")}>{factoryMaintenance(order)?t("أمر صيانة بالمصنع / طلب خامات","Factory maintenance order / materials"):t("أمر تصنيع / طلب خامات","Manufacturing order / materials")}</button>
         {allowed("loading")&&<button type="button" onClick={()=>setDialog("loadingReport")}>{t("أمر تحميل","Loading order")}</button>}
@@ -372,7 +372,9 @@ function Assignments({people,values,set,t,required=false}) {
     required={required&&key==="loading"} items={optionsForPeople}/>)}</div>;
 }
 
-export function Report({api,endpoint,t,uiLanguage,loading,loadingReference,maintenance,workshop,approvals,people,close,apiBase,session,reference,saveNativeReport,shareNativeReport,ctx,path,request,can,reload}) {
+export function Report({api,endpoint,t,uiLanguage,loading,loadingReference,maintenance,workshop,approvals,people,close,apiBase,session,reference,saveNativeReport,shareNativeReport,ctx,path,request,can:permission,reload}) {
+  const allowed=useDocumentAccess();
+  const can=key=>key==='edit'?allowed(loading?'loading':'work','edit'):permission(key);
   const [notesRevision,setNotesRevision]=useState(0),loadingOrder=useResource(request,loading?endpoint:null,notesRevision);
   const [reviewApprovals,setReviewApprovals]=useState(false);
   const [pageSetup,setPageSetup]=useReportPageSetup("order:"+endpoint),[detected,setDetected]=useState(null);
@@ -394,7 +396,7 @@ export function Report({api,endpoint,t,uiLanguage,loading,loadingReference,maint
     return()=>controller.abort();
   },[endpoint,workReport]);
   async function saveLayout(){
-    if(workReport)await request(endpoint+'/output-settings',{method:'PATCH',body:{
+    if(workReport&&can('edit'))await request(endpoint+'/output-settings',{method:'PATCH',body:{
       shipped_items:draft.shipped_items||'omit',building_display:draft.building_display,variation_display:draft.variation_display
     }});
   }
@@ -491,7 +493,7 @@ export function Report({api,endpoint,t,uiLanguage,loading,loadingReference,maint
           </label>
         </>}
       </div>
-      {workReport&&<small>{t("تُحفظ خيارات العرض لهذا الأمر عند المعاينة أو التحرير.","Preview or edit to save these settings for this order.")}</small>}
+      {workReport&&can('edit')&&<small>{t("تُحفظ خيارات العرض لهذا الأمر عند المعاينة أو التحرير.","Preview or edit to save these settings for this order.")}</small>}
       {loading&&<div className="pc-stack">
         <fieldset className="pc-form" style={{border:0,padding:0}} disabled={!transport||!can('edit')}><TransportFields {...{api,session,t}} value={transport||{}} onChange={value=>{setTransport(value);setTransportDirty(true);setPdf(null);}}/></fieldset>
         <small>{t('اختياري — عند تركه فارغًا تظهر خانة للكتابة اليدوية في التقرير. تحفظ البيانات لهذا الأمر عند المعاينة.',
@@ -508,7 +510,7 @@ export function Report({api,endpoint,t,uiLanguage,loading,loadingReference,maint
         <ProjectSignatures {...{ctx,path,request,t,can,reload,people}} initialKind={loading?"loading":"manufacturing"} fixedKind/>
       </details>}
       <div className="pc-toolbar">
-        {!approvals&&<button type="button" disabled={loading&&!transport} onClick={async()=>{try{await saveTransport();await saveLayout();setEditingReport(true);setPdf(null);setReportSaved(false);}catch(cause){setError(cause);}}}>{t('تحرير قبل التصدير','Edit before export')}</button>}
+        {!approvals&&can('edit')&&<button type="button" disabled={loading&&!transport} onClick={async()=>{try{await saveTransport();await saveLayout();setEditingReport(true);setPdf(null);setReportSaved(false);}catch(cause){setError(cause);}}}>{t('تحرير قبل التصدير','Edit before export')}</button>}
         <button className="primary" type="submit" disabled={loading&&!transport}>{t("معاينة","Preview")}</button>
         <button type="button" disabled={!pdf||pdf.setupKey!==setupKey} onClick={()=>output(false)}>{t("تنزيل PDF","Download PDF")}</button>
         {shareNativeReport&&<button type="button" disabled={!pdf||pdf.setupKey!==setupKey} onClick={()=>shareNativeReport(pdf.blob,fileName).catch(e=>{if(!/cancel/i.test(e.message))setError(e)})}>{t('مشاركة PDF','Share PDF')}</button>}

@@ -6,9 +6,9 @@ import {Company as Runtime} from './business.mjs';
 import finalizer,{finishRequest} from './finalize.mjs';
 export class Company extends Runtime{
   // Miniflare has no Browser Rendering binding. Capture the template and
-  // print flags for the local Chromium runner, only for this isolated route.
+  // print flags for the local Chromium runner, only for these isolated routes.
   async business(req,...args){
-    if(this.env.EC_LOCAL_TEST!=='yes'||new URL(req.url).pathname!=='/api/project-operations/delivery-summary/pdf')
+    if(this.env.EC_LOCAL_TEST!=='yes'||!['/api/project-operations/delivery-summary/pdf','/api/certificates/customer-report/pdf'].includes(new URL(req.url).pathname))
       return super.business(req,...args);
     await this.runtime();
     const previous=this.db.cloudPrint;

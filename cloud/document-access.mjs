@@ -16,11 +16,17 @@ export function permittedDocument(db,path,method,user,body,query) {
   const [, ,group,kind='']=path.replace(/\/+$/,'').split('/');
   const read=method==='GET';
   const right=(key,action)=>can(user,key,action);
+  const reportAllowed=key=>{
+    const exported=/\/(?:pdf|xlsx?|xml|xlm|csv)\/?$/i.test(path);
+    const customized=query.page_setup||query.show_logos!=null;
+    return right(key)&&(!exported||right(key,'create'))&&(!customized||right(key,'edit'));
+  };
   if(group==='payments'||group==='payment-customers'){
     if(read)return right('payments');
     return right('payments','create')&&!Number(body.document_id)&&within(db,user,body);
   }
   if(group==='documents'&&read){
+    if(kind&&reports.get(kind.replace(/-([a-z])/g,(_,letter)=>letter.toUpperCase()))==='statement'&&!reportAllowed('statement'))return false;
     if(kind)return commercialReport(user,kind);
     return !query.type||right(commercial[query.type]);
   }
@@ -31,8 +37,8 @@ export function permittedDocument(db,path,method,user,body,query) {
     return !!doc&&right(commercial[doc.document_type],read||group==='report-studio'?'view':'edit');
   }
   if(group==='customer-overview')return allCommercial(user)&&right('statement');
-  if(group==='dashboard')return allCommercial(user)&&right('analytics');
-  if(group==='productive-quantities')return right('quantities')&&right('invoice')&&right('contractor');
+  if(group==='dashboard')return allCommercial(user)&&right('analytics')&&(query.range!=='custom'||right('analytics','edit'));
+  if(group==='productive-quantities')return reportAllowed('quantities')&&right('invoice')&&right('contractor');
   if(group==='certificates'){
     if(['','reports','payment-stage-presets'].includes(kind.toLowerCase())||/^[+0-9.-]/.test(kind)||/\/(revisions|certificates|sources|from-operations|carry-forward|operational-quantities|entry-suggestions)(\/|$)/i.test(path.slice('/api/certificates'.length)))
       return right('progress-certificates');

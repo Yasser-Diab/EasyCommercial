@@ -7,7 +7,7 @@ import {exportContext,exportFileOptions} from './project-export-folder.jsx'
 import './certificates/certificates.css'
 
 export const CardServices=createContext({})
-const folders={offer:'Price offers',invoice:'Invoices',certificate:'Progress certificates',statement:'Account statements',
+const folders={'customer-report':'Customer reports',offer:'Price offers',invoice:'Invoices',certificate:'Progress certificates',statement:'Account statements',
   delivery:'Delivery notes',loading:'Loading orders',manufacturing:'Manufacturing orders',installation:'Installation reports'}
 
 export async function collectCards(request,signal){

@@ -44,7 +44,15 @@ import TicketScanner from './TicketScanner.jsx';
 export default function ProjectOperations({destination,onNavigate,onOrderRemoved,onHDResume,api,apiBase,session,access,uiLanguage,active,onOpenDocument,onOpenOffers,saveNativeReport,shareNativeReport}) {
   const t=useCallback((ar,en)=>uiLanguage==="ar"?ar:en,[uiLanguage]);
   const allowed=useDocumentAccess();
-  const can=(key)=>access.capabilities.includes("ops_"+key);
+  const can=(key)=>access.capabilities.includes("ops_"+(key==='scopeEdit'?'edit':key));
+  const forDocument=type=>key=>{
+    if(key==='create'||key==='edit')return allowed(type,key);
+    if(key==='deliveryCreate'||key==='deliveryEdit')return allowed('delivery',key==='deliveryCreate'?'create':'edit');
+    if(key==='loadingEdit')return allowed('loading','edit');
+    if(key==='release'&&type==='work')return allowed('work','edit')&&can('release');
+    if(key==='scopeRelease')return can('release');
+    return can(key);
+  };
   const request=useOperationsApi(api,session);
   const [projectId,setProject]=useState(destination?.project?.id||null);
   const [search,setSearch]=useState("");
@@ -173,15 +181,15 @@ export default function ProjectOperations({destination,onNavigate,onOrderRemoved
         {tab==="overview" && <Overview {...controls}/>}
         {tab==="people" && <People {...controls}/>}
         {tab==="changes" && <Changes {...controls}/>}
-        {tab==="production" && allowed("work") && <Production {...controls} visible={view==="projects"&&active}/>}
+        {tab==="production" && allowed("work") && <Production {...controls} can={forDocument('work')} visible={view==="projects"&&active}/>}
         {tab==="history" && <Audit {...controls}/>}
       </section>}
     </>}
     </div>
-    {allowed('delivery')&&(visited.delivery||view==='delivery')&&<div hidden={view!=='delivery'}><DeliveryNotes {...controls} active={active&&view==='delivery'}/></div>}
-    {allowed('loading')&&(visited.loading||view==='loading')&&<div hidden={view!=='loading'}><LoadingOrders {...controls} active={active&&view==='loading'}/></div>}
-    {allowed('inspections')&&(view==='inspections'||visited.inspections)&&<div hidden={view!=='inspections'}><Suspense fallback={<p role="status">{t('جارٍ تحميل نماذج الفحص…','Loading inspections…')}</p>}><Inspections {...controls} active={active&&view==='inspections'}/></Suspense></div>}
-    {allowed('fabrication')&&(visited.fabrication||view==='fabrication')&&<div hidden={view!=='fabrication'}><Suspense fallback={<p role="status">{t("جارٍ تحميل إدارة التصنيع…","Loading fabrication management…")}</p>}><Fabrication {...controls} key={session} active={active&&view==='fabrication'}/></Suspense></div>}
+    {allowed('delivery')&&(visited.delivery||view==='delivery')&&<div hidden={view!=='delivery'}><DeliveryNotes {...controls} can={forDocument('delivery')} active={active&&view==='delivery'}/></div>}
+    {allowed('loading')&&(visited.loading||view==='loading')&&<div hidden={view!=='loading'}><LoadingOrders {...controls} can={forDocument('loading')} active={active&&view==='loading'}/></div>}
+    {allowed('inspections')&&(view==='inspections'||visited.inspections)&&<div hidden={view!=='inspections'}><Suspense fallback={<p role="status">{t('جارٍ تحميل نماذج الفحص…','Loading inspections…')}</p>}><Inspections {...controls} can={forDocument('inspections')} active={active&&view==='inspections'}/></Suspense></div>}
+    {allowed('fabrication')&&(visited.fabrication||view==='fabrication')&&<div hidden={view!=='fabrication'}><Suspense fallback={<p role="status">{t("جارٍ تحميل إدارة التصنيع…","Loading fabrication management…")}</p>}><Fabrication {...controls} can={forDocument('fabrication')} key={session} active={active&&view==='fabrication'}/></Suspense></div>}
     {allowed('progress')&&(visited.progress||view==='progress')&&<div hidden={view!=="progress"}><RunningProjects {...controls} active={active&&view==="progress"} onOpenProject={row=>{setView("projects");openProject(row);}}/></div>}
     {(visited.quantities||view==='quantities')&&<div hidden={view!=="quantities"}><QuantityTakeoff {...controls} active={active&&view==="quantities"}/></div>}
   </div>;

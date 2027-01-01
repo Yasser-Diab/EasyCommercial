@@ -1,3 +1,4 @@
+import {useDocumentAccess} from './employee-permissions.jsx'
 import React,{useState,useEffect} from 'react'
 import {FileText, ReceiptText, Pencil, Copy, Trash2, Settings2, Plus, Search, ArrowUpRight, SlidersHorizontal} from 'lucide-react'
 import {useDebounce} from './certificates/shared.jsx'
@@ -155,7 +156,8 @@ export function StatementCards({api,language,customer,project,term,setTerm,onSel
     }).catch(e=>{if(active)setError(e.message)})
     return ()=>{active=false}
   },[api,path])
-  const output=useCardOutput({t,kind:'statement',enabled:!!customer,scope:cardScope(customer,project),
+  const allowed=useDocumentAccess()
+  const output=useCardOutput({t,kind:'statement',enabled:!!customer&&allowed('statement','create'),scope:cardScope(customer,project),
     all:records?async()=>shown:null,batchDisabled:!records?.length,
     async load(item,format,signal,services){
       const params=new URLSearchParams({party_id:customer.id,report_language:services.defaultReportLanguage||language,

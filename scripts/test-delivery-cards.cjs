@@ -46,6 +46,9 @@ root.render(<CardServices.Provider value={{desktopKey:'test'}}><div className="p
  assert.deepEqual(files.map(f=>f.fileName),['LO0001.pdf','LO0002.pdf']);
  assert(files.every(f=>f.batch));
  await page.getByLabel('صيغة الحفظ').selectOption('xlsx');
+ await page.locator('.ec-summary-options summary').click();
+ await page.getByLabel('ملاحظات الأجزاء المتبقية').uncheck();
+ await page.locator('.ec-summary-options summary').click();
  await page.getByLabel('مساحة حصر التحميل').selectOption('minimum');
  const save=page.getByRole('button',{name:'حفظ حصر التحميل'});
  await page.locator('input[type=number]').fill('0');
@@ -59,6 +62,8 @@ root.render(<CardServices.Provider value={{desktopKey:'test'}}><div className="p
  const [report,output]=await page.evaluate(()=>[window.reports.at(-1),window.files.at(-1)]);
  assert.match(report.url,/delivery-summary\/xlsx$/);
  for(const [key,value] of Object.entries(filters))assert.equal(String(report.options[key]),value,key);
+ assert.equal(report.options.grouping,'opening');
+ assert.equal(report.options.show_remaining,false);
  assert.equal(report.options.area,'minimum');
  assert.equal(report.options.minimum_area,1.5);
  assert(!('page' in report.options));

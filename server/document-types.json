@@ -11,5 +11,6 @@
   ["inspections","الفحص والاستلام","Inspections","project"],
   ["statement","كشف الحساب","Account statements","report"],
   ["quantities","الكميات المنتجة","Produced quantities","report"],
+  ["customer-report","تقرير العملاء","Customer report","report"],
   ["analytics","تقارير الأداء","Performance reports","report"]
 ]

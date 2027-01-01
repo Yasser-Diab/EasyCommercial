@@ -6,7 +6,7 @@ export default function DeleteWithinWindow({request,endpoint,version,kind,shipme
  const allowed=useDocumentAccess();
  const type=endpoint.includes('fabrication')?'fabrication':endpoint.includes('requests/')?'inspections':endpoint.includes('loading-orders/')?'loading':endpoint.includes('delivery-notes/')?'delivery':'work';
  if(!allowed(type,'delete')||(shipments?.length&&!allowed('delivery','delete')))return null;
- if(!can('edit')||!can('release'))return null;
+ if(!can('scopeEdit')||!can('scopeRelease'))return null;
  const related=shipments?.map(({id,version})=>({id,version}));
  const warning=related?.length?t(
   'سيتم حذف أمر التحميل وجميع أذون التسليم المرتبطة به ('+related.length+'). لحذف إذن واحد فقط، افتحه من أذون التسليم. هل تريد المتابعة؟',

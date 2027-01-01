@@ -237,3 +237,8 @@ details.ec-ops-tools summary{cursor:pointer;padding:10px 6px;color:var(--muted)}
  .ec-shell .notice-center .app-notice{overflow-wrap:anywhere;min-width:0;grid-template-columns:minmax(0,1fr) 34px}
  .ec-shell .notice-center .app-notice.success{animation:none}
 }
+
+.ec-combined-save .ec-summary-options{min-width:0;max-width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:10px}
+.ec-summary-options summary{cursor:pointer;font-weight:600}
+.ec-summary-options[open] label{padding:5px 0;flex-wrap:wrap}
+.ec-summary-options select{max-width:100%;min-width:0}

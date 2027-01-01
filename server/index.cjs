@@ -2139,7 +2139,7 @@ function dimensionText(row, unit = "cm", locale = "ar") {
   return `${FSI}${w || h} ${unitText}${PDI}`;
 }
 
-function accountStatementData(database, query, type, certificateAccess) {
+function accountStatementData(database, query, type, certificateAccess, directory=false) {
   const statementReportLanguage = reportLocaleFrom(query.report_language);
   const selectedParty = query.party_id
     ? database.get("SELECT * FROM parties WHERE id = ?", [
@@ -2268,7 +2268,7 @@ function accountStatementData(database, query, type, certificateAccess) {
               ELSE wi.completion_ratio / 100.0
             END)`;
   const rawRows = database.all(
-    `SELECT d.id AS document_id,
+    `SELECT d.id AS document_id,COALESCE(d.party_id,wi.party_id) AS party_id,
             d.document_type,
             d.document_no,
             d.operation_no,
@@ -2308,7 +2308,7 @@ function accountStatementData(database, query, type, certificateAccess) {
     params,
   );
   const ledgerRows = [];
-  const billLabels = statementBillLabels(database, rawRows);
+  const billLabels = directory?new Map():statementBillLabels(database, rawRows);
   for (const row of rawRows) {
     const isPayment = row.document_type === "payment";
     const docNo = row.operation_no || row.document_no || "";
@@ -2448,7 +2448,7 @@ function accountStatementData(database, query, type, certificateAccess) {
     );
   }
   const directPayments = database.all(
-    `SELECT COALESCE(d.id, wi.document_id, wi.id) AS document_id,
+    `SELECT COALESCE(d.id, wi.document_id, wi.id) AS document_id,COALESCE(wi.party_id,d.party_id) AS party_id,
             'payment' AS document_type,
             COALESCE(d.document_no, wi.serial, wi.id) AS document_no,
             COALESCE(d.operation_no, wi.operation_no, wi.serial, wi.id) AS operation_no,
@@ -2501,7 +2501,7 @@ function accountStatementData(database, query, type, certificateAccess) {
     for (let start = 0; start < projects.length; start += 500) {
       const ids = projects.slice(start, start + 500).map((project) => project.id);
       const revisions = database.all(`SELECT * FROM cert_revisions
-        WHERE project_id IN (${ids.map(() => "?").join(",")}) AND status IN ('historical','approved','issued')`, ids);
+        WHERE project_id IN (SELECT value FROM json_each(?)) AND status IN ('historical','approved','issued')`, [JSON.stringify(ids)]);
       for (const revision of revisions) {
         const model = revision.status === "historical" ? legacySnapshot(database,revision) :
           (revision.snapshot_json ? JSON.parse(revision.snapshot_json) : certificateDocumentInput(database, revision));
@@ -2517,7 +2517,7 @@ function accountStatementData(database, query, type, certificateAccess) {
         });
         const label = statementReportLanguage === "en" ? "Certificate No." : "مستخلص رقم";
         ledgerRows.push({document_id:`certificate-${revision.id}`, document_type:"progress_certificate", document_no:number,
-          entry_date:model.header?.work_to || revision.work_to || "", customer_name:project.customer_name, project:project.name,
+          party_id:project.customer_id,project_id:project.id,entry_date:model.header?.work_to || revision.work_to || "", customer_name:project.customer_name, project:project.name,
           project_label:statementProjectLabel({project:project.name,building_unit:model.header?.location}, (model.lines || []).filter(line=>!line.carried_forward)),
           building_unit:model.header?.location || "", description:`${label} ${number}`, is_payment:0, credit:0, debit:accrual,
           gross_total: numberOrZero(model.totals?.current), real_gross_total:numberOrZero(model.totals?.current), real_debit:accrual,
@@ -2532,6 +2532,7 @@ function accountStatementData(database, query, type, certificateAccess) {
         description:row.collection_note ? `${label} - ${row.collection_note}` : label, project_label:statementProjectLabel(row)});
     }
   }
+  if(directory)return ledgerRows;
   ledgerRows.sort(
     (a, b) =>
       String(a.entry_date || "").localeCompare(String(b.entry_date || "")) ||
@@ -4607,6 +4608,7 @@ const documentsPolicy = require('./document-permissions.cjs');
 function publicUser(row, db) {
   if (db) documentsPolicy.attach(db,row);
   if (!row) return null;
+  const time=db&&require('./work-time.cjs').read(db,row.id);
   const onlineSeconds = Math.max(
     0,
     Number(row.online_for_seconds ?? row.work_time_seconds ?? 0),
@@ -4645,8 +4647,11 @@ function publicUser(row, db) {
       row.current_session_ended_at || row.session_ended_at || null,
     online_for_seconds: onlineSeconds,
     last_online_at: row.last_seen_at || null,
-    work_time_seconds: onlineSeconds,
-    work_time_label: durationLabel(onlineSeconds),
+    work_clock: time,
+    work_time_seconds: time?.today||0,
+    work_time_label: durationLabel(time?.today||0),
+    work_total_seconds:time?.total??onlineSeconds,
+    work_total_label:durationLabel(time?.total??onlineSeconds),
     is_online: normalizeBool(row.is_online),
   };
 }
@@ -8472,7 +8477,7 @@ async function createServer(options = {}) {
       await fs.promises.rm(directory,{recursive:true,force:true});
     }
   };
-  registerCertificateRoutes(app, database, dataDir, { branding: () => reportBranding(database), appVersion: APP_VERSION,renderPdf:renderOperationsPdf });
+  registerCertificateRoutes(app, database, dataDir, { customerLedger:access=>accountStatementData(database,{},"statement",access,true),branding: () => reportBranding(database), appVersion: APP_VERSION,renderPdf:renderOperationsPdf });
   registerOperations(app,database,{branding:()=>reportBranding(database),renderPdf:renderOperationsPdf,allocateDocument:()=>{
     const number=nextAvailableDocumentNo(database);
     return {number,reference:formatOperationNo(number)};
@@ -9005,6 +9010,7 @@ async function createServer(options = {}) {
          WHERE id = ? AND is_active = 1`,
         [id],
       );
+      require('./work-time.cjs').update(database,id);
       const user = currentPublicUser(database, id);
       if (!cloud) trackClientDevice(database, req, user || { id });
       return user;

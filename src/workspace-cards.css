@@ -34,3 +34,23 @@
 @container(max-width:355px){.ec-tiles .ec-tile strong{font-size:14px}.ec-tiles button.ec-tile small{font-size:12px}}
 @media(max-width:860px){.shell.ec-shell>.workspace>.topbar{position:static;gap:6px}.ec-shell .topbar .top-actions{width:100%;margin:0}.ec-shell .topbar .top-logo{display:none}}
 @media(min-width:861px){.shell.ec-shell>.workspace>.topbar{top:0;z-index:16}}
+
+.ec-customer-report{min-width:0;max-width:100%}
+.ec-customer-report .pc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));align-items:end;gap:12px}
+.ec-register-table{max-height:52dvh;max-width:100%;min-width:0;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.ec-register-table table{width:100%;table-layout:auto;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.ec-register-table :is(td,th){white-space:nowrap;padding:9px 12px;text-align:start;border-bottom:1px solid var(--line)}
+.ec-register-table thead th,.ec-register-table tfoot td{position:sticky;background:var(--surface-2);z-index:1;font-weight:700}
+.ec-register-table thead th{top:0}
+.ec-register-table tfoot td{bottom:0}
+.ec-register-table :is(th,td):last-child{text-align:end}
+
+.ec-customer-report .pc-form>label{min-width:0}
+.ec-customer-report .pc-form select{width:100%}
+@media(max-width:540px){
+ .ec-customer-report .pc-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .ec-customer-report .pc-form label{font-size:12px}
+ .ec-customer-report .pc-toolbar{gap:3px}
+ .ec-customer-report .ec-output{flex-wrap:wrap}
+ .ec-register-table{max-height:42dvh}
+}

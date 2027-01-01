@@ -45,6 +45,26 @@ module.exports=async(mf,email,password,staff=false)=>{
        console.log('Read-only payments and blocked invoice navigation passed',lang);
        continue;
      }
+     const badge=page.locator('.ec-work-clock:visible').first();
+     if(await badge.count()){
+       const dot=await badge.locator('.presence-dot').boundingBox();
+       assert(dot&&dot.height===dot.width);
+       await badge.locator('button').click();
+       assert(await badge.locator('.ec-clock-details').isVisible());
+       await page.keyboard.press('Escape');
+     }
+     await page.locator('.ec-tile[data-nav-id=customers]').click();
+     await page.locator('.ec-cap button').filter({hasText:lang==='ar'?'تقرير العملاء':'Customer report'}).first().click();
+     const customerReport=page.locator('.ec-customer-report');
+     await customerReport.locator('tfoot').waitFor({timeout:45000});
+     await customerReport.locator('select').first().selectOption('yes');
+     await page.waitForFunction(()=>{const rows=document.querySelectorAll('.ec-customer-report tbody tr');return rows.length&&Array.from(rows).every(r=>Number(r.cells[5].textContent)>0)});
+     await page.setViewportSize({width:390,height:790});
+     if(process.env.AM_TEST_TEMP)await page.screenshot({path:path.join(process.env.AM_TEST_TEMP,'customers-'+lang+'.png')});
+     await page.keyboard.press('Escape');
+     await customerReport.waitFor({state:'detached',timeout:5000});
+     await page.setViewportSize({width:1280,height:800});
+     await page.locator('[data-nav-id=dashboard]:visible').first().click();
      await page.locator('.ec-tile[data-nav-id=settings]').click();
      await page.locator('[data-settings-category=connection] summary').click();
      assert.equal(await page.locator('.server-settings-panel').count(),0);
@@ -61,6 +81,9 @@ module.exports=async(mf,email,password,staff=false)=>{
      await staffList.filter({hasText:lang==='ar'?'موظف':'Employee'}).locator('button:enabled').first().click();
      const permissions=page.locator('.ec-employee-editor');
      await permissions.waitFor();
+     const work=permissions.locator('[data-policy=work] input'),loading=permissions.locator('[data-policy=loading] input');
+     await work.first().check();await work.nth(1).check();await work.nth(2).uncheck();
+     await loading.first().check();await loading.nth(1).uncheck();await loading.nth(2).check();
      const toggles=permissions.locator('[data-policy=payments] input');
      await toggles.first().check();
      await toggles.last().check();
@@ -77,12 +100,16 @@ module.exports=async(mf,email,password,staff=false)=>{
      const updated=await saved;
      assert.equal(updated.status(),200);
      const account=await updated.json();
+     assert(account.document_permissions.work.create&&!account.document_permissions.work.edit);
+     assert(!account.document_permissions.loading.create&&account.document_permissions.loading.edit);
      assert.equal(account.document_permissions.payments.view,false);
      assert.equal(account.document_permissions.payments.delete,false);
      await permissions.waitFor({state:'detached'});
      const id=account.id;
      await staffList.filter({hasText:'#'+id}).locator('button:enabled').first().click();
      assert.equal(await toggles.first().isChecked(),false);
+     assert(await work.nth(1).isChecked()&&!(await work.nth(2).isChecked()));
+     assert(await loading.nth(2).isChecked()&&!(await loading.nth(1).isChecked()));
      await permissions.locator('button[type=button]').first().click();
      page.once('dialog',d=>d.accept());
      await page.locator('[data-nav-id=dashboard]:visible').first().click();

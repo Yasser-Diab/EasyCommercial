@@ -177,7 +177,7 @@ export default function CertificateEditor({ discardRef,recoveryScope,initialActi
     if (record && !dirty && !refreshProjectRules) return record;
     if (!project?.id) throw new Error(t("اختر العميل والمشروع أولًا.", "Select a customer and project first."));
     setError(null);
-    const body = { header, lines: can("edit_draft") ? payloadLines() : [] };
+    const body = { header, lines: canEdit ? payloadLines() : [] };
     const result = await request(record ? `/${record.id}` : "/", record
       ? { method: "PUT", body: { ...body, version:record.version, ...(refreshRules.current||refreshProjectRules ? {refresh_rules:true} : {}) } }
       : { method: "POST", body: { ...body, project_id: project.id } });
@@ -323,7 +323,7 @@ export default function CertificateEditor({ discardRef,recoveryScope,initialActi
     </div>
     <label className="pc-check"><input type="checkbox" checked={header.iso_ipc_enabled===true} disabled={!canWrite} onChange={e=>changeHeader('iso_ipc_enabled',e.target.checked)}/>{t('إظهار مراحل وتصنيفات ISO-IPC الاختيارية','Show optional ISO-IPC stages and categories')}</label>
     {header.iso_ipc_enabled&&!paymentPlan&&<p className="pc-caption">{t('المورّد يُقيّم بنسبة المشروع. عند تحويل نفس البند إلى مركّب، يُطالب بالرصيد المتبقي فقط. تبقى المرحلة خارج أعمدة التقرير العادي.','Delivered work uses the project percentage. Moving the same item to installed claims its remaining balance only. The normal report keeps its existing columns.')}</p>}
-    <CertificateGrid key={`${record?.id || "new"}-${gridGeneration}`} rows={rows} onChange={changeRows} readOnly={!canWrite || !can("edit_draft") || busy || header.recover_advance} t={t} locale={locale}
+    <CertificateGrid key={`${record?.id || "new"}-${gridGeneration}`} rows={rows} onChange={changeRows} readOnly={!canWrite || busy || header.recover_advance} t={t} locale={locale}
       percentagePrecision={context.data?.settings?.settings?.percentage_precision ?? context.data?.settings?.percentage_precision ?? record?.rule_settings?.percentage_precision ?? 2} locations={locations} suggestions={suggested.data || []}
       paymentPlan={paymentPlan} valuationSettings={valuationSettings}
       stages={record?.rule_settings?.execution_stages??context.data?.settings?.settings?.execution_stages}

@@ -6,8 +6,10 @@ EasyCommercial runs on Windows and Android. The production clients use the Cloud
 
 Open **Settings → Users and permissions** (**الإعدادات ← المستخدمون والصلاحيات**) as a company administrator. Find the employee by name or ID, choose **Edit**, then **Save access** when done.
 
-- Configure viewing, creation, editing and deletion separately for offers, invoices, contractor claims and payments. Clearing **View** clears that row’s other actions. **Block all** and **View only** set the document permissions. Review project assignments and administrative settings separately.
+- Configure viewing, creation, editing and deletion separately for offers, invoices, contractor claims, payments and the six project document types. Clearing **View** clears that row’s other actions. **Block all** and **View only** set the document permissions. Review project assignments and administrative settings separately.
 - Existing employees without commercial grants keep read-only commercial access until you save their permissions. Existing creation rights continue to apply until configured. An explicitly blocked account stays blocked. Assign access to new employees before they start work.
+- For project documents, **Create** and **Edit** apply separately within the assigned projects. Choose the applicable workflow and project scope below the table. Approval and release still require the corresponding workflow rights.
+- For reports, **View** opens the report, **Create** allows generating files, and **Edit** allows changing report settings. Access to underlying records is still required.
 - **Delete** covers records in the employee’s permitted scope regardless of author. A linked payment requires separate payment deletion rights. Project assignments, workflow permissions, locks and linked-document safeguards still apply. Financial reports also require permission to their source records.
 - The company service checks the saved policy on each request. The application refreshes permissions on focus. The user can return to the desktop and reopen a screen after an access change.
 
@@ -15,11 +17,17 @@ On Android, hold a cell for two seconds, then drag to select. Move close to an e
 
 Run `node scripts/test-document-permissions.cjs` to check employee defaults, project restrictions and linked payments in memory. The local company runtime and desktop tests also exercise saving permissions and access from an active session.
 
+## Connected time and customer reports
+
+- The status indicator shows today's connected time. Tap it to see the running total. The day changes at midnight in Cairo. Presence checks more than three minutes apart do not add the gap. Multiple connected devices share the same counter. The earlier session timer is carried into the total only.
+- In **All customers**, choose **Customer report**. Search, card filter and order apply to every matching page. From an individual customer, the report follows the selected project. Use the report filters to narrow the list by approved invoices, open work, projects or balance. The report shows the latest recorded activity, counts and account balances. PDF and Excel use the same filters.
+- Report access follows project scope and permissions for the source data. Open work counts eligible work orders that remain open. Invoices marked closed or reference only are excluded from operational counts.
+
 ## Delivery notes and projects
 
 - **Save all** saves individual documents for the selected customer or project, including matching results on later pages. Search, date, status and type filters apply wherever available.
 - **حفظ حصر التحميل** creates one PDF or Excel file for the same selection. Shared project, building and unit names appear in the heading. Varying locations stay in the table. The loading order column keeps digits and leading zeroes.
-- Area defaults to measured dimensions. You can hide it or apply an editable minimum in square metres to each completed opening. Split loads show their components. An opening contributes to quantity and area only once, on completion.
+- Area defaults to measured dimensions. You can hide it or apply an editable minimum in square metres to each completed opening. The report combines parts of a split opening in one row and lists the contributing loading numbers. Choose whether to show outstanding parts and component notes. Completed openings contribute to quantity and area once, on completion. Totals are shown by unit at the end of the report.
 - Quantity takeoffs include confirmed manual delivery notes. A corresponding linked shipment is counted once.
 - Under **Projects → Project details → Invoices in takeoff and progress**, select active, reference only or closed and save. Reference and closed invoices are omitted from operational takeoffs and progress. Closing also prevents new orders. Reopening restores inclusion. Invoice accounting, previous delivery notes and the project itself are preserved.
 

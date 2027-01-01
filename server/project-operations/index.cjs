@@ -150,7 +150,7 @@ function registerOperations(app,db,{branding,allocateDocument,renderPdf}) {
     router[method](route,async(req,res)=>{
       const projectId=req.params.projectId==null?null:idOf(req.params.projectId);
       if (req.params.projectId!=null && !projectId) fail(404,"Project not found");
-      const access=core.authorizeOperations(db,req,capability,projectId);
+      const access=core.authorizeOperations(db,req,capability,projectId,method,route);
       const run=()=>handler(req,access,projectId,res);
       const result=await (write?db.transaction(run):run());
       // Order detail is also returned by several mutations. Keep the same
@@ -360,7 +360,7 @@ function registerOperations(app,db,{branding,allocateDocument,renderPdf}) {
     core.operation(db,id);
     return production.addOrder(db,id,req.body,access.user);
   });
-  get(base+"/orders/:orderId",(req,access,id)=>{const current=order(req,id);require('./source-refresh.cjs').syncApprovedAdditions(db,id,access.user);require('./order-batches.cjs').syncAdditions(db,current,access.user);return production.orderDetails(db,current);});
+  get(base+"/orders/:orderId",(req,access,id)=>{const current=order(req,id);if(access.document_permissions.work.edit){require('./source-refresh.cjs').syncApprovedAdditions(db,id,access.user);require('./order-batches.cjs').syncAdditions(db,current,access.user);}return production.orderDetails(db,current);});
   post(base+'/orders/:orderId/batches','ops_release',(req,access,id)=>require('./order-batches.cjs').create(db,order(req,id),req.body,access.user));
   patch(base+'/orders/:orderId/accessory-links','ops_edit',(req,access,id)=>require('./shutter-accessories.cjs').save(db,order(req,id),req.body,access.user));
   patch(base+"/orders/:orderId/loading-settings","ops_edit",(req,access,id)=>

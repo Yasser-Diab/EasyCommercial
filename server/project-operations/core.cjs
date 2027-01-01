@@ -3,9 +3,10 @@ const {getProject, getCustomer, createProject,updateProject, projectLookupKeys} 
 const {configuration,cleanTechnical,openingDefaults,categories,estimatedArea,dimensions,number} = require("./specifications.cjs");
 const {awardReference}=require("./references.cjs");
 
-function authorizeOperations(db, req, capability = "ops_view", projectId = null) {
+const {documentAction,permits}=require('./document-actions.cjs');
+function authorizeOperations(db, req, capability = "ops_view", projectId = null, method, route) {
   const access = accessFor(db,req);
-  if (!access.capabilities.includes("ops_view") || !access.capabilities.includes(capability))
+  if (!permits(access,capability,documentAction(method,route,req.body)))
     fail(403,"Project Operations permission is required");
   if (projectId !== null && (!projectId || !inScope(access,projectId))) fail(404,"Project not found");
   return access;
@@ -179,6 +180,7 @@ function rememberSpecification(db,customerId,item) {
 function setup(db,project,boqId,user,reviewDate) {
   if(user.document_permissions){
     const doc=db.get("SELECT document_type FROM documents WHERE id=? AND deleted_at IS NULL",[boqId]);
+    if(!doc&&user.role==='manager')fail(400,'Select an existing approved BOQ for this project');
     if(!doc||!user.document_permissions[doc.document_type==='price_offer'?'offer':'invoice']?.view)
       fail(403,"Source document permission required");
   }

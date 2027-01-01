@@ -936,6 +936,7 @@ function userWithFreshSession(user = null) {
   const now = new Date().toISOString();
   return {
     ...user,
+    clock_received_at:Date.now(),
     session_started_at: user.session_started_at || user.last_login_at || now,
     last_seen_at: user.last_seen_at || now,
     is_online: navigator.onLine !== false,
@@ -2010,26 +2011,41 @@ function NoticeCenter({ notices, onClose }) {
   );
 }
 
-function SessionStatusChip({ user, online }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  if (!user) return null;
-  const startedAt = user.session_started_at || user.last_seen_at || new Date().toISOString();
-  const duration = compactDuration(now - new Date(startedAt).getTime());
-  const statusText = online ? "متصل" : "غير متصل";
-  return (
-    <span
-      className={`session-chip ${online ? "online" : "offline"}`}
-      title={`المستخدم: ${user.display_name || user.username || "-"}\nبداية الجلسة: ${formatUserDateTime(startedAt)}\nمتصل منذ: ${duration}\nآخر ظهور: ${formatUserDateTime(user.last_seen_at)}`}
-    >
-      <span className="presence-dot" />
-      <strong>{user.display_name || user.username}</strong>
-      <small>{statusText} · {duration}</small>
-    </span>
-  );
+const workDay=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit',year:'numeric'});
+function SessionStatusChip({ user, online, uiLanguage }) {
+  const [now,setNow]=useState(Date.now);
+  const [open,setOpen]=useState(false);
+  const ref=useRef(null);
+  useEffect(()=>{
+    const timer=window.setInterval(()=>setNow(Date.now()),1000);
+    return ()=>window.clearInterval(timer);
+  },[]);
+  useEffect(()=>{
+    if(!open)return;
+    const close=event=>{if(!ref.current?.contains(event.target)||event.key==='Escape')setOpen(false)};
+    document.addEventListener('pointerdown',close);
+    document.addEventListener('keydown',close);
+    return ()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',close)};
+  },[open]);
+  if(!user)return null;
+  const t=(ar,en)=>uiLanguage==='en'?en:ar,clock=user.work_clock;
+  const serverNow=clock?clock.now*1000+Math.max(0,now-(user.clock_received_at||now)):now;
+  const gap=clock&&online?Math.max(0,Math.floor(serverNow/1000)-clock.at):0;
+  const increment=gap<=180?gap:0;
+  const today=clock?.day===workDay.format(serverNow)?clock.today+increment:0;
+  const total=(clock?.total??user.work_total_seconds??user.online_for_seconds??0)+increment;
+  const status=online?t('متصل','Online'):t('غير متصل','Offline');
+  return <span className="ec-work-clock" ref={ref} data-localized>
+    <button type="button" className={'session-chip '+(online?'online':'offline')} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
+      <span className="presence-dot" aria-hidden/><strong>{user.display_name||user.username}</strong>
+      <small>{status} · {t('اليوم','Today')} <bdi dir="ltr">{compactDuration(today*1000)}</bdi></small>
+    </button>
+    {open&&<span className="ec-clock-details">
+      <span>{t('اليوم بتوقيت القاهرة','Today in Cairo')} <bdi dir="ltr">{compactDuration(today*1000)}</bdi></span>
+      <span>{t('إجمالي الوقت','Total time')} <bdi dir="ltr">{compactDuration(total*1000)}</bdi></span>
+      <span>{t('آخر اتصال','Last seen')} <bdi>{formatUserDateTime(user.last_seen_at)}</bdi></span>
+    </span>}
+  </span>;
 }
 
 function TermsGate({ onAccept }) {
@@ -4297,7 +4313,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
               </div>
               <img className="top-logo" src={companyHeaderLogo} alt={APP_NAME} />
               <div className="top-actions">
-                <SessionStatusChip
+                <SessionStatusChip uiLanguage={uiLanguage}
                   user={currentUser}
                   online={appServerConnected}
                 />
@@ -4418,7 +4434,7 @@ function App({workspace,onCloudLogout,onCompanies}) {
             </div>
             <img className="top-logo" src={companyHeaderLogo} alt={APP_NAME} />
             <div className="top-actions">
-              <SessionStatusChip
+              <SessionStatusChip uiLanguage={uiLanguage}
                 user={currentUser}
                 online={appServerConnected}
               />
@@ -5763,7 +5779,7 @@ function RemovedOwnerPanel({
                 <th>Name</th>
                 <th>Role</th>
                 <th>Status</th>
-                <th>Work time</th>
+                <th>Today</th><th>Total time</th>
                 <th>Last seen</th>
               </tr>
             </thead>
@@ -5774,6 +5790,7 @@ function RemovedOwnerPanel({
                   <td>{user.role}</td>
                   <td>{user.is_online ? "online" : "offline"}</td>
                   <td>{user.work_time_label || workTimeLabel(user.work_time_seconds)}</td>
+                  <td>{user.work_total_label||'—'}</td>
                   <td>{formatUserDateTime(user.last_seen_at)}</td>
                 </tr>
               ))}
@@ -6290,7 +6307,10 @@ function DashboardAnalytics({ data, range, setRange, from, setFrom, to, setTo, u
     { label: t("مدفوع من العملاء", "Paid by customers"), amount: totals.paid || 0, color: "#20a464" },
     { label: t("مطلوب سداده - الفواتير المعتمدة", "Must be paid - approved invoices"), amount: totals.invoiced || 0, color: "#dc3f45" },
   ];
+  const allowed=useDocumentAccess();
+  const canSetPeriod=allowed('analytics','edit');
   const exportAnalyticsPdf = () => {
+    if(!allowed('analytics','create'))return;
     const previousTitle = document.title;
     document.body.classList.add("print-dashboard-analytics");
     document.title = `${APP_NAME} - ${t("التحليلات المالية والتشغيلية", "Financial and Operational Analytics")}`;
@@ -6319,17 +6339,18 @@ function DashboardAnalytics({ data, range, setRange, from, setFrom, to, setTo, u
               key={value}
               type="button"
               className={range === value ? "active" : ""}
+              disabled={value==='custom'&&!canSetPeriod}
               onClick={() => setRange(value)}
             >
               {label}
             </button>
           ))}
-          <button type="button" onClick={exportAnalyticsPdf}>
+          <button type="button" disabled={!allowed('analytics','create')} onClick={exportAnalyticsPdf}>
             <FileDown size={16} /> {t("تصدير PDF", "Export PDF")}
           </button>
         </div>
       </div>
-      {range === "custom" && (
+      {canSetPeriod && range === "custom" && (
         <div className="dashboard-custom-range">
           <Field label={t("من", "From")}>
             <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
@@ -7159,6 +7180,8 @@ function ReportWorkspace({
   const [busy, setBusy] = useState(false);
   const [pendingDocumentDelete, setPendingDocumentDelete] = useState(null);
   const isStatementWorkflow = currentWorkflow === "statement";
+  const createOutput=!isStatementWorkflow||canDocument(currentUser,'statement','create');
+  const editOutput=!isStatementWorkflow||canDocument(currentUser,'statement','edit');
   const isContractorWorkflow = currentWorkflow === "contractor";
   const documentSearchId = firstDocumentToken(documentSearch);
   const canRunReport = isStatementWorkflow
@@ -7572,8 +7595,8 @@ function ReportWorkspace({
       if (certificateFilter) query.set("certificate_no", certificateFilter);
       if (modernContractorCertificate) query.set("modern_certificate", "1");
     }
-    if(reportPageSetup)query.set("page_setup",JSON.stringify(reportPageSetup));
-    if(showReportLogos!==null)query.set("show_logos",showReportLogos?"1":"0");
+    if(editOutput&&reportPageSetup)query.set("page_setup",JSON.stringify(reportPageSetup));
+    if(editOutput&&showReportLogos!==null)query.set("show_logos",showReportLogos?"1":"0");
     query.set("dimension_unit", dimensionUnit);
     query.set("subtotal_mode", subtotalMode);
     query.set("report_language", reportLanguage === "en" ? "en" : "ar");
@@ -7843,6 +7866,7 @@ function ReportWorkspace({
   }
 
   async function exportReport(kind, options = {}) {
+    if(!createOutput)return;
     if (!canRunReport) return;
     setBusy(true);
     try {
@@ -8358,21 +8382,21 @@ function ReportWorkspace({
           <button
             title={t("تنزيل PDF على هذا الجهاز", "Download PDF to this device")}
             onClick={() => exportReport("pdf")}
-            disabled={!canRunReport}
+            disabled={!createOutput||!canRunReport}
           >
             <FileDown size={18} /> PDF
           </button>
           <button
             title={t("تصدير PDF ثم فتح نافذة المشاركة", "Export PDF and open share window")}
             onClick={() => exportReport("pdf", { share: true })}
-            disabled={!canRunReport}
+            disabled={!createOutput||!canRunReport}
           >
             <Share2 size={18} /> {t("مشاركة", "Share")}
           </button>
           <button
             title={t("تنزيل ملف Excel XLSX منسق", "Download formatted Excel XLSX")}
             onClick={() => exportReport("xlsx")}
-            disabled={!canRunReport}
+            disabled={!createOutput||!canRunReport}
           >
             <FileSpreadsheet size={18} /> Excel XLSX
           </button>
@@ -8467,7 +8491,7 @@ function ReportWorkspace({
           <div className="preview-frame-wrap">
             {["offer","invoice"].includes(workflow.reportType)&&<ReportSigners api={api} documentId={selectedDocument?.id||documentId} t={t} onChange={()=>setSignerRevision(n=>n+1)}/>}
             {workflow.reportType==="offer"&&<ReportLogos api={api} documentId={selectedDocument?.id||documentId} t={t} onChange={setShowReportLogos}/>}
-            <ReportPreviewFrame key={previewKey+":"+signerRevision} title="Export preview" url={previewUrl} session={currentUser?.certificate_session} t={t} pageSetup={reportPageSetup} onSetupChange={setReportPageSetup} showLogos={showReportLogos}/>
+            <ReportPreviewFrame key={previewKey+":"+signerRevision} title="Export preview" url={previewUrl} session={currentUser?.certificate_session} t={t} htmlOnly={!createOutput} pageSetup={editOutput?reportPageSetup:null} onSetupChange={editOutput?setReportPageSetup:null} showLogos={editOutput?showReportLogos:null}/>
           </div>
         </section>
       )}
@@ -8476,6 +8500,8 @@ function ReportWorkspace({
 }
 
 function ProductiveQuantitiesView({ api, apiBase, lookups = {}, setMessage, uiLanguage = "ar" }) {
+  const allowed=useDocumentAccess();
+  const createOutput=allowed('quantities','create'),editOutput=allowed('quantities','edit');
   const [reportPageSetup,setReportPageSetup]=useReportPageSetup("productive-quantities");
   const t = (ar, en) => (uiLanguage === "en" ? en || uiText(ar, "en") : ar);
   const now = new Date();
@@ -8513,7 +8539,6 @@ function ProductiveQuantitiesView({ api, apiBase, lookups = {}, setMessage, uiLa
   const loadPeriodWorkTypes = useCallback(async () => {
     try {
       const query = new URLSearchParams({ period, year });
-    if(reportPageSetup)query.set("page_setup",JSON.stringify(reportPageSetup));
       if (period === "month") query.set("month", month);
       const data = await api.request(
         `/api/productive-quantities?${query.toString()}`,
@@ -8535,11 +8560,12 @@ function ProductiveQuantitiesView({ api, apiBase, lookups = {}, setMessage, uiLa
   const reportQuery = useCallback(() => {
     const query = new URLSearchParams({ period, year });
     if (period === "month") query.set("month", month);
+    if(editOutput&&reportPageSetup)query.set("page_setup",JSON.stringify(reportPageSetup));
     workTypes.forEach((workType) => {
       if (workType) query.append("work_type", workType);
     });
     return query;
-  }, [month, period, workTypes, year,reportPageSetup]);
+  }, [month, period, workTypes, year,reportPageSetup,editOutput]);
 
   const loadRows = useCallback(async () => {
     setBusy(true);
@@ -8556,6 +8582,7 @@ function ProductiveQuantitiesView({ api, apiBase, lookups = {}, setMessage, uiLa
   }, [api, reportQuery, setMessage]);
 
   const exportReport = async (format) => {
+    if(!createOutput)return;
     setBusy(true);
     try {
       const query = reportQuery();
@@ -8692,10 +8719,10 @@ function ProductiveQuantitiesView({ api, apiBase, lookups = {}, setMessage, uiLa
           <button type="button" onClick={openPreview} disabled={busy}>
             <Eye size={18} /> Preview
           </button>
-          <button type="button" onClick={() => exportReport("pdf")} disabled={busy}>
+          <button type="button" onClick={() => exportReport("pdf")} disabled={busy||!createOutput}>
             <FileDown size={18} /> PDF
           </button>
-          <button type="button" onClick={() => exportReport("xlsx")} disabled={busy}>
+          <button type="button" onClick={() => exportReport("xlsx")} disabled={busy||!createOutput}>
             <FileSpreadsheet size={18} /> Excel XLSX
           </button>
         </div>
@@ -8756,7 +8783,7 @@ function ProductiveQuantitiesView({ api, apiBase, lookups = {}, setMessage, uiLa
               </button>
             </div>
             <div className="preview-frame-wrap">
-              <ReportPreviewFrame title="Productive quantities preview" url={previewUrl} t={t} pageSetup={reportPageSetup} onSetupChange={setReportPageSetup}/>
+              <ReportPreviewFrame title="Productive quantities preview" url={previewUrl} t={t} htmlOnly={!createOutput} pageSetup={editOutput?reportPageSetup:null} onSetupChange={editOutput?setReportPageSetup:null}/>
             </div>
           </section>
         )}
@@ -18468,7 +18495,7 @@ function SettingsView({
                 <details className="ec-new-employee">
                   <summary>{l('نطاق المشروعات وصلاحيات التشغيل والمستخلصات','Project scope, operations and certificate permissions')}</summary>
                   <Suspense fallback={null}>
-                    <CertificateGrants key={editingUserId}
+                    <CertificateGrants key={editingUserId} matrix={editingUser.role==='user'}
                       grant={editingUser.certificate_grant ?? certificateUserSettings.grants[editingUserId]?.explicit_grant ?? certificateUserSettings.grants[editingUserId]}
                       projects={certificateUserSettings.projects} uiLanguage={uiLanguage}
                       onChange={grant=>setEditingUser(current=>({...current,certificate_grant:grant}))}/>

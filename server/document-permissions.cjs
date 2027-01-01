@@ -2,7 +2,7 @@
 // policy is different from an intentionally empty one. Never accept rights
 // from the caller's cached profile, even for an existing session.
 const types = require('./document-types.json');
-const actions = {commercial:['view','create','edit','delete'], project:['view','delete'], report:['view']};
+const actions = {commercial:['view','create','edit','delete'], project:['view','create','edit','delete'], report:['view','create','edit']};
 const commercial = {price_offer:'offer',invoice:'invoice',contractor_certificate:'contractor',payment:'payments'};
 const key = id => 'employee_documents_v1:' + Number(id);
 const privileged = user => ['manager','admin'].includes(user?.role);
@@ -26,15 +26,39 @@ function defaults(user){
       (kind==='project'?manager:admin || (a!=='delete' && prior && (id!=='payments'||a==='create')))]))];
   }));
 }
+// Before 3.0.10 the project rows held only view/delete. Translate the old
+// workflow grants on read, never overriding an explicit decision in the matrix.
+function inheritProjectActions(db,user,stored) {
+  if (user.role==='manager') return;
+  const legacy=types.filter(([id,,,group])=>group==='project' && user.document_permissions[id].view &&
+    !Object.hasOwn(stored?.[id]||{},'create') && !Object.hasOwn(stored?.[id]||{},'edit'));
+  if(!legacy.length)return;
+  let caps;
+  try { caps=JSON.parse(db.get('SELECT grants_json FROM cert_access WHERE user_id=?',[user.id])?.grants_json||'[]'); }
+  catch {return;}
+  if(!Array.isArray(caps))return;
+  const has=(...keys)=>keys.every(k=>caps.includes(k));
+  for(const [id] of legacy){
+    const row=user.document_permissions[id];
+    if(id==='progress-certificates'){
+      row.create=has('view','create');
+      row.edit=has('view','edit_draft');
+    }else{
+      row.create=row.edit=id==='delivery'?has('ops_view','ops_load','ops_release'):has('ops_view','ops_edit');
+    }
+  }
+}
 function attach(db,user){
   if(!user || user.document_permissions)return user;
   const stored=!privileged(user)&&db.get('SELECT value FROM app_settings WHERE key=?',[key(user.id)]);
   user.document_permissions_configured=!!stored;
+  let raw;
   if(!stored)user.document_permissions=defaults(user);
   else {
-    try { user.document_permissions=validate(JSON.parse(stored.value)); }
+    try { raw=JSON.parse(stored.value);user.document_permissions=validate(raw); }
     catch { user.document_permissions=validate({}); } // corrupted settings fail closed
   }
+  inheritProjectActions(db,user,raw);
   user.can_create_invoices=Number(user.document_permissions.invoice.create);
   user.can_create_payments=Number(user.document_permissions.payments.create);
   return user;

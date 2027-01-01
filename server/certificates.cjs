@@ -254,7 +254,7 @@ function reportResponse(database, req, access) {
   return {items,totals,currencies,location_id:locationId,work_cutoff:workCutoff,collection_cutoff:collectionCutoff};
 }
 
-function registerCertificateRoutes(app, database, dataDir, { branding = () => ({}), appVersion = "",renderPdf } = {}) {
+function registerCertificateRoutes(app, database, dataDir, { branding = () => ({}), appVersion = "",renderPdf,customerLedger } = {}) {
   const router = express.Router();
   app.use("/api/certificates",router);
   router.use(require("./document-edit-window.cjs").sessionPolicy(database));
@@ -366,22 +366,39 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
     if (hasManagerRole(user)) fail(409,"Managers receive certificate permissions through their role");
     res.json({...setGrant(database,access.user,user.id,req.body),inherited_from_role:false});
   });
-  router.get("/customers",(req,res) => {
-    const access = checked(req,"view");
+  function customers(access,query,all=false){
     const scope = scopeSql(access,"cp.id");
-    const match = lookup(req.query.q);
+    const match = lookup(query.q);
     const like = "%" + match + "%";
-    const typed = "%" + str(req.query.q) + "%";
-    res.json(database.all(`
+    const typed = "%" + str(query.q) + "%";
+    return database.all(`
       SELECT p.id,p.display_name,p.base_name AS name,p.address,p.tax_no,c.code,c.alternate_name
       FROM parties p LEFT JOIN cert_customer_profiles c ON c.customer_id=p.id
       WHERE p.role='customer' AND (?=1 OR EXISTS (
         SELECT 1 FROM cert_projects cp WHERE cp.customer_id=p.id AND ${scope.clause}
       )) AND (?='' OR p.search_name LIKE ? OR p.display_name LIKE ? OR c.code LIKE ? OR c.alternate_name LIKE ?)
-      ${req.query.card_filter==='code'?"AND COALESCE(c.code,'')<>''":req.query.card_filter==='missing'?"AND COALESCE(c.code,'')=''":''}
-      ORDER BY ${req.query.card_sort==='oldest'?'p.created_at ASC,p.id ASC':req.query.card_sort==='name'?'p.display_name COLLATE NOCASE,p.id ASC':'p.created_at DESC,p.id DESC'} LIMIT ? OFFSET ?
+      ${query.card_filter==='code'?"AND COALESCE(c.code,'')<>''":query.card_filter==='missing'?"AND COALESCE(c.code,'')=''":''}
+      ORDER BY ${query.card_sort==='oldest'?'p.created_at ASC,p.id ASC':query.card_sort==='name'?'p.display_name COLLATE NOCASE,p.id ASC':'p.created_at DESC,p.id DESC'} LIMIT ? OFFSET ?
     `,[access.all_projects ? 1 : 0,...scope.params,match,like,typed,like,typed,
-        Math.min(120,idOf(req.query.limit)||120),idOf(req.query.offset)||0]));
+        all?-1:Math.min(120,idOf(query.limit)||120),all?0:idOf(query.offset)||0]);
+  }
+  router.get("/customers",(req,res)=>res.json(customers(checked(req,"view"),req.query)));
+  router.get(['/customer-report','/customer-report/pdf','/customer-report/xlsx'],async(req,res)=>{
+    const access=checked(req,'view'),query=req.query;
+    const report=require('./customer-report.cjs');
+    const format=req.path.endsWith('/pdf')?'pdf':req.path.endsWith('/xlsx')?'xlsx':'view';
+    report.authorize(access,query,format);
+    const selected=customers(access,query,true).filter(c=>!query.customer_id||idOf(query.customer_id)===c.id);
+    const entries=report.build(database,access,selected,query,customerLedger);
+    res.set('Cache-Control','no-store');
+    if(format==='view'&&query.rows==='1')return res.json({entries});
+    const {customerTable}=await import('../src/customer-report-model.mjs');
+    const data=customerTable(entries,query);
+    if(format==='view')return res.json(data);
+    const {html,locale,name}=report.render(data,query,branding());
+    if(format==='xlsx')return require('./project-operations/card-workbook.cjs').send(res,html,locale,name);
+    const pdf=await renderPdf(html,{landscape:true,report_language:locale,prepared_by:access.user.display_name||access.user.username});
+    res.attachment(name).type('application/pdf').send(pdf);
   });
   router.post("/customers",(req,res) => {
     const access = checked(req,"create_master");
@@ -525,7 +542,9 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
     res.json(carryForwardLines(database,row,req.query));
   });
   router.get("/projects/:projectId/sources",(req,res) => {
-    const {project:row,access} = project(req,"create");
+    const {project:row,access} = project(req,"view");
+    if(!access.capabilities.includes('create')&&!(access.capabilities.includes('edit_draft')&&access.capabilities.includes('import')))
+      fail(403,'Certificate creation or import permission required');
     res.json(sourceList(database,row,idOf(req.query.account_id),access.document_permissions));
   });
   router.get("/projects/:projectId/collections",(req,res) => {
@@ -562,7 +581,6 @@ function registerCertificateRoutes(app, database, dataDir, { branding = () => ({
     if (!projectId) fail(400,"Select a project");
     const access = checked(req,"create",projectId);
     if (req.body.header?.rule_override) checked(req,"manage_settings",projectId);
-    if (Array.isArray(req.body.lines) && req.body.lines.length) checked(req,"edit_draft",projectId);
     const row = database.transaction(() => createDraft(database,getProject(database,projectId),req.body,access.user));
     res.status(201).json(detail(row,access));
   });

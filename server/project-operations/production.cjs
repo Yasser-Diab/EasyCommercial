@@ -547,6 +547,7 @@ function loadingOrder(db,current,user) {
   const after=db.get("SELECT COALESCE(MAX(id),0) AS id FROM ops_loads WHERE order_id=?",[current.id]).id;
   const existing=db.get("SELECT * FROM ops_loading_orders WHERE order_id=? AND after_load_id=?",[current.id,after]);
   if (existing) return existing;
+  if(user.document_permissions && !user.document_permissions.loading?.create)fail(403,'Loading order creation permission is required');
   const reference=nextReference(db,current.project_id,"LO");
   const id=db.run("INSERT INTO ops_loading_orders(order_id,after_load_id,reference,created_by) VALUES(?,?,?,?)",
     [current.id,after,reference,user.id]).lastInsertRowid;
@@ -574,7 +575,7 @@ function saveLoadingTransport(db,current,body,user){
 function prepareOutput(db,current,options,user) {
   if (current.status==="draft"&&!onSite(current)&&orderItems(db,current.id).some((row)=>
     getItem(db,current.project_id,row.item_id).version!==row.specification.version)) {
-    if(options.card_output)fail(409,'The draft has changed. Review the work order before exporting.');
+    if(options.card_output||user.document_permissions&&!user.document_permissions.work?.edit)fail(409,'The draft has changed. Review the work order before exporting.');
     refreshDraftOrder(db,current,user);
     current=order(db,current.project_id,current.id);
   }

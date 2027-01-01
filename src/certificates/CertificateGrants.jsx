@@ -26,10 +26,10 @@ const operationsLabels = {
   ops_catalogue:["إدارة دليل الأنظمة","Manage the system catalogue"],
 };
 
-export default function CertificateGrants({ grant, projects, uiLanguage, onChange }) {
+export default function CertificateGrants({ grant, projects, uiLanguage, onChange, matrix = false }) {
   const t = (ar, en) => uiLanguage === "en" ? en : ar;
   const draft = {
-    capabilities: grant?.capabilities ?? [],
+    capabilities: (grant?.capabilities ?? []).filter(key=>!matrix||!['create','edit_draft'].includes(key)),
     all_projects: Boolean(grant?.all_projects),
     allow_project_creation: Boolean(grant?.allow_project_creation),
     project_ids: grant?.project_ids ?? [],
@@ -43,7 +43,7 @@ export default function CertificateGrants({ grant, projects, uiLanguage, onChang
     <fieldset>
       <legend>{t("صلاحيات المستخلصات والتحصيلات", "Certificates & Collections permissions")}</legend>
       <div className="user-certificate-choices">
-        {Object.entries(capabilityLabels).map(([key, label]) => <label key={key}>
+        {Object.entries(capabilityLabels).filter(([key])=>!matrix||!['create','edit_draft'].includes(key)).map(([key, label]) => <label key={key}>
           <input type="checkbox" checked={draft.capabilities.includes(key)} onChange={event => toggle("capabilities", key, event.target.checked)} />
           <span>{t(...label)}</span>
         </label>)}

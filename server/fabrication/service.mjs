@@ -297,6 +297,8 @@ export function evaluate(db,rows,context){
 export function preview(db,current,body){const rows=cleanRows(db,current,body);return {results:evaluate(db,rows)};}
 export function save(db,current,body,user){return db.transaction(()=>{
   const previous=db.get(`SELECT * FROM ${jobsTable(current)} WHERE order_id=?`,[current.id]);
+  if(user.document_permissions && !user.document_permissions.fabrication?.[previous?'edit':'create'])
+    fail(403,'Fabrication permission is required');
   if(Number(body.version)!==(previous?.version||0))fail(409,'This fabrication draft changed in another window. Reload it');
   window.check(db,lockKind(current),current.id,current.standalone?current.created_at:null,body.correction===true,body.reason);
   if(!current.standalone){const details=production.orderDetails(db,current);window.check(db,'order',current.id,details.edit_window.first_locked_at,body.correction===true,body.reason);}

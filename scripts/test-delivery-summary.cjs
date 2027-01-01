@@ -45,7 +45,12 @@ module.exports=async({api,db,origin,activeToken,customer,compactProject,compactI
   const book=new (require('exceljs').Workbook)();
   await book.xlsx.load(await render('xlsx',{...filters,locale:'ar',area:'minimum',minimum_area:2}));
   const sheet=book.worksheets[0],cells=sheet.getSheetValues().flat();
-  assert(cells.includes('امر التحميل')&&cells.includes(actual[0].loading));
+  assert(cells.includes('امر التحميل'));
+  for(const item of actual)assert(cells.some(cell=>String(cell).split(' / ').includes(item.loading)),'Keep all contributing loading orders');
+  assert(cells.includes('إجمالي الفتحات المكتملة'));
+  const byOrder=summarize(actual,{grouping:'order'});
+  assert.equal(byOrder.totals.get('Pcs'),2);
+  assert(byOrder.items.some(r=>r.loading===actual[0].loading));
   assert(cells.includes('المساحة (م²)')&&cells.includes(4));
   assert(sheet.views[0].rightToLeft);
   if(process.env.EC_DELIVERY_PDF){

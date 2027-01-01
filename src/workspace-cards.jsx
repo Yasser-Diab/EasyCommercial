@@ -1,3 +1,4 @@
+import {CustomerReport} from './customer-report.jsx'
 import React,{useState,useEffect} from 'react'
 import {LockKeyhole,Pin,PinOff,Eye,EyeOff,ArrowUp,ArrowDown,UsersRound,Building2,FileText,ReceiptText,FileCheck2,ClipboardList,PanelsTopLeft,Truck,Wallet,HardHat,ChartNoAxesCombined,Settings2,Plus,BookOpen,PackageCheck,ShieldCheck,Wrench,ChevronLeft,ChevronRight,ArrowLeft,ArrowRight,ContactRound,Search,FileSpreadsheet} from 'lucide-react'
 import {useCertificateApi,useResource,useDebounce,queryString} from './certificates/shared.jsx'
@@ -67,6 +68,7 @@ export function WorkspaceCards({prefsKey,canOpenTab,api,session,uiLanguage,scope
  const resume=entryDirty?'entry':canOps&&resumeHD?'hd':''
  return <section className="ec-cards" data-localized>
   {directory&&<div className="ec-cap">
+   {canOpenTab('customer-report')&&canOps&&canRetain&&<CustomerReport {...{t,customer,project,request}} filters={{q:term,...directoryView.params}} locale={uiLanguage}/>}
    {customer?<><div>
      <h2>{customer.display_name}</h2><small>{customer.code}</small></div>
      <select aria-label={t('المشروع','Project')} value={project?.id||''} onChange={e=>setScope({...scope,project:projects.data?.find(p=>String(p.id)===e.target.value)})}>

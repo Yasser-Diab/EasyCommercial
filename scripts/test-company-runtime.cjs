@@ -26,6 +26,16 @@ module.exports=async mf=>{
   const made=await call('parties',201,11,{base_name:newParty,display_name:newParty});
   assert((await call('lookups')).customers.some(c=>c.id===made.id));
   await call('project-operations/loading-orders');
+  const clock=(await call('users/11/presence',200,11,{})).user.work_clock;
+  assert(clock&&clock.today>=0&&clock.today<=clock.total);
+  const overview=await call('certificates/customer-report?locale=en');
+  assert(overview.rows.length>24);
+  assert.equal(overview.rows.length,overview.totals[1]);
+  const subsets=await call('certificates/customer-report?locale=en&approved=yes&card_filter=code');
+  assert(subsets.rows.length&&subsets.rows.every(r=>r[0]&&r[5]>0));
+  const summarySheet=new (require('exceljs').Workbook)();
+  await summarySheet.xlsx.load(await call('certificates/customer-report/xlsx?locale=en&approved=yes&card_filter=code'));
+  assert(summarySheet.worksheets[0].rowCount>subsets.rows.length);
   const notes=await call('project-operations/delivery-notes');
   if(notes.items.length){
     const first=notes.items[0];
@@ -45,13 +55,19 @@ module.exports=async mf=>{
       try{
         const page=await browser.newPage();
         await page.route('**/*',r=>r.abort());
+        const customerPrint=JSON.parse((await call('certificates/customer-report/pdf?locale=ar&approved=yes&card_filter=code')).toString());
+        assert(customerPrint.html.includes('تقرير العملاء')&&customerPrint.html.includes('الإجمالي')&&customerPrint.flags.landscape);
+        await page.setContent(customerPrint.html);
+        assert.equal(await page.locator('.ec-customers tbody tr').count(),subsets.rows.length);
+        const customerBytes=await page.pdf({format:'A4',landscape:true,printBackground:true});
+        assert((await require('pdf-lib').PDFDocument.load(customerBytes)).getPageCount()>0);
         await page.setContent(job.html);
         await page.evaluate(()=>document.fonts.ready.then(()=>true));
         const buffer=await page.pdf({format:'A4',landscape:job.flags.landscape,printBackground:true,displayHeaderFooter:true,
           headerTemplate:'<div></div>',footerTemplate:job.flags.footer,margin:{top:'0.35in',bottom:'1.35in',left:'0.35in',right:'0.35in'}});
         assert((await require('pdf-lib').PDFDocument.load(buffer)).getPageCount()>0);
       }finally{await browser.close()}
-      console.log('Filtered delivery summary PDF and Excel passed in the cloud runtime');
+      console.log('Filtered customer and delivery summary PDF and Excel passed in the cloud runtime');
     }
   }
   await call('users');
@@ -225,13 +241,36 @@ module.exports=async mf=>{
   const projectId=issued.project_id||projects[0].id;
   const sourcePath='certificates/projects/'+projectId+'/';
   await call('users/'+employee.id,200,11,{
-    document_permissions:{'progress-certificates':view},
+    document_permissions:{'progress-certificates':{...view,create:true}},
     certificate_grant:{capabilities:['view','create'],project_ids:[projectId],all_projects:false}
   },'PUT');
   const visibleSources=await call(sourcePath+'sources',200,employee.id);
   assert.deepEqual(visibleSources.quotations,[]);
   assert.deepEqual(visibleSources.invoices,[]);
   assert.deepEqual(await call(sourcePath+'entry-suggestions',200,employee.id),[]);
+  await grant({'progress-certificates':{...view,edit:true},work:{...view,create:true},loading:view,
+    statement:view,invoice:view,offer:view,contractor:view,payments:view,quantities:view,analytics:view});
+  const effective=await call('certificates/access',200,employee.id);
+  assert(effective.capabilities.includes('edit_draft')&&!effective.capabilities.includes('create'));
+  await call('project-operations/loading-orders',403,employee.id,{});
+  await call('project-operations/projects/'+projectId+'/orders/1/refresh',403,employee.id,{});
+  await call('documents/statement/pdf?party_id=1',403,employee.id);
+  await call('productive-quantities/xlsx',403,employee.id);
+  await call('dashboard/analytics?range=custom',403,employee.id);
+  await call('certificates/customer-report',403,employee.id);
+  const loadingPath='project-operations/loading-orders';
+  const loadDraft={project_id:projectId,command_key:crypto.randomUUID(),status:'draft',items:[{label:'Sample',unit:'Pcs',quantity:1}]};
+  await grant({loading:{...view,create:true}});
+  const createdOrder=await call(loadingPath,200,employee.id,loadDraft);
+  const orderChanges={...loadDraft,version:createdOrder.version,items:createdOrder.items,notes:'Updated'};
+  await call(loadingPath+'/'+createdOrder.id,403,employee.id,orderChanges,'PATCH');
+  const otherProject=projects.find(p=>p.id!==projectId);
+  if(otherProject)await call(loadingPath,404,employee.id,{...loadDraft,project_id:otherProject.id});
+  await grant({loading:{...view,edit:true}});
+  await call(loadingPath,403,employee.id,loadDraft);
+  const editedOrder=await call(loadingPath+'/'+createdOrder.id,200,employee.id,orderChanges,'PATCH');
+  assert.equal(editedOrder.notes,'Updated');
+  await call(loadingPath+'/'+createdOrder.id,403,employee.id,{},'DELETE');
   await grant({});
   await call(sourcePath+'sources',403,employee.id);
   await call('documents?type=price_offer',403,employee.id);
